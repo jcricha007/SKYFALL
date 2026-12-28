@@ -14,11 +14,14 @@ class ProjectPanel(ttk.LabelFrame):
         self.workbench=workbench; self.document=None; self.path=None; self.file_hash=None
         self.asset_root=None; self.modified=False
         self.host_listener=None
+        self.valinor=None; self.local_link=False
+        self.buttons={}
         self.summary=ttk.Label(self,text='No aircraft project open',wraplength=650)
         self.summary.pack(fill='x')
         row=ttk.Frame(self); row.pack(fill='x',pady=6)
         for label,action in [('New',self.new),('Open',self.open),('Save',self.save),('Save as',lambda:self.save(True)),('Review inputs',self.review),('Rebind design',self.rebind)]:
-            ttk.Button(row,text=label,command=lambda a=action:self.invoke(a)).pack(side='left',padx=2)
+            self.buttons[label]=ttk.Button(row,text=label,command=lambda a=action:self.invoke(a))
+            self.buttons[label].pack(side='left',padx=2)
         ttk.Button(self,text='Attach supporting file...',command=lambda:self.invoke(self.attach)).pack(anchor='w')
         scenarios=ttk.Frame(self);scenarios.pack(fill='x',pady=5)
         self.selected_scenario=tk.StringVar(self,value='Default')
@@ -83,7 +86,11 @@ class ProjectPanel(ttk.LabelFrame):
     def new(self):
         if not self.can_replace(): return
         name=simpledialog.askstring('Aircraft project','Project name',parent=self)
-        if name: self.install(project.create(name,self.workbench.scenario()))
+        if name:
+            self.install(project.create(name,self.workbench.scenario()))
+            if self.local_link:
+                self.workbench.airframe_link.clear()
+                self.local_link=False
 
     def switch_scenario(self):
         if self.document is None:return
@@ -112,14 +119,27 @@ class ProjectPanel(ttk.LabelFrame):
         path=filedialog.askopenfilename(parent=self,filetypes=[('REDPOINT project','*.redpoint.json')])
         if not path:
             return
+        ProjectPanel.open_path(self,Path(path))
+
+    def open_path(self,path):
+        from .helix_exchange import restore_link
         raw=project.read_raw(path); document=project.load_captured(raw, Path(path).parent)
+        design,step=restore_link(document,Path(path).parent) if document.get('assets') else (None,None)
         if not self.can_replace():
             return
         if project.read_raw(path)!=raw: raise ValueError('Project changed while opening')
         self.install(document,Path(path),hashlib.sha256(raw).hexdigest())
+        if design:
+            self.workbench.airframe_link.receive(design,step)
+            self.workbench.show_page('airframe')
+        elif getattr(self,'local_link',False):
+            self.workbench.airframe_link.clear()
+        self.local_link=bool(design)
 
     def save(self,save_as=False):
         if self.document is None: raise ValueError('Create or open an aircraft project first')
+        if self.valinor is not None and not save_as:
+            return self.valinor.request_save()
         path=self.path
         if save_as or path is None:
             chosen=filedialog.asksaveasfilename(parent=self,defaultextension='.redpoint.json',filetypes=[('REDPOINT project','*.redpoint.json')])
@@ -132,6 +152,9 @@ class ProjectPanel(ttk.LabelFrame):
         document=project.revise(self.document,scenario=self.workbench.scenario()) if self.changed() else deepcopy(self.document)
         h=(project.save_portable(path,document,self.asset_root,expected_sha256=expected)
            if self.asset_root is not None else project.save(path,document,expected_sha256=expected))
+        if self.valinor is not None:
+            self.workbench.status.set('Exported a native copy. VALINOR is still connected.')
+            return
         self.document=document; self.path=path; self.file_hash=h; self.asset_root=path.parent; self.modified=False; self.update_summary()
         if self.host_listener is not None:self.host_listener('saved')
 
@@ -181,3 +204,6 @@ class ProjectPanel(ttk.LabelFrame):
             if project._file_hash(path)!=design['sha256']:
                 raise ValueError('Design changed during rebinding; select it again')
         self.install(candidate,self.path,self.file_hash);self.modified=True
+        if self.local_link:
+            self.workbench.airframe_link.clear()
+            self.local_link=False

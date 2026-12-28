@@ -60,7 +60,7 @@ class AirframeLink:
         self.document = self.asset = None
         self.generation = 0
         self.results = queue.Queue()
-        self.status = 'Open a HELIX design in SKYFALL to load the airframe.'
+        self.status = 'Import a HELIX aircraft or receive a design from the host.'
         self.changed = lambda: None
         self.failed = lambda error: None
 
@@ -75,6 +75,12 @@ class AirframeLink:
             self.status = 'Checking the STEP and display mesh…'
             threading.Thread(target=_load, args=(self.results, self.generation, geometry,
                                                 document['project']), daemon=True).start()
+        self.changed()
+
+    def clear(self):
+        self.generation += 1
+        self.asset = self.document = None
+        self.status = 'Choose a HELIX design to load an airframe.'
         self.changed()
 
     def poll(self):

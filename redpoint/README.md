@@ -1,6 +1,7 @@
 # REDPOINT
 
-For the SKYFALL workflow, see [Inspect and fly a linked HELIX design](docs/LINKED_AIRFRAME.md).
+For the standalone repository, start with [VALINOR and aircraft exchange](integration/valinor/README.md).
+For the original SKYFALL host, see [Inspect and fly a linked HELIX design](docs/LINKED_AIRFRAME.md).
 
 ## Unified simulator development
 

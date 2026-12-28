@@ -10,10 +10,9 @@ from zipfile import ZipFile
 
 import pytest
 
-PRISM_SOURCE = Path(__file__).resolve().parents[2] / 'software/prism/src'
-if not PRISM_SOURCE.is_dir():
-    pytest.skip('Cross-application checks require the OXCART checkout', allow_module_level=True)
-sys.path.insert(0, str(PRISM_SOURCE))
+from importlib.util import find_spec
+if find_spec("prism") is None:
+    pytest.skip("Install HELIX or set REDPOINT_HELIX_ROOT to test handoffs", allow_module_level=True)
 
 from prism.integrated.model import new_project, save_project, load_project
 from prism.aircraft import add_configuration

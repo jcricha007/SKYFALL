@@ -13,3 +13,8 @@ unreal/**/Saved/
 unreal/**/DerivedDataCache/
 unreal/**/.vs/
 unreal/**/*.sln
+integration/valinor/bin/
+integration/valinor/obj/
+*.redpoint
+*.valinor
+.redpoint.lock

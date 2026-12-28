@@ -6,3 +6,6 @@ recursive-include scripts *.sh
 recursive-include src/redpoint/_vendor/cayley *
 include src/redpoint/_vendor/cayley/.gitignore src/redpoint/_vendor/cayley/.nojekyll
 recursive-include src/redpoint/resources/cayley *
+include integration/valinor/SkyfallBridge.csproj integration/valinor/Program.cs
+include integration/valinor/Stage-Skyfall.ps1 integration/valinor/linked.py integration/valinor/README.md
+recursive-include integration/valinor/view *.html *.css *.js

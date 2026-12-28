@@ -286,6 +286,9 @@ class Workbench:
         from .input_status import InputStatus
         self.input_status = InputStatus(self.pages["sources"], self)
         self.input_status.pack(fill="both", expand=True)
+        if not hosted:
+            from .valinor_ui import add_exchange
+            add_exchange(self)
         self.show_page("airframe" if hosted else "flight")
         self.draw(None)
 
@@ -544,10 +547,15 @@ class Workbench:
     def load_scenario(self, path):
         if self.task_active:
             return
+        if self.aircraft_project.valinor is not None:
+            raise ValueError("Open a separate REDPOINT window to replace the connected aircraft.")
         if not self.aircraft_project.can_replace(): return
         scenario = load_scenario(path)
         self.configuration.set(scenario)
         self.aircraft_project.detach()
+        if getattr(self.aircraft_project, 'local_link', False):
+            self.airframe_link.clear()
+            self.aircraft_project.local_link = False
         self.scenario_path = Path(path)
         self.aircraft_choice.set(CONFIGURED_AIRCRAFT)
         self.sync_aircraft_controls()

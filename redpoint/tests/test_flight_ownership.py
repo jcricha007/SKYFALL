@@ -1,10 +1,10 @@
 """Mission/flight ownership, portable modern evidence and immutable source handoff."""
 from copy import deepcopy
-from pathlib import Path
-import sys
+from importlib.util import find_spec
 import pytest
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'software/prism/src'))
+if find_spec("prism") is None:
+    pytest.skip("Install HELIX or set REDPOINT_HELIX_ROOT to test producer ownership", allow_module_level=True)
 from prism.integrated.model import new_project,save_project
 from prism.redpoint_handoff import export_handoff,verify_receipt
 from redpoint.prism_handoff import receive_handoff
