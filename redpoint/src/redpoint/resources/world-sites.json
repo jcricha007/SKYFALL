@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "sites": {
+    "china-lake": {
+      "name": "China Lake, California",
+      "home": {"lat": 35.68639, "lon": -117.69, "alt_m": 696.0, "heading_deg": 90.0},
+      "origin_height_ellipsoid_m": 669.0,
+      "height_reference": "Nominal unsurveyed visual anchor. 696 m simulation elevation and 669 m ellipsoid height are editable setup estimates.",
+      "source": "https://forecast.weather.gov/MapClick.php?lat=35.68639&lon=-117.69",
+      "note": "Nominal China Lake area reference near KNID. Not a surveyed runway threshold. Scenery coverage must be checked locally."
+    },
+    "dix-park": {
+      "name": "Dorothea Dix Park, Raleigh, North Carolina",
+      "home": {"lat": 35.7728, "lon": -78.6639, "alt_m": 100.0, "heading_deg": 90.0},
+      "origin_height_ellipsoid_m": 66.0,
+      "height_reference": "Nominal unsurveyed visual anchor. 100 m simulation elevation and 66 m ellipsoid height are editable setup estimates.",
+      "source": "https://raleighnc.gov/parks-and-recreation/places/dix-park",
+      "note": "Nominal park-area simulation origin. Coordinates and heights are not survey control or an operating-site approval."
+    }
+  }
+}

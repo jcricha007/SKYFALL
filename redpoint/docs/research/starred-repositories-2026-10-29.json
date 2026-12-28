@@ -1,0 +1,527 @@
+{
+  "schema_version": 1,
+  "reviewed_date": "2026-10-29",
+  "scope": "Public starred repositories only; no inaccessible or private stars claimed. Metadata scan of all entries; README review of the 17 selected candidates listed below. No new runtime dependency adopted.",
+  "source_url": "https://api.github.com/users/jcricha007/starred?per_page=100&page=1",
+  "pagination": "66 entries, no Link header; no further page advertised",
+  "count": 66,
+  "repositories": [
+    {
+      "name": "c4dynamics/c4dynamics",
+      "url": "https://github.com/c4dynamics/c4dynamics",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "tangency-labs/solidcraft",
+      "url": "https://github.com/tangency-labs/solidcraft",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "latture/threed-beam-fea",
+      "url": "https://github.com/latture/threed-beam-fea",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "drlukeparry/pyccx",
+      "url": "https://github.com/drlukeparry/pyccx",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "ChengminLi/AI-PCB-layout",
+      "url": "https://github.com/ChengminLi/AI-PCB-layout",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "mdolab/MACH-Aero",
+      "url": "https://github.com/mdolab/MACH-Aero",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "iff-gsc/LADAC",
+      "url": "https://github.com/iff-gsc/LADAC",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "byu-magicc/rosplane",
+      "url": "https://github.com/byu-magicc/rosplane",
+      "archived": false,
+      "default_branch": "RC1.0"
+    },
+    {
+      "name": "archd3sai/Predictive-Maintenance-of-Aircraft-Engine",
+      "url": "https://github.com/archd3sai/Predictive-Maintenance-of-Aircraft-Engine",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "gasgiant/Aircraft-Physics",
+      "url": "https://github.com/gasgiant/Aircraft-Physics",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "OpenMDAO/Aviary",
+      "url": "https://github.com/OpenMDAO/Aviary",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "suavecode/SUAVE",
+      "url": "https://github.com/suavecode/SUAVE",
+      "archived": false,
+      "default_branch": "develop"
+    },
+    {
+      "name": "fast-aircraft-design/FAST-OAD",
+      "url": "https://github.com/fast-aircraft-design/FAST-OAD",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "nasa/T-MATS",
+      "url": "https://github.com/nasa/T-MATS",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "Brandon-Campanile/JetEngineAnalysis",
+      "url": "https://github.com/Brandon-Campanile/JetEngineAnalysis",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "alopezrivera/huracan",
+      "url": "https://github.com/alopezrivera/huracan",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "jbussemaker/OpenTurbofanArchitecting",
+      "url": "https://github.com/jbussemaker/OpenTurbofanArchitecting",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "precise-simulation/external-grid-generators",
+      "url": "https://github.com/precise-simulation/external-grid-generators",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "precise-simulation/featool-multiphysics",
+      "url": "https://github.com/precise-simulation/featool-multiphysics",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "jvencels/EOF-Library",
+      "url": "https://github.com/jvencels/EOF-Library",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "ElmerCSC/elmerfem",
+      "url": "https://github.com/ElmerCSC/elmerfem",
+      "archived": false,
+      "default_branch": "devel"
+    },
+    {
+      "name": "idaholab/moose",
+      "url": "https://github.com/idaholab/moose",
+      "archived": false,
+      "default_branch": "next"
+    },
+    {
+      "name": "precice/su2-adapter",
+      "url": "https://github.com/precice/su2-adapter",
+      "archived": false,
+      "default_branch": "develop"
+    },
+    {
+      "name": "precice/calculix-adapter",
+      "url": "https://github.com/precice/calculix-adapter",
+      "archived": false,
+      "default_branch": "develop"
+    },
+    {
+      "name": "precice/python-bindings",
+      "url": "https://github.com/precice/python-bindings",
+      "archived": false,
+      "default_branch": "develop"
+    },
+    {
+      "name": "precice/openfoam-adapter",
+      "url": "https://github.com/precice/openfoam-adapter",
+      "archived": false,
+      "default_branch": "develop"
+    },
+    {
+      "name": "precice/precice",
+      "url": "https://github.com/precice/precice",
+      "archived": false,
+      "default_branch": "develop"
+    },
+    {
+      "name": "MystranSolver/MYSTRANSolver",
+      "url": "https://github.com/MystranSolver/MYSTRANSolver",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "AHartmaier/pyLabFEA",
+      "url": "https://github.com/AHartmaier/pyLabFEA",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "gabrielrussell/OpenRadioss",
+      "url": "https://github.com/gabrielrussell/OpenRadioss",
+      "archived": true,
+      "default_branch": "main"
+    },
+    {
+      "name": "nasa/NASTRAN-93",
+      "url": "https://github.com/nasa/NASTRAN-93",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "peer-open-source/xara",
+      "url": "https://github.com/peer-open-source/xara",
+      "archived": false,
+      "default_branch": "stable"
+    },
+    {
+      "name": "BriefFiniteElementNet/BriefFiniteElement.Net",
+      "url": "https://github.com/BriefFiniteElementNet/BriefFiniteElement.Net",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "AppliedMechanics-EAFIT/SolidsPy",
+      "url": "https://github.com/AppliedMechanics-EAFIT/SolidsPy",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "weihuayi/fealpy",
+      "url": "https://github.com/weihuayi/fealpy",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "rust-lang/rust",
+      "url": "https://github.com/rust-lang/rust",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "morluto/rea",
+      "url": "https://github.com/morluto/rea",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "thien94/vision_to_mavros",
+      "url": "https://github.com/thien94/vision_to_mavros",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "peterdsharpe/NeuralFoil",
+      "url": "https://github.com/peterdsharpe/NeuralFoil",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "jose-troche/crewstrike",
+      "url": "https://github.com/jose-troche/crewstrike",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "NVIDIA-Omniverse/usd-brep",
+      "url": "https://github.com/NVIDIA-Omniverse/usd-brep",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "henki-robotics/robotics_essentials_ros2",
+      "url": "https://github.com/henki-robotics/robotics_essentials_ros2",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "wheresryan22/anatomy",
+      "url": "https://github.com/wheresryan22/anatomy",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "Voightxyz/mavlink-bridge",
+      "url": "https://github.com/Voightxyz/mavlink-bridge",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "nTopology/Utilities-community",
+      "url": "https://github.com/nTopology/Utilities-community",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "JSBSim-Team/jsbsim",
+      "url": "https://github.com/JSBSim-Team/jsbsim",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "OpenVSP/OpenVSP",
+      "url": "https://github.com/OpenVSP/OpenVSP",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "openrocket/openrocket",
+      "url": "https://github.com/openrocket/openrocket",
+      "archived": false,
+      "default_branch": "unstable"
+    },
+    {
+      "name": "peterdsharpe/AeroSandbox",
+      "url": "https://github.com/peterdsharpe/AeroSandbox",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "RocketPy-Team/RocketPy",
+      "url": "https://github.com/RocketPy-Team/RocketPy",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "FareedKhan-dev/train-llm-from-scratch",
+      "url": "https://github.com/FareedKhan-dev/train-llm-from-scratch",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "OwenTWebb/slipstream",
+      "url": "https://github.com/OwenTWebb/slipstream",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "bradrothenberg/ntop-suave",
+      "url": "https://github.com/bradrothenberg/ntop-suave",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "christianrauch/apriltag_ros",
+      "url": "https://github.com/christianrauch/apriltag_ros",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "Fratres-X-AI/SENTRY-Node-Mk-I",
+      "url": "https://github.com/Fratres-X-AI/SENTRY-Node-Mk-I",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "victorcalixto/Hippo3D",
+      "url": "https://github.com/victorcalixto/Hippo3D",
+      "archived": false,
+      "default_branch": "wip-0.3.0"
+    },
+    {
+      "name": "garrytan/gstack",
+      "url": "https://github.com/garrytan/gstack",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "cayetanomarmur/NFoil",
+      "url": "https://github.com/cayetanomarmur/NFoil",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "AprilRobotics/apriltag-generation",
+      "url": "https://github.com/AprilRobotics/apriltag-generation",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "AprilRobotics/apriltag-imgs",
+      "url": "https://github.com/AprilRobotics/apriltag-imgs",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "asgaut/ilsplay",
+      "url": "https://github.com/asgaut/ilsplay",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "Source-Robotics/PAROL6-Desktop-robot-arm",
+      "url": "https://github.com/Source-Robotics/PAROL6-Desktop-robot-arm",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "mithi/robotics-coursework",
+      "url": "https://github.com/mithi/robotics-coursework",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "name": "lorandm/varta",
+      "url": "https://github.com/lorandm/varta",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "kimsooyoung/robotics_python",
+      "url": "https://github.com/kimsooyoung/robotics_python",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "name": "alexlib/python_examples_mechanical_engineers",
+      "url": "https://github.com/alexlib/python_examples_mechanical_engineers",
+      "archived": false,
+      "default_branch": "master"
+    }
+  ],
+  "selected_readmes": [
+    {
+      "repo": "JSBSim-Team/jsbsim",
+      "path": "README.md",
+      "sha": "ea52b2640b1118ea01c75cd1789312dc4882c8ae",
+      "size": 22184,
+      "html_url": "https://github.com/JSBSim-Team/jsbsim/blob/master/README.md"
+    },
+    {
+      "repo": "peterdsharpe/AeroSandbox",
+      "path": "README.md",
+      "sha": "a02c28881b6beb51ce22b6094249a20bfe5889ef",
+      "size": 16598,
+      "html_url": "https://github.com/peterdsharpe/AeroSandbox/blob/master/README.md"
+    },
+    {
+      "repo": "peterdsharpe/NeuralFoil",
+      "path": "README.md",
+      "sha": "70d31f2a6f8033cf600b1ffe8d9fe1a8c9a48b8c",
+      "size": 31808,
+      "html_url": "https://github.com/peterdsharpe/NeuralFoil/blob/master/README.md"
+    },
+    {
+      "repo": "OpenVSP/OpenVSP",
+      "path": "README.md",
+      "sha": "c7e06b70ad6895cc3d9e6cd168d99253ca3a23a2",
+      "size": 17137,
+      "html_url": "https://github.com/OpenVSP/OpenVSP/blob/main/README.md"
+    },
+    {
+      "repo": "OpenMDAO/Aviary",
+      "path": "README.md",
+      "sha": "f7e65c90dbc39e1acecf6d6e9eea09e3d507e72f",
+      "size": 13898,
+      "html_url": "https://github.com/OpenMDAO/Aviary/blob/main/README.md"
+    },
+    {
+      "repo": "fast-aircraft-design/FAST-OAD",
+      "path": "README.md",
+      "sha": "08b1330a0faa03835de35375482406f0c76aaf66",
+      "size": 5769,
+      "html_url": "https://github.com/fast-aircraft-design/FAST-OAD/blob/master/README.md"
+    },
+    {
+      "repo": "mdolab/MACH-Aero",
+      "path": "README.md",
+      "sha": "9b410de77b32c0e0f6d9adbc919cc98f294335e8",
+      "size": 9897,
+      "html_url": "https://github.com/mdolab/MACH-Aero/blob/main/README.md"
+    },
+    {
+      "repo": "iff-gsc/LADAC",
+      "path": "README.md",
+      "sha": "6d286ee2b312485c685f272f20b015a23c7af21b",
+      "size": 7910,
+      "html_url": "https://github.com/iff-gsc/LADAC/blob/main/README.md"
+    },
+    {
+      "repo": "c4dynamics/c4dynamics",
+      "path": "README.md",
+      "sha": "980301314128a205e6ea779a9688f63d304b98cf",
+      "size": 7801,
+      "html_url": "https://github.com/c4dynamics/c4dynamics/blob/main/README.md"
+    },
+    {
+      "repo": "NVIDIA-Omniverse/usd-brep",
+      "path": "README.md",
+      "sha": "8638853367eac0ca108a059c7cc193f729f2c1b9",
+      "size": 6291,
+      "html_url": "https://github.com/NVIDIA-Omniverse/usd-brep/blob/main/README.md"
+    },
+    {
+      "repo": "precice/precice",
+      "path": "docs/README.md",
+      "sha": "c31be31a8447d4819166df3098aefe050f73bf85",
+      "size": 4275,
+      "html_url": "https://github.com/precice/precice/blob/develop/docs/README.md"
+    },
+    {
+      "repo": "precice/su2-adapter",
+      "path": "README.md",
+      "sha": "c988134b21b64cd86417952602cdcb800095e30d",
+      "size": 940,
+      "html_url": "https://github.com/precice/su2-adapter/blob/develop/README.md"
+    },
+    {
+      "repo": "thien94/vision_to_mavros",
+      "path": "README.md",
+      "sha": "47cb72f40656d608ccd6846a24e94dd378b42f21",
+      "size": 9632,
+      "html_url": "https://github.com/thien94/vision_to_mavros/blob/master/README.md"
+    },
+    {
+      "repo": "Voightxyz/mavlink-bridge",
+      "path": "README.md",
+      "sha": "b753444c9e4aba37f5b9f08461817d22b8c57b82",
+      "size": 10418,
+      "html_url": "https://github.com/Voightxyz/mavlink-bridge/blob/main/README.md"
+    },
+    {
+      "repo": "suavecode/SUAVE",
+      "path": "README.md",
+      "sha": "839a8a10a97dbea360bf8be99aade92f5a36a467",
+      "size": 3247,
+      "html_url": "https://github.com/suavecode/SUAVE/blob/develop/README.md"
+    },
+    {
+      "repo": "nasa/T-MATS",
+      "path": "README.md",
+      "sha": "1a97dd9302a5767c5618b8ae207c1ef395d4c140",
+      "size": 3347,
+      "html_url": "https://github.com/nasa/T-MATS/blob/master/README.md"
+    },
+    {
+      "repo": "gasgiant/Aircraft-Physics",
+      "path": "README.md",
+      "sha": "7cc47510948d12665c33f3dcee7987c119dd572c",
+      "size": 5799,
+      "html_url": "https://github.com/gasgiant/Aircraft-Physics/blob/master/README.md"
+    }
+  ]
+}

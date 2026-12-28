@@ -1,0 +1,100 @@
+"""Binary discovery fixtures are metadata only, never runnable flight evidence."""
+import os
+from pathlib import Path
+import struct
+import threading
+
+import pytest
+
+from redpoint.sitl_discovery import discover, inspect_candidate, search_roots
+
+
+def binary(root, version="4.7.2", *, cygwin=True, machine=0x8664, name="ArduPlane.exe"):
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / name
+    header = bytearray(128)
+    header[:2] = b"MZ"
+    struct.pack_into("<I", header, 60, 64)
+    header[64:68] = b"PE\0\0"
+    struct.pack_into("<H", header, 68, machine)
+    path.write_bytes(header + f"ArduPlane V{version}\0".encode() + (b"cygwin1.dll\0" if cygwin else b""))
+    if cygwin:
+        (root / "cygwin1.dll").touch()
+    return path
+
+
+def scan(roots, **kwargs):
+    return discover(roots=roots, target="win32", machine="AMD64", **kwargs)
+
+
+def test_version_beats_copy_date_and_timestamp_breaks_ties(tmp_path):
+    old = binary(tmp_path / "copied old", "4.6.9")
+    latest = binary(tmp_path / "latest", "4.10.0")
+    same = binary(tmp_path / "same version", "4.10.0")
+    os.utime(old, (900, 900)); os.utime(latest, (800, 800)); os.utime(same, (700, 700))
+    result = scan([tmp_path])
+    assert result.selected.path == str(latest.resolve())
+    assert [c.version for c in result.candidates] == ["4.10.0", "4.10.0", "4.6.9"]
+
+
+def test_release_orders_dev_beta_rc_and_unknown(tmp_path):
+    for index, version in enumerate(("4.7.0-dev", "4.7.0-beta2", "4.7.0-rc1", "4.7.0", "unknown")):
+        binary(tmp_path / str(index), version)
+    assert [c.version for c in scan([tmp_path]).candidates] == ["4.7.0", "4.7.0-rc1", "4.7.0-beta2", "4.7.0-dev", "unknown"]
+
+
+def test_windows_excludes_linux_missing_cygwin_and_wrong_architecture(tmp_path):
+    good = binary(tmp_path / "complete")
+    bad = binary(tmp_path / "missing dll")
+    (bad.parent / "cygwin1.dll").unlink()
+    linux = binary(tmp_path / "linux")
+    linux.write_bytes(b"\x7fELF" + b"\0" * 100 + b"ArduPlane V9.0.0")
+    binary(tmp_path / "wrong architecture", "9.0.0", machine=0xaa64)
+    result = scan([tmp_path])
+    assert [c.path for c in result.candidates] == [str(good.resolve())]
+    assert result.rejected == 3
+
+
+def test_unknown_version_can_be_selected_and_duplicates_removed(tmp_path):
+    path = binary(tmp_path / "installed", "unknown")
+    result = scan([path, path.parent, path])
+    assert len(result.candidates) == 1 and result.selected.version == "unknown"
+
+
+def test_pointer_invalid_header_and_unidentified_program_rejected(tmp_path):
+    path = binary(tmp_path)
+    for data in (b"version https://git-lfs.github.com/spec/v1\n", b"MZ" + b"\xff" * 126):
+        path.write_bytes(data)
+        with pytest.raises(ValueError):
+            inspect_candidate(path, target="win32", machine="amd64")
+    path = binary(tmp_path)
+    path.write_bytes(path.read_bytes().replace(b"ArduPlane", b"OtherTool"))
+    assert scan([path]).selected is None
+
+
+def test_budget_and_cancellation_do_not_claim_complete_scan(tmp_path):
+    binary(tmp_path)
+    assert scan([tmp_path], max_entries=0).incomplete
+    event = threading.Event(); event.set()
+    with pytest.raises(InterruptedError):
+        scan([tmp_path], stop=event)
+
+
+def test_search_seeds_current_env_path_and_onedrive_checkout(tmp_path):
+    checkout = tmp_path / "OneDrive/Desktop/OXCART"
+    path = binary(checkout / "redpoint/.runtime/native-windows/sitl")
+    env = dict(PATH=str(path.parent), ARDUPILOT_HOME=str(tmp_path / "custom"), OneDrive=str(tmp_path / "OneDrive"))
+    roots = search_roots(str(path), environ=env, home=tmp_path, cwd=tmp_path / "other")
+    assert path in roots
+    assert path.parent in roots
+    assert tmp_path / "custom" in roots
+
+
+def test_linux_requires_native_cpu_and_executable_permission(tmp_path):
+    path = tmp_path / "arduplane"
+    header = bytearray(64); header[:4] = b"\x7fELF"; header[4:6] = b"\x02\x01"
+    struct.pack_into("<H", header, 18, 62)
+    path.write_bytes(header + b"ArduPlane V4.7.2\0"); path.chmod(0o755)
+    assert inspect_candidate(path, target="linux", machine="x86_64").version == "4.7.2"
+    with pytest.raises(ValueError, match="Incompatible"):
+        inspect_candidate(path, target="linux", machine="aarch64")

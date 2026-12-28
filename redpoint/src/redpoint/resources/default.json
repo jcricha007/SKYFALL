@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "name": "EDF baseline / box mission",
+  "speedup": 1.0,
+  "duration_s": 480.0,
+  "sitl_executable": "",
+  "viewer_command": [],
+  "overrides": {
+    "autopilot": {
+      "params": {
+        "TKOFF_THR_MAX": 51
+      }
+    }
+  },
+  "fidelity": {
+    "status": "estimated-unvalidated",
+    "limitations": [
+      "Mass, CG and inertia require as-built measurements.",
+      "Aerodynamics use VLM and assumed nonlinear laws; no validated stall break.",
+      "EDF thrust and battery model are estimates.",
+      "Unreal terrain is visual; dynamics use flat ground.",
+      "No flight-data correlation or supersonic model has been demonstrated."
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+metadata:
+  name: Project PRISM competition-aircraft transonic screening baseline
+  source_document: PRISM-TS-001 Rev. 0.1
+  status: Preliminary screening assumptions; not a configuration freeze
+
+aircraft:
+  mass_kg: 20.0
+  wing_area_m2: 0.80
+  aspect_ratio: 6.0
+  quarter_chord_sweep_deg: 45.0
+
+analysis:
+  mach_start: 0.80
+  mach_end: 1.10
+  mach_points: 121
+  altitudes_m:
+    - 0
+    - 3000
+    - 6000
+    - 9000
+    - 12000
+  flight_path_angle_deg: 0.0
+  target_acceleration_m_s2: 2.0
+
+# These aerodynamic values are configurable screening assumptions. They are
+# not validated drag-polar data and must be replaced by component buildup,
+# test data, or validated CFD before a propulsion selection is made.
+aerodynamics:
+  zero_lift_drag_coefficient: 0.030
+  oswald_efficiency: 0.75
+  wave_drag:
+    onset_mach: 0.82
+    peak_mach: 1.00
+    end_mach: 1.20
+    peak_delta_cd: 0.080
+
+outputs:
+  directory: results/competition_baseline
+  write_plots: true
+

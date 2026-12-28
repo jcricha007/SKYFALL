@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "repository": "Project-Oxcart/Project-Oxcart",
+  "commit": "c1b923b7bc739a174794c178d4261c8ce18baad0",
+  "tree_entries": 2355,
+  "tree_truncated": false,
+  "scope": "Tree inventory across the repository; targeted source reads and local searches of simulation, PRISM dynamics/contracts/tests, and related application entry points. GitHub content search returned incomplete results, so this is not a claim to have read every line of the repository. Original files were read only.",
+  "files_read": [
+    {
+      "path": "README.md",
+      "git_blob_sha": "180054659a99e6350cb4ede768f6d4d911b4d67a"
+    },
+    {
+      "path": "aero/whisper/README.md",
+      "git_blob_sha": "51fbc0f3dacc0bd195629fdce5b26f61ab13b1c2"
+    },
+    {
+      "path": "software/Analysis/Python/TVC_reqs.py",
+      "git_blob_sha": "e3e7982626446340d3ceab72b506c65e2942400b"
+    },
+    {
+      "path": "software/Analysis/Python/v_against_t.py",
+      "git_blob_sha": "1d03341c19950d9b6571676a1de3155496eef490"
+    },
+    {
+      "path": "software/FlightSoftware/ArduPilot_Base.param",
+      "git_blob_sha": "bfc059a36ca75d72ef3e4244a1c10f4545d64cc7"
+    },
+    {
+      "path": "software/FlightSoftware/ArduPilot_Base_NO_ARMING.param",
+      "git_blob_sha": "f156f6a540a2f9a0cc2b8b0b36f74d68614c085a"
+    },
+    {
+      "path": "software/FlightSoftware/ArduPilot_Base_new.param",
+      "git_blob_sha": "b46d07bb8115e378d22e9a0b890a7f0ed2657925"
+    },
+    {
+      "path": "software/FlightSoftware/EDF_ArduPilot_Config.param",
+      "git_blob_sha": "f041b4ec7a86dbf263fd051c7340dba3a190a067"
+    },
+    {
+      "path": "software/Simulation/.gitignore",
+      "git_blob_sha": "97275fa20a4521b5c319316fef332f26c4cf362b"
+    },
+    {
+      "path": "software/Simulation/DATA_INVENTORY.md",
+      "git_blob_sha": "005095ea06e3c99ef5169bcb061b7f1723ed6667"
+    },
+    {
+      "path": "software/Simulation/DEMO.md",
+      "git_blob_sha": "3f45ea9808086a7eefa7d6f9a38dcc3b02480bec"
+    },
+    {
+      "path": "software/Simulation/README.md",
+      "git_blob_sha": "1eb986f71ef698e7b3450c38b13e26f64a50b14b"
+    },
+    {
+      "path": "software/Simulation/STATUS.md",
+      "git_blob_sha": "c077358301daa51980973ee9440589d8a0f12127"
+    },
+    {
+      "path": "software/Simulation/demo/start_demo.ps1",
+      "git_blob_sha": "597227724a8df8860bc1b3b9fc2aab4481fb03c4"
+    },
+    {
+      "path": "software/Simulation/params/edf_demo.yaml",
+      "git_blob_sha": "861c17fb6e54871439f068fc8160b7265dda35b1"
+    },
+    {
+      "path": "software/Simulation/params/estimates/aero_vlm.yaml",
+      "git_blob_sha": "fb9f223c2028679227166120ff9668d26997f713"
+    },
+    {
+      "path": "software/Simulation/params/estimates/geometry_stl.yaml",
+      "git_blob_sha": "b34b8c2336bce9a0ff738356f59b417d76e92937"
+    },
+    {
+      "path": "software/Simulation/params/scenario_1p1kg.yaml",
+      "git_blob_sha": "5b3f20579faea46637e27648e9e9721175c4f91e"
+    },
+    {
+      "path": "software/Simulation/params/scenario_50lb_turbine.yaml",
+      "git_blob_sha": "63a93f35bd643e216176bacd06e8ebff2662bed1"
+    },
+    {
+      "path": "software/Simulation/requirements.txt",
+      "git_blob_sha": "8fcc925050ce599b3604798965ad7eb924883136"
+    },
+    {
+      "path": "software/Simulation/sim/acro_show.py",
+      "git_blob_sha": "9dc34cd811928c68db32b0f38245971011caa8e5"
+    },
+    {
+      "path": "software/Simulation/sim/bridge.py",
+      "git_blob_sha": "c3e4d00932ca327ea1eb16ee3fe55dc636151952"
+    },
+    {
+      "path": "software/Simulation/sim/demo.py",
+      "git_blob_sha": "f62ec8a302f778011ba4a1922f55a6a82b99bef4"
+    },
+    {
+      "path": "software/Simulation/sim/fly_mission.py",
+      "git_blob_sha": "97c9b5b2a96cecd4b40e85782dc86ee33ef60b05"
+    },
+    {
+      "path": "software/Simulation/sim/jsb_model.py",
+      "git_blob_sha": "0aa5c0dcdb8a87e97c358589a12742282fcddea0"
+    },
+    {
+      "path": "software/Simulation/sim/manual.py",
+      "git_blob_sha": "1d9815c1eb9c73cd7f75a01963866681464652cc"
+    },
+    {
+      "path": "software/Simulation/sim/run_sitl.py",
+      "git_blob_sha": "72d3197ffc93eab5ced5b4cbc694fd3f87e47c3f"
+    },
+    {
+      "path": "software/Simulation/sim/run_test.py",
+      "git_blob_sha": "ef9221171bab034c51e76327dfbf094d5fe37c74"
+    },
+    {
+      "path": "software/Simulation/tools/connectivity_test.py",
+      "git_blob_sha": "f778f2c8f08a7aead09876390fe0de5531756ed6"
+    },
+    {
+      "path": "software/Simulation/tools/demo_keytest.py",
+      "git_blob_sha": "b2a5ec13e19e3b43c1e93f67cfe1bd93d6072e1e"
+    },
+    {
+      "path": "software/Simulation/tools/estimate_aero_vlm.py",
+      "git_blob_sha": "b3cefdda2991e9b8a7856687d433b17682434e02"
+    },
+    {
+      "path": "software/Simulation/tools/fetch_sitl.ps1",
+      "git_blob_sha": "e97672cde529a0ca1f74e779db42c637c7cf39cb"
+    },
+    {
+      "path": "software/Simulation/tools/flight_envelope.py",
+      "git_blob_sha": "9378a7a14b7c055dd9c5a2685bdb4053e8be7ba7"
+    },
+    {
+      "path": "software/Simulation/tools/gen_jsbsim.py",
+      "git_blob_sha": "ab2d2a903f3dcd47abe02e18b05551bcedaa3d51"
+    },
+    {
+      "path": "software/Simulation/tools/solidworks_massprops.py",
+      "git_blob_sha": "799f67d766dff3149975be4b6ed191fdda2cdb93"
+    },
+    {
+      "path": "software/Simulation/tools/spin_test.py",
+      "git_blob_sha": "049190b45af0b2384469d2eb8238fabc1555b4ca"
+    },
+    {
+      "path": "software/Simulation/tools/stl_to_geometry.py",
+      "git_blob_sha": "85eba4b381cfa88d3829c6965ab70929d9931228"
+    },
+    {
+      "path": "software/Simulation/tools/yaw_test.py",
+      "git_blob_sha": "ab4f5965183a8686fd2d59309f24165305ba5dbb"
+    },
+    {
+      "path": "software/Simulation/unreal/README.md",
+      "git_blob_sha": "9d5c1185041a45e7c38c190609dab22cd94ed199"
+    },
+    {
+      "path": "software/Simulation/unreal/Source/OxcartGameMode.cpp",
+      "git_blob_sha": "6d4567395f91227d0b7fdac9777812d9fe055574"
+    },
+    {
+      "path": "software/Simulation/unreal/Source/OxcartGameMode.h",
+      "git_blob_sha": "354fe10709dc876a9f6f7b7e33e4f3719a49736b"
+    },
+    {
+      "path": "software/Simulation/unreal/Source/OxcartHUD.cpp",
+      "git_blob_sha": "1a5a825199b65f0c50d25c9e37199da93e9ff767"
+    },
+    {
+      "path": "software/Simulation/unreal/Source/OxcartHUD.h",
+      "git_blob_sha": "e36ef792d171cddfd48d6462fd7e4123385a3391"
+    },
+    {
+      "path": "software/Simulation/unreal/Source/OxcartPlane.cpp",
+      "git_blob_sha": "2b4cf494cf011a058d32f09faafae14a8dd83801"
+    },
+    {
+      "path": "software/Simulation/unreal/Source/OxcartPlane.h",
+      "git_blob_sha": "aa851a076ffe61ee6141fb1e06e5f6b5ddfb681f"
+    },
+    {
+      "path": "software/Simulation/unreal/apply_overlay.ps1",
+      "git_blob_sha": "f7df5e345d17a82a68e837e452a9d98e7daab4b9"
+    },
+    {
+      "path": "software/prism/README.md",
+      "git_blob_sha": "4d834e7da03a918048410f7af96ccf38e4701373"
+    },
+    {
+      "path": "software/prism/src/prism/aero_tables.py",
+      "git_blob_sha": "06c91ae723c4c2ec300e1f3205054fc820c5e504"
+    },
+    {
+      "path": "software/prism/src/prism/aircraft_forces.py",
+      "git_blob_sha": "f8437634d3424923acce87faea320754ff6cc86b"
+    },
+    {
+      "path": "software/prism/src/prism/analysis_contracts.py",
+      "git_blob_sha": "11d9fe3075861a8099324805e3ab175d183b2939"
+    },
+    {
+      "path": "software/prism/src/prism/controlled_trajectory.py",
+      "git_blob_sha": "7910848402bf408b4dcf6445c0580757c459bf9c"
+    },
+    {
+      "path": "software/prism/src/prism/conventions/frames.py",
+      "git_blob_sha": "2ff68915c0b9c9ed32ef649d007c6855ed957959"
+    },
+    {
+      "path": "software/prism/src/prism/dynamic_forces.py",
+      "git_blob_sha": "3b3502f458dc370225f87323ce8683c450ca9700"
+    },
+    {
+      "path": "software/prism/src/prism/force_actuation.py",
+      "git_blob_sha": "0e0c94b4f0a45dd3e4731b842e924f55e5ec1537"
+    },
+    {
+      "path": "software/prism/src/prism/mass_cases.py",
+      "git_blob_sha": "8c2d9247568d2070fd07bbaea8a016ec5355e3e7"
+    },
+    {
+      "path": "software/prism/src/prism/mission_performance.py",
+      "git_blob_sha": "52ebbefa6f3ac9227c30a7300a9fce173523bfdb"
+    },
+    {
+      "path": "software/prism/src/prism/physical_actuation.py",
+      "git_blob_sha": "6cb1018ac88938677cf49a4e3d7001205b103620"
+    },
+    {
+      "path": "software/prism/src/prism/physical_trajectory.py",
+      "git_blob_sha": "b3ae78b2b62c2aaad7ae4d2816021dfdc966590e"
+    },
+    {
+      "path": "software/prism/src/prism/point_polar.py",
+      "git_blob_sha": "a2be7cad9739dcdb6ca0a2843fe8e0a8df00fc6f"
+    },
+    {
+      "path": "software/prism/src/prism/point_polar_csv.py",
+      "git_blob_sha": "0743b370b0741dbaf9ce9e34a8c2ba0d02a21e37"
+    },
+    {
+      "path": "software/prism/src/prism/six_dof.py",
+      "git_blob_sha": "20b692acf3c6449ded4cf36e791b6188b55136b7"
+    },
+    {
+      "path": "software/prism/src/prism/six_dof_check.py",
+      "git_blob_sha": "810a03006764cdd91169e91b4bd56d07e5a08929"
+    },
+    {
+      "path": "software/prism/src/prism/six_dof_replay.py",
+      "git_blob_sha": "4bf9ef2591c951096e50dea1db822badab071206"
+    },
+    {
+      "path": "software/prism/src/prism/study_runs.py",
+      "git_blob_sha": "5024c20edef9b88ab71ccee7c486f5673426d0ee"
+    },
+    {
+      "path": "software/prism/tests/test_aero_tables.py",
+      "git_blob_sha": "7908bd18a1aad34329b701df64adc8070eee9726"
+    },
+    {
+      "path": "software/prism/tests/test_analysis_contracts.py",
+      "git_blob_sha": "d04060ce5145c62bcfc6772adf0d16d8006d75e5"
+    },
+    {
+      "path": "software/prism/tests/test_controlled_trajectory.py",
+      "git_blob_sha": "a28ee0c87885ee726a068a1dfe66d69465d02a99"
+    },
+    {
+      "path": "software/prism/tests/test_conventions.py",
+      "git_blob_sha": "44f270321c4d3c0b1a797ae31f938510813814b7"
+    },
+    {
+      "path": "software/prism/tests/test_six_dof.py",
+      "git_blob_sha": "f4a6836c7e2330a4accb8ff4983a8345adcbd33b"
+    },
+    {
+      "path": "software/prism/tests/test_study_runs.py",
+      "git_blob_sha": "28f6881b72b8e644a4558f99fad6039fc5539551"
+    },
+    {
+      "path": "software/skyfall/README.md",
+      "git_blob_sha": "888cb6041e2f38c5b1b3f6db4a4cf8fde4feea0e"
+    },
+    {
+      "path": "software/skyfall/skyfall/contracts.py",
+      "git_blob_sha": "d578407f33886966b3540aafe38f99763a1062dc"
+    },
+    {
+      "path": "software/skyfall/skyfall/lifecycle.py",
+      "git_blob_sha": "d65e2ed942b2ccd4d7e067bf0fb34620ed59e83f"
+    },
+    {
+      "path": "structures/anvil/README.md",
+      "git_blob_sha": "0c8a870d157e33493ebc0a7ce6ea0eea1c9d8e5e"
+    }
+  ]
+}

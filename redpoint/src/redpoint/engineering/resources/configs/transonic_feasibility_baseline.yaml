@@ -1,0 +1,55 @@
+# Controlled baseline for the Project PRISM transonic feasibility and fuel
+# planning tool. It evaluates whether a hobby-class turbojet can push a small
+# faired airframe through the transonic drag rise to the target Mach in level
+# flight, then plans the minimum fuel load for a phased mission.
+#
+# Units are explicit in every key name (..._mm, ..._ft, ..._cm2, ...); the
+# tool refuses ambiguous or unitless dimensional input. This baseline uses the
+# canonical units presented by the desktop UI.
+
+engine:
+  name: KingTech K-260G5
+  diameter_mm: 120
+  length_mm: 335
+  weight_g: 1930
+  max_rpm: 105000
+  static_thrust_n: 255
+  egt_c: 720                  # optional; TIT is estimated as EGT + 120 K
+  fuel_consumption_g_min: 780 # spec-sheet max fuel flow (sea-level static)
+
+flight_condition:
+  mach: 1.01
+  altitude_ft: 20000
+
+drag:
+  # PEAK C_D·A over M 0.90-1.05 from CFD. A +12% CFD-to-flight adder
+  # (roughness, excrescences, trim) is applied automatically.
+  cda_cfd_cm2: 34
+
+mission:
+  launch_speed_m_s: 40
+  dry_mass_kg: 9.0
+  engine_weight_included: true   # dry_mass already includes the engine
+  target_mach: 1.01
+  hold_duration_s: 20
+  phases:
+    - name: climb
+      thrust_pct: 50
+      duration_s: 300
+      altitude_ft: 20000
+    - name: cruise-accelerate
+      thrust_pct: 80
+      duration_s: 120
+      mach: 0.6
+    - name: sprint
+      type: sprint
+      start_mach: 0.85
+    - name: descent
+      thrust_pct: 30
+      duration_s: 240
+      altitude_ft: 10000
+
+outputs:
+  directory: results/transonic_feasibility
+  write_chart: true
+

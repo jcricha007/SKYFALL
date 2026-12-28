@@ -1,0 +1,44 @@
+{
+  "producer": "ANVIL",
+  "exporter": "structures/anvil/src/anvil/modal_exports.py",
+  "exporter_sha256": "45aa840d7f77991970df0c0e98593cf799005559e3cceea979bc52525c83ed3d",
+  "fixture_sha256": "c97b659bc25921ebe2c7bdd18d54cce844530e86d9e7af50685c8aaa378575ae",
+  "input": {
+    "physical_mesh_mass_kg": 2.5,
+    "reference_mass_kg": [
+      2.5,
+      2.5,
+      2.5
+    ],
+    "convention": "Synthetic Cartesian XYZ translation; fixture only",
+    "modes": [
+      {
+        "mode": 1,
+        "frequency_hz": 10.0,
+        "unit_peak_generalized_mass_kg": 1.25,
+        "participation_sqrt_kg": [
+          0.5,
+          0.25,
+          0.0
+        ],
+        "effective_mass_kg": [
+          0.25,
+          0.0625,
+          0.0
+        ],
+        "effective_mass_fraction": [
+          0.1,
+          0.025,
+          0.0
+        ],
+        "cumulative_mass_fraction": [
+          0.1,
+          0.025,
+          0.0
+        ]
+      }
+    ]
+  },
+  "qualification": "Synthetic participation values exported through the actual installed ANVIL writer; not a solver or physical validation result",
+  "newline_normalization": "CRLF to LF for repository storage; fields unchanged"
+}

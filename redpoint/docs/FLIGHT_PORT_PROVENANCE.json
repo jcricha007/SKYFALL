@@ -1,0 +1,38 @@
+{
+  "source_commit": "5a7d5c9e06200e06138ade7cf2c4fe71b480dbdd",
+  "numerical_algorithms": "Transferred unchanged; imports, worker locations and window owner updated",
+  "report_schema": "Legacy prism identifiers preserved",
+  "optional_workers_executed": false,
+  "files": {
+    "wave_drag.py": {
+      "source_git_blob": "c59e284df8d100380ebd7e5bec644de6c7e09219",
+      "local_reference_matches_source": true,
+      "port_sha256": "241bfc4a574a73dad8d8feba1d43a241bcd906cd804b1322eeeac3bd3cf1eacb"
+    },
+    "wave_drag_ui.py": {
+      "source_git_blob": "8e1a6f206375296d499f5421e92dd4307e52d4c0",
+      "local_reference_matches_source": true,
+      "port_sha256": "a3ec0cc98f9e2e999cb396a1abe0686c57c342a4c20acd82cd440f11205a5f28"
+    },
+    "wave_drag_worker.py": {
+      "source_git_blob": "a3eb9133dcf07526ea4eaa415259d17f2d67328f",
+      "local_reference_matches_source": true,
+      "port_sha256": "7aaf729d17bdc2495e0fe609d5925a1985e6bbf5176d12c0ea2a2ca214b701ab"
+    },
+    "integrated/area_rule.py": {
+      "source_git_blob": "325c8ecf3647a3d20ad5d7a6b2750be9379585c0",
+      "local_reference_matches_source": true,
+      "port_sha256": "74879543989a486bae86dd4f404760695b2ef5f80d300fe895065e099741cd92"
+    },
+    "integrated/area_rule_ui.py": {
+      "source_git_blob": "fa0a501a8735fa11ab7814a42e593916e1935491",
+      "local_reference_matches_source": true,
+      "port_sha256": "002b6d5e57474d8bf85e85b74e27e8bb22765fa382dfb3ad782c173aeff25a21"
+    },
+    "integrated/design_metrics.py": {
+      "source_git_blob": "90aefe9b061b61f335ddde5e864f3f06ba523a65",
+      "local_reference_matches_source": true,
+      "port_sha256": "32a01a5e5d965560efc0b86e115a7e989ff8ebd2c24c215dc7e0d33e0176d123"
+    }
+  }
+}

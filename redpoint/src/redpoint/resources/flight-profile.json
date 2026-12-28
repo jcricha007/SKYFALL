@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "Example box-flight screening",
+  "purpose": "Example review limits, not aircraft requirements or validation. Declare project limits before a qualification run.",
+  "frame": "home_north_east_altitude_m",
+  "min_elapsed_s": 30.0,
+  "max_elapsed_s": 480.0,
+  "max_sample_gap_s": 0.1,
+  "min_peak_altitude_m": 20.0,
+  "max_peak_altitude_m": 150.0,
+  "max_airspeed_mps": 80.0,
+  "waypoint_radius_m": 50.0,
+  "waypoint_altitude_tolerance_m": 15.0,
+  "final_land_distance_m": 20.0,
+  "final_land_altitude_tolerance_m": 2.0
+}

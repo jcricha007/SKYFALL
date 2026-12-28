@@ -1,0 +1,58 @@
+# User-editable shared aircraft profile for the EDF demonstrator.
+schema_version: 1
+name: PRISM EDF demonstrator
+description: Current approximately 2 kg EDF transition and wing reference.
+
+variables:
+  mass_kg: 2.0
+  wing_area_m2: 0.1296
+  aspect_ratio: 4.0
+  maximum_lift_coefficient: 1.0
+  bench_thrust_kgf: 3.411
+  bench_thrust_gf: 3411.0
+  installed_thrust_factor: 0.90
+  fuselage_planform_area_m2: 0.0648
+  design_altitude_m: 0.0
+  design_mach: 0.0
+
+tools:
+  transonic_sizing:
+    aircraft:
+      mass_kg: ${mass_kg}
+      wing_area_m2: ${wing_area_m2}
+      aspect_ratio: ${aspect_ratio}
+
+  wing_sizing:
+    aircraft:
+      mass_kg: ${mass_kg}
+      maximum_wing_area_m2: ${wing_area_m2}
+    planform:
+      sizing_mode: area
+      total_area_m2: ${wing_area_m2}
+      semi_span_m: 0.36
+
+  lift_area:
+    aircraft:
+      mass_kg: ${mass_kg}
+      maximum_lift_coefficient: ${maximum_lift_coefficient}
+
+  tvc_sizing:
+    vehicle:
+      mass_kg: ${mass_kg}
+    propulsion:
+      thrust_gf: ${bench_thrust_gf}
+      installed_thrust_factor: ${installed_thrust_factor}
+
+  vtol_transition:
+    vehicle:
+      mass_kg: ${mass_kg}
+      maximum_thrust_kgf: ${bench_thrust_kgf}
+      installed_thrust_factor: ${installed_thrust_factor}
+      fuselage_planform_area_m2: ${fuselage_planform_area_m2}
+
+  nozzle:
+    cases:
+      "*":
+        altitude_m: ${design_altitude_m}
+        flight_mach: ${design_mach}
+

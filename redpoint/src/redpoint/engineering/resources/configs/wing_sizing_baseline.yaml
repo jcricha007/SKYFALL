@@ -1,0 +1,38 @@
+# Controlled baseline for the Project PRISM wing sizing tool.
+#
+# The lift sweep answers "what lift coefficient does the wing have to make?"
+# across candidate areas and airspeeds; the planform block answers "what
+# geometry realises the area I chose?". Both use the total (both panels) wing
+# area as the reference.
+
+aircraft:
+  mass_kg: 2.0
+  maximum_wing_area_m2: 0.1296   # competition planform limit
+
+lift_sweep:
+  air_density_kg_m3: 1.225       # ISA sea level
+  velocity_minimum_m_s: 15
+  velocity_maximum_m_s: 35
+  velocity_points: 5
+  area_points: 500               # resolution of the area axis
+  usable_lift_coefficient: 1.0   # C_L the section can actually hold, trimmed
+  lift_coefficient_minimum: 0.5  # display window for the sweep chart
+  lift_coefficient_maximum: 1.5
+
+planform:
+  total_area_m2: 0.1296
+  semi_span_m: 0.36              # one panel; full span is twice this (AR 4.0)
+  kind: straight                 # straight | delta | double_delta
+  tip_chord_m: 0.0               # delta and double_delta only
+  sweep_reference: quarter_chord # leading_edge | quarter_chord | trailing_edge
+  sweep_deg: 0.0                 # straight/delta sweep at the reference above
+  # double_delta only: two leading-edge sweeps split at a spanwise break.
+  break_fraction: 0.4            # break location as a fraction of the semi-span
+  inboard_sweep_deg: 60.0        # steep inboard leading-edge sweep
+  outboard_sweep_deg: 30.0       # shallower outboard leading-edge sweep
+
+outputs:
+  directory: results/wing_sizing
+  write_plots: true              # static PNGs
+  write_interactive_charts: true # standalone HTML: hover a point, read its exact value
+

@@ -1,0 +1,32 @@
+{
+  "feature": "bounded native weather visuals v2",
+  "source_inspiration": "Cayley 2d52a5b76208c19d9dcd18ac1a3f954e859f6948",
+  "implementation": "Independent Unreal fog and instanced basic-shape precipitation/cloud approximation; not Cayley shader parity",
+  "focused_validation": {
+    "command": "PYTHONPATH=src python -m pytest tests/test_native_weather_effects.py tests/test_weather_visuals.py tests/test_weather_vulcan_integration.py tests/test_forecast_weather.py tests/test_world_replay.py -q",
+    "result": "132 passed",
+    "portable_native_math": "g++ C++17 compile with -Wall -Wextra -Werror and executable assertions passed",
+    "package": "sdist and wheel built; installed-wheel native resource smoke passed"
+  },
+  "unexecuted": [
+    "Unreal compilation and native API compatibility",
+    "Windows visible fog/cloud/precipitation and exposure acceptance",
+    "GPU frame-time/memory budget and repeated-viewer lifecycle",
+    "Actual SITL/Unreal live and replay acceptance"
+  ],
+  "limitations": [
+    "Clouds are opaque instanced spheres at synthetic heights, not volumetric scattering or measured cloud bases",
+    "Fog is an artistic bounded mapping, not calibrated visibility",
+    "Precipitation counts derive from frozen hourly sums, not an instantaneous rate or particle-flux calibration",
+    "Decorative particle phase is not synchronized to replay timestamps",
+    "No cockpit exclusion, terrain-aware cloud placement, gust animation, icing, or additional flight physics",
+    "Historical missing weather fields remain unavailable; v1 saved scenes retain sun-only rendering"
+  ],
+  "full_suite_validation": {
+    "command": "PYTHONPATH=src python -m pytest -q",
+    "result": "1211 passed, 59 skipped, 17 failed",
+    "duration_seconds": 341.48,
+    "failures": "All 17 fail at Tk initialization because the Linux executor has no display name or DISPLAY. Two aircraft UI, two engineering inputs UI, thirteen historical-weather UI cases. No production changes made to suppress these tests.",
+    "fixture": "Pinned sibling PRISM source supplied by coordinator for test_flight_ownership imports."
+  }
+}

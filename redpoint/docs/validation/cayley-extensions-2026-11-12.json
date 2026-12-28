@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-12T15:31:37.540287+00:00",
+  "scope": "Combined original four Cayley drafts plus Windows checkout, reference bridge, native recording radio-navigation cockpit, and all-nine headless source backend",
+  "tested_local_commit": "3f9626d8b9c2500fed73d8fdfbaf7dffa72deee5",
+  "tested_redpoint_subtree_sha": "c69498b6f271d9e02dfb70d477ff48034df3f208",
+  "identity_note": "Code remained unchanged during validation; delivery inventory documentation was updated separately while the full suite ran. This receipt is documentation only. Coordinator verified the remote REDPOINT subtree equals the tested local checkpoint.",
+  "environment": {
+    "os": "Linux",
+    "python": "3.12.14",
+    "pytest": "9.2.0",
+    "numpy": "2.5.4",
+    "jsbsim": "1.3.3",
+    "pymavlink": "2.4.50"
+  },
+  "full_pytest": {
+    "command": "python -m pytest -q --junitxml=full.xml",
+    "status": "failed-environment",
+    "exit_code": 1,
+    "passed": 1360,
+    "skipped": 62,
+    "failed": 18,
+    "warnings": 1,
+    "duration_s": 579.85,
+    "failure_reason": "All 18 failures are _tkinter.TclError: no display name and no $DISPLAY environment variable.",
+    "non_gui_failures": 0,
+    "failures": [
+      {
+        "test": "tests.test_aircraft_ui::test_aircraft_capture_apply_revision_and_stale_draft",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_aircraft_ui::test_environment_apply_and_conflicting_draft",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_engineering_inputs_ui::test_native_review_apply_busy_stale_discard",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_engineering_inputs_ui::test_async_discard_and_repeated_import",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_fault_ui::test_fault_editor_stage_apply_stale_busy_disable",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_ui_import_apply_remove_and_cancel",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_hour_review_stages_only_and_rejects_stale_draft",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[none]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[cancel]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[edit]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[scenario]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[reload]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[remove]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[remove_apply]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[disable]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[disable_apply]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[destroy]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      },
+      {
+        "test": "tests.test_historical_weather::test_weather_import_responsive_and_late_result_safe[error]",
+        "message": "_tkinter.TclError: no display name and no $DISPLAY environment variable"
+      }
+    ],
+    "skip_reasons": {
+      "Tk display unavailable": 32,
+      "Install SUAVE wave worker to qualify its native output": 1,
+      "Install AeroSandbox wave worker to qualify its native output": 1,
+      "Both external workers are required for the desktop acceptance check": 1,
+      "A Tk display is required; run with xvfb-run": 25,
+      "Tk display required": 2
+    },
+    "warning": "Existing NumPy matrix PendingDeprecationWarning in test_aircraft_definition.py"
+  },
+  "focused_suite": {
+    "command": "python -m pytest -q tests/test_cayley*.py tests/test_radio_navigation.py tests/test_faults.py tests/test_native_weather_effects.py tests/test_performance_scorecard*.py",
+    "passed": 184,
+    "skipped": 3,
+    "failed": 0,
+    "duration_s": 11.71,
+    "skip_reason": "Tk display unavailable"
+  },
+  "packaging": {
+    "wheel_build": "passed",
+    "sdist_build": "passed",
+    "clean_installed_wheel_smoke": "passed",
+    "wheel_source_hashes_verified": 51,
+    "sdist_source_hashes_verified": 51,
+    "loopback_http_status": 200,
+    "resources": "host.js, bridge.js, headless.mjs, navigation-profile-example.json present; profile loaded"
+  },
+  "headless_source_execution": [
+    {
+      "aircraft": "c172s",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    },
+    {
+      "aircraft": "c152",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    },
+    {
+      "aircraft": "pa28",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    },
+    {
+      "aircraft": "dr400",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    },
+    {
+      "aircraft": "c182t",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    },
+    {
+      "aircraft": "sr22",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    },
+    {
+      "aircraft": "j3",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    },
+    {
+      "aircraft": "extra300",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    },
+    {
+      "aircraft": "ask21",
+      "samples": 201,
+      "final_t": 9.995933333333086,
+      "stop_reason": "duration-complete"
+    }
+  ],
+  "headless_execution_note": "All nine installed source models completed default 10-second requested flights with 201 finite bridge-valid samples; final timestamp 9.995933333333086 s because only complete 240Hz steps are integrated. These are untrimmed integration checks, not handbook or flight-fidelity passes.",
+  "static_checks": {
+    "compileall": "passed",
+    "node_syntax_host_bridge_headless": "passed"
+  },
+  "upstream_identity": {
+    "commit": "2d52a5b76208c19d9dcd18ac1a3f954e859f6948",
+    "manifest_sha256": "76c4d567913904c2341da6e4e3f2689867497b8b062ab88a6585b9978b09d329",
+    "verified_files": 51,
+    "vendor_modified": false
+  },
+  "runtime_limits": [
+    "Full suite is not green because the cloud has no Tk display.",
+    "Actual browser/WebGL, Windows GUI, Unreal and SITL acceptance are separate and are not established by this receipt.",
+    "Native radio cockpit consumes stopped recordings only, with no autopilot/control coupling or certified navigation data.",
+    "Headless Cayley remains independent source physics, not a native JSBSim aircraft conversion.",
+    "Reference bridge does not fabricate native engineering evidence or geographic Unreal replay."
+  ],
+  "github_actions": "Not added or dispatched.",
+  "remote_code_commit": "abe99eff43b3e0a5fbfca5a152302ff3a6a78650",
+  "remote_redpoint_subtree_sha": "c69498b6f271d9e02dfb70d477ff48034df3f208"
+}

@@ -1,0 +1,66 @@
+{
+  "repository": "Project-Oxcart/Project-Oxcart",
+  "commit": "bae8999b35c010fd6026c8a344dc479939f25086",
+  "files": [
+    {
+      "source_path": "software/Simulation/tools/gen_jsbsim.py",
+      "vendored_path": "tools/gen_jsbsim.py",
+      "git_blob_sha": "ab2d2a903f3dcd47abe02e18b05551bcedaa3d51"
+    },
+    {
+      "source_path": "software/Simulation/sim/jsb_model.py",
+      "vendored_path": "sim/jsb_model.py",
+      "git_blob_sha": "0aa5c0dcdb8a87e97c358589a12742282fcddea0"
+    },
+    {
+      "source_path": "software/Simulation/sim/bridge.py",
+      "vendored_path": "sim/bridge.py",
+      "git_blob_sha": "c3e4d00932ca327ea1eb16ee3fe55dc636151952"
+    },
+    {
+      "source_path": "software/Simulation/params/edf_demo.yaml",
+      "vendored_path": "params/edf_demo.yaml",
+      "git_blob_sha": "861c17fb6e54871439f068fc8160b7265dda35b1"
+    },
+    {
+      "source_path": "software/Simulation/params/estimates/geometry_stl.yaml",
+      "vendored_path": "params/estimates/geometry_stl.yaml",
+      "git_blob_sha": "b34b8c2336bce9a0ff738356f59b417d76e92937"
+    },
+    {
+      "source_path": "software/Simulation/params/estimates/aero_vlm.yaml",
+      "vendored_path": "params/estimates/aero_vlm.yaml",
+      "git_blob_sha": "fb9f223c2028679227166120ff9668d26997f713"
+    },
+    {
+      "source_path": "software/Simulation/unreal/Source/OxcartGameMode.cpp",
+      "vendored_path": "unreal/Source/OxcartGameMode.cpp",
+      "git_blob_sha": "6d4567395f91227d0b7fdac9777812d9fe055574"
+    },
+    {
+      "source_path": "software/Simulation/unreal/Source/OxcartGameMode.h",
+      "vendored_path": "unreal/Source/OxcartGameMode.h",
+      "git_blob_sha": "354fe10709dc876a9f6f7b7e33e4f3719a49736b"
+    },
+    {
+      "source_path": "software/Simulation/unreal/Source/OxcartHUD.cpp",
+      "vendored_path": "unreal/Source/OxcartHUD.cpp",
+      "git_blob_sha": "1a5a825199b65f0c50d25c9e37199da93e9ff767"
+    },
+    {
+      "source_path": "software/Simulation/unreal/Source/OxcartHUD.h",
+      "vendored_path": "unreal/Source/OxcartHUD.h",
+      "git_blob_sha": "e36ef792d171cddfd48d6462fd7e4123385a3391"
+    },
+    {
+      "source_path": "software/Simulation/unreal/Source/OxcartPlane.cpp",
+      "vendored_path": "unreal/Source/OxcartPlane.cpp",
+      "git_blob_sha": "2b4cf494cf011a058d32f09faafae14a8dd83801"
+    },
+    {
+      "source_path": "software/Simulation/unreal/Source/OxcartPlane.h",
+      "vendored_path": "unreal/Source/OxcartPlane.h",
+      "git_blob_sha": "aa851a076ffe61ee6141fb1e06e5f6b5ddfb681f"
+    }
+  ]
+}

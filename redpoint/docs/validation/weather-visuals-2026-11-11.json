@@ -1,0 +1,43 @@
+{
+  "date_utc": "2026-11-11",
+  "base_forecast_commit": "291cc971431d71adbe72a174758b4f01310e6886",
+  "tested_source_commit": "d272a42725f70cfab3e7e0377c283e737cc9d9b9",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "tests": {
+    "focused_scene_and_capability": "22 passed, 1 optional skip",
+    "replay_lifecycle": "12 passed after unrelated viewer probe released port; final aggregate includes these again",
+    "full_suite": "1182 passed, 8 skipped, 1 existing NumPy warning in 381.82 seconds",
+    "desktop_recheck": "10 passed in a fresh interpreter",
+    "additional_skip": "Aggregate extra skip maps to engineering aero-table UI Tk initialization. The skipped first case passed on fresh module rerun; the second case then skipped with explicit Tk display unavailable and was rerun separately. Separate second-case rerun passed (1/1, 1.75 seconds). Both aero-table UI cases passed across fresh processes; aggregate count remains 1182/8."
+  },
+  "native_compile": {
+    "engine": "Unreal 5.7",
+    "plugin": "Cesium 2.31.0",
+    "compiler": "MSVC 14.44.35207",
+    "result": "Succeeded",
+    "seconds": 8.44,
+    "actions": 7,
+    "source_sha256": {
+      "RedpointWorld.cpp": "5c444baec5fe21e473ef3173a57183113a059878f6395e2bbe41c03f14bb11ac",
+      "RedpointWorld.h": "3da83265722b114ae9e99c91ac3a76f72c5c6bfe38be1be08f69e44075e75310"
+    },
+    "note": "Initial 223-action build used installed overlay and is toolchain setup only. Corrected build compiled and linked exact byte-verified branch sources."
+  },
+  "review": "Independent read-only review found a legacy weather replay regression. Fixed with historical and forecast saved-scene tests; recheck found no further actionable issue. Forecast backend dependency review found no actionable issue.",
+  "source_sha256": {
+    "src/redpoint/weather_visuals.py": "e0cde6d104455bf2fa0e4762fd2ac3d2dfdcb1595b30493af3c99e46485b79ab",
+    "src/redpoint/world.py": "881375996e2c70923e74ceba2777e0021ba06eee6b91514e83aa9d6b2fb6972a",
+    "src/redpoint/world_replay.py": "760928755ce7ae4406efca780c2f7d8f15b667c2b54dc62cbfa706845d94ecb8",
+    "src/redpoint/native_viewer.py": "e09e8c33e4ae7a5a77ab7d8a555095c6dfb054ae4cdf079465ca98f91663ecd7",
+    "src/redpoint/resources/RedpointWorld.cpp": "5c444baec5fe21e473ef3173a57183113a059878f6395e2bbe41c03f14bb11ac",
+    "src/redpoint/resources/RedpointWorld.h": "3da83265722b114ae9e99c91ac3a76f72c5c6bfe38be1be08f69e44075e75310",
+    "tests/test_weather_visuals.py": "26b5c8292ac725487b00aaa8ec0b7e8a180fb226684b78789e67ef4bac6cf37b"
+  },
+  "limits": [
+    "No visible sun-position, actual native flight/replay or frame-budget acceptance.",
+    "Rain/snow/fog/cloud/gust/radiation are metadata only, not rendered effects.",
+    "No atmospheric or aircraft validation.",
+    "No Actions dispatched or live viewer modified."
+  ]
+}

@@ -1,0 +1,286 @@
+schema_version: 1
+
+project:
+  name: PRISM Quarterhorse-inspired baseline workflow
+  description: Editable, non-scale hypersonic demonstrator baseline; manual tools remain unchanged.
+  aircraft_profile: configs/aircraft/competition_aircraft.yaml
+
+aircraft:
+  design_mass_kg: 20.0
+  dry_mass_kg: 17.0
+  operating_mass_kg: 20.0
+  maximum_takeoff_mass_kg: 25.0
+  fuselage_planform_area_m2: 0.50
+  # Non-scale proportions inspired by the long, slender Hermeus Quarterhorse
+  # demonstrator. These are editable starting values, not replicated dimensions.
+  body_length_m: 2.4
+  body_width_m: 0.32
+  body_height_m: 0.24
+
+flight_condition:
+  altitude_m: 6000.0
+  mach: 1.01
+  low_speed_altitude_m: 0.0
+  launch_speed_m_s: 40.0
+  maximum_stall_speed_m_s: 20.0
+
+mission:
+  target_acceleration_m_s2: 2.0
+  dwell_time_s: 5.0
+  hold_duration_s: 20.0
+  fuel_reserve_fraction: 0.10
+  usable_fuel_kg: 8.0
+  calculated_fuel_kg: 0.0
+
+wing:
+  # Area and lift/drag coefficients use the exposed horizontal projection of
+  # both wings. Aspect ratio uses physical tip-to-tip span squared / this area.
+  area_basis: exposed
+  area_m2: 0.80
+  aspect_ratio: 3.20
+  # Area remains authoritative by default. Switch to root_chord to hold the
+  # root chord and semi-span while allowing the solver to update area and AR.
+  sizing_mode: area
+  root_chord_m: 1.341250659
+  quarter_chord_sweep_deg: 50.0
+  kind: double_delta
+  sweep_reference: quarter_chord
+  span_m: 1.60
+  semi_span_m: 0.80
+
+# Parametric reference geometry used by both the live 3D preview and CAD
+# exports. Fuselage station widths and heights are fractions of the canonical
+# aircraft body envelope above, so changing body dimensions updates every
+# station without duplicating dimensional inputs.
+geometry:
+  control_surfaces:
+    wing:
+      enabled: true
+      inboard_span_fraction: 0.45
+      outboard_span_fraction: 0.92
+      chord_fraction: 0.22
+      deflection_deg: 0.0
+      gap_m: 0.002
+  coordinate_system:
+    origin: nose_centerline
+    x_axis: aft
+    y_axis: right
+    z_axis: up
+    units: m
+  # Imported .dat profiles are embedded here so saved workflow projects remain
+  # portable. Built-in NACA four-digit references need no catalog entry.
+  airfoil_catalog: {}
+  fuselage:
+    base_planform: circle
+    profile_mode: nose_body_tail
+    station_point_count: 32
+    guide_count: 8
+    # Retained for the optional Existing stations longitudinal profile.
+    stations:
+      - {x_fraction: 0.00, width_fraction: 0.68, upper_fraction: 0.46, lower_fraction: 0.46, shape_exponent: 2.0}
+      - {x_fraction: 0.08, width_fraction: 0.78, upper_fraction: 0.50, lower_fraction: 0.48, shape_exponent: 2.2}
+      - {x_fraction: 0.22, width_fraction: 0.92, upper_fraction: 0.54, lower_fraction: 0.46, shape_exponent: 2.5}
+      - {x_fraction: 0.40, width_fraction: 1.00, upper_fraction: 0.55, lower_fraction: 0.43, shape_exponent: 2.8}
+      - {x_fraction: 0.65, width_fraction: 0.96, upper_fraction: 0.52, lower_fraction: 0.41, shape_exponent: 2.7}
+      - {x_fraction: 0.82, width_fraction: 0.72, upper_fraction: 0.43, lower_fraction: 0.34, shape_exponent: 2.4}
+      - {x_fraction: 1.00, width_fraction: 0.50, upper_fraction: 0.38, lower_fraction: 0.34, shape_exponent: 2.1}
+  nose:
+    # Front inlet matches the circular-nose demonstrator layout. Rounded and
+    # ogive remain selectable alternatives for closed-nose configurations.
+    mode: front_inlet
+    length_fraction: 0.26
+    tip_scale: 0.002
+    station_count: 7
+    # Smooth circular lip expands into the fuselage with zero-slope blending.
+    inlet_lip_length_m: 0.16
+    inlet_lip_station_count: 6
+    # >1 holds the inlet diameter longer; <1 expands into the body sooner.
+    inlet_lip_curvature: 1.0
+  hood_scoop:
+    enabled: false
+    center_x_fraction: 0.32
+    center_y_m: 0.0
+    length_m: 0.30
+    width_m: 0.16
+    height_m: 0.07
+    throat_diameter_m: 0.14
+    duct_to_engine: true
+    section_count: 5
+  belly_scoop:
+    enabled: false
+    center_x_fraction: 0.32
+    center_y_m: 0.0
+    length_m: 0.30
+    width_m: 0.16
+    height_m: 0.07
+    throat_diameter_m: 0.14
+    duct_to_engine: true
+    section_count: 5
+  wing:
+    horizontal_te: false
+    root_le_x_fraction: 0.36
+    tip_chord_m: 0.07
+    mount_z_m: 0.0
+    root_clearance_m: 0.0
+    dihedral_deg: 0.0
+    root_incidence_deg: 0.0
+    tip_incidence_deg: 0.0
+    root_airfoil: NACA 0006
+    tip_airfoil: NACA 0006
+    airfoil_thickness_ratio: 0.06
+    airfoil_point_count: 32
+    spanwise_section_count: 7
+    double_delta:
+      # Fraction of exposed leading-edge span, fuselage attachment to tip.
+      break_fraction: 0.40
+      inboard_sweep_deg: 67.0
+      outboard_sweep_deg: 40.0
+      chord_mode: derived
+      # Switch chord_mode to explicit to use all three chord inputs. The
+      # inboard break and outboard root can differ across a short transition.
+      inboard_root_chord_m: 1.22
+      break_chord_m: 0.47
+      outboard_root_chord_m: 0.47
+      break_transition_span_m: 0.01
+  horizontal_tail:
+    enabled: false
+    root_le_x_fraction: 0.78
+    area_m2: 0.10
+    aspect_ratio: 4.0
+    taper_ratio: 0.45
+    quarter_chord_sweep_deg: 32.0
+    dihedral_deg: 0.0
+    incidence_deg: 0.0
+    root_airfoil: NACA 0008
+    tip_airfoil: NACA 0008
+    airfoil_thickness_ratio: 0.08
+    mount_z_m: 0.0
+    root_clearance_m: 0.0
+    root_fairing_fraction: 0.08
+    spanwise_section_count: 6
+  vertical_tail:
+    enabled: true
+    count: 1
+    root_le_x_fraction: 0.72
+    each_area_m2: 0.075
+    aspect_ratio: 1.55
+    taper_ratio: 0.38
+    quarter_chord_sweep_deg: 38.0
+    lateral_fraction_of_semispan: 0.0
+    root_airfoil: NACA 0008
+    tip_airfoil: NACA 0008
+    airfoil_thickness_ratio: 0.08
+    mount_z_m: 0.0
+    root_clearance_m: 0.0
+    root_fairing_fraction: 0.08
+    spanwise_section_count: 6
+  inlet:
+    throat_x_m: 0.18
+    throat_diameter_m: 0.11
+    exit_x_m: 0.60
+    aerospike:
+      enabled: false
+      tip_x_m: 0.02
+      length_m: 0.20
+      tip_radius_m: 0.003
+      base_diameter_m: 0.045
+  propulsion:
+    engine_center_x_fraction: 0.82
+    engine_center_z_m: 0.0
+    engine_spacing_m: 0.18
+    installation_mode: fixed
+    installation_clearance_m: 0.015
+    fuselage_blend_length_m: 0.30
+    nacelle_wall_thickness_m: 0.003
+    pylon_thickness_m: 0.012
+    # Fractions below shape a representative outer mold line from the selected
+    # engine catalog length and maximum diameter.
+    engine_inlet_diameter_fraction: 0.78
+    engine_exhaust_diameter_fraction: 0.62
+    engine_case_start_fraction: 0.18
+    engine_case_end_fraction: 0.70
+    inlet_diameter_m: 0.18
+    inlet_exit_diameter_m: 0.1325
+    keepout_diameter_m: 0.16
+    keepout_length_m: 0.45
+    ring_point_count: 24
+
+aerodynamics:
+  maximum_lift_coefficient: 1.20
+  zero_lift_drag_coefficient: 0.030
+  oswald_efficiency: 0.75
+  peak_wave_drag_delta_cd: 0.080
+  cfd_cda_m2: 0.0034
+  cfd_to_flight_factor: 1.12
+  normal_force_coefficient_90: 1.16
+  fixed_axial_drag_area_m2: 0.008
+  wing_axial_drag_coefficient: 0.02
+
+propulsion:
+  # All specifications below are per engine; totals are derived at runtime.
+  engine_mode: catalog
+  engine_count: 1
+  name: KingTech K-320G5
+  selected_model: calibrated_cycle
+  source_note: PRISM-TS-002 Rev. 0.1 published-static-spec reference
+  thrust_basis: installed
+  reference_condition: published static reference
+  diameter_mm: 132.5
+  length_mm: 335.0
+  weight_g: 2900.0
+  max_rpm: 100000
+  static_thrust_n: 313.8
+  installed_thrust_factor: 1.00
+  thrust_uncertainty_fraction: 0.10
+  egt_c: 720.0
+  fuel_consumption_g_min: 870.0
+  # Manual passage diameter; independent of the overall engine diameter.
+  inlet_diameter_mm: null
+  use_motor_inlet_diameter: false
+  duct_diameter_m: 0.1325
+
+mass_properties:
+  mode: estimate
+  layout_file:
+  center_of_mass_m: [0.90, 0.0, 0.0]
+  gimbal_m: [1.70, 0.0, 0.0]
+  com_to_gimbal_m: 0.80
+  roll_kg_m2: 0.30
+  pitch_kg_m2: 5.60
+  yaw_kg_m2: 5.70
+
+controls: {}
+
+nozzle:
+  flow_sizing_mode: size_throat_from_mass_flow
+  exhaust_mass_flow_kg_s: 0.30
+  throat_area_m2: 0.00096
+  total_pressure_pa: 260000.0
+  total_temperature_k: 1050.0
+  gamma: 1.33
+  gas_constant_j_kg_k: 287.0
+  exit_mode: matched_pressure
+  exit_area_ratio: 1.5
+  contour: bell
+
+workflow:
+  # Optional local installation paths; blank discovers OPENVSP_ROOT or PATH.
+  openvsp:
+    executable: ""
+    gui_executable: ""
+  selection_policy: nearest_feasible
+  stop_on_error: false
+  baseline_configs:
+    constraint_mission: configs/constraint_mission_baseline.yaml
+    lift_area: configs/lift_area_baseline.yaml
+    wing_sizing: configs/wing_sizing_baseline.yaml
+    transonic_sizing: configs/competition_baseline.yaml
+    drag_budget: configs/transonic_drag_budget_baseline.yaml
+    transonic_feasibility: configs/transonic_feasibility_baseline.yaml
+    tvc_sizing: configs/tvc_sizing_baseline.yaml
+    vtol_transition: configs/vtol_transition_baseline.yaml
+    nozzle: configs/nozzle_baseline.yaml
+    engine_profiles: configs/transonic_engine_profiles.yaml
+
+results: {}
+

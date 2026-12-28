@@ -1,0 +1,8 @@
+include LICENSE THIRD_PARTY_NOTICES.md .gitattributes
+recursive-include docs *.md *.json
+recursive-include scripts *.ps1 *.json *.py
+recursive-include unreal *.uproject *.cs *.h *.cpp *.ini
+recursive-include scripts *.sh
+recursive-include src/redpoint/_vendor/cayley *
+include src/redpoint/_vendor/cayley/.gitignore src/redpoint/_vendor/cayley/.nojekyll
+recursive-include src/redpoint/resources/cayley *

@@ -1,0 +1,167 @@
+# ===========================================================================
+# EDF DEMO  -  single source of truth for the simulation airframe.
+# Edit numbers here, re-run `python tools/gen_jsbsim.py`, fly. No code changes.
+#
+# Layering: `include` files are generated estimates (est:*). Anything written
+# in THIS file overrides the included value (deep merge). When you have a
+# measured number, put it here and change its tag to `measured`.
+#
+# Tags: repo = from Project-Oxcart repo | measured | est:stl | est:vlm | est:assumed
+# Units: SI (m, kg, kg*m^2, N, deg unless a key says otherwise).
+# Axes (structural frame, as the CAD/STL): x aft from nose tip region, y right, z up.
+# ===========================================================================
+name: edf_demo
+include:
+  - estimates/geometry_stl.yaml
+  - estimates/aero_vlm.yaml
+
+mass:
+  mass_kg: 0.8              # owner: final weight will be 800 g (stated by Owen; not yet weighed on the built aircraft)
+  # CG: leave null to place it from static margin below. Put a measured x (m, structural) to override.
+  cg_x_m: null              # measured value (m) overrides; null -> static_margin_target, else STL centroid
+  cg_y_m: 0.0               # est:assumed (symmetric)
+  cg_z_m: 0.008             # est:stl (volume centroid z)
+  static_margin_target: 0.07   # est:assumed. CG this far (fraction of MAC) ahead of the neutral point. null -> STL volume centroid (gave 16.5%, too nose-heavy to trim)
+  # Inertia override (kg*m^2). null -> use STL uniform-density estimate (est:stl)
+  inertia_kgm2: null        # e.g. {Ixx: , Iyy: , Izz: , Ixz: }  from SolidWorks, measured
+
+aero:
+  # Per-key overrides of the generated estimate, examples (uncomment to take effect):
+  # derivatives_per_rad: {CL_alpha: 2.4}
+  # tables: {...}
+  CD0_scale: 1.0            # quick knob: multiplies the whole CD table
+  CL_scale: 1.0             # quick knob: multiplies the whole CL table
+
+controls:                   # deflection limits and actuator dynamics (est:assumed - repo has none)
+  aileron:  {max_deg: 25, rate_deg_s: 300, surface: "aileron"}
+  elevator: {max_deg: 25, rate_deg_s: 300, surface: "elevator"}
+  rudder:   {max_deg: 25, rate_deg_s: 300, surface: "rudder"}
+  servo_pwm: {min: 1100, center: 1500, max: 1900}   # repo (param file)
+
+propulsion:                 # EDF, 50 mm per CAD
+  static_thrust_n: 33.45    # repo: bench 3.411 kgf (VERIFY: very high for 50 mm EDF)
+  installed_factor: 0.90    # repo
+  exit_velocity_mps: 90.0   # est:assumed; thrust falls linearly to 0 at this airspeed
+  throttle_to_thrust:       # est:assumed (thrust fraction vs throttle 0..1)
+    throttle: [0.0, 0.1, 0.25, 0.5, 0.75, 1.0]
+    fraction: [0.0, 0.01, 0.08, 0.32, 0.64, 1.0]
+  spool_time_const_s: 0.25  # est:assumed
+  position_m: [0.60, 0.0, 0.0]   # est:assumed (nozzle region, structural frame)
+  battery:
+    cells: 3                       # repo (CNHL 3S)
+    capacity_mah: 2200             # CAD name says 2200; param file says 3300 -> VERIFY
+    internal_resistance_ohm: 0.02  # est:assumed
+    full_cell_v: 4.2
+    empty_cell_v: 3.3
+    esc_motor_efficiency: 0.70     # est:assumed
+
+ground_contacts:            # belly landing (no gear). est:assumed from STL bbox. structural frame (x aft, y right, z up)
+  spring_n_per_m: 8000
+  damping_n_s_per_m: 120
+  static_friction: 0.6
+  dynamic_friction: 0.4
+  points:
+    - {name: nose,        pos: [0.020,  0.00, -0.040]}
+    - {name: belly_fwd,   pos: [0.250,  0.07, -0.072]}
+    - {name: belly_fwd_l, pos: [0.250, -0.07, -0.072]}
+    - {name: belly_aft,   pos: [0.560,  0.08, -0.058]}
+    - {name: belly_aft_l, pos: [0.560, -0.08, -0.058]}
+    - {name: tip_r,       pos: [0.640,  0.265, -0.034]}
+    - {name: tip_l,       pos: [0.640, -0.265, -0.034]}
+    - {name: fin_top,     pos: [0.690,  0.00,  0.131]}   # contact -> crash
+
+launch:                     # ramp launch (elastic launcher). all est:assumed
+  ramp_angle_deg: 30       # repo: Launcher-Tool default-latex-2to1.json
+  ramp_length_m: 3.6       # repo: track_length 3.6 m
+  exit_speed_mps: 20.0
+  ramp_base_height_m: 0.3
+  hold_before_launch_s: 45     # EKF settle + arm time on the ramp (sim)
+  trigger_throttle_pwm: 1500   # launcher releases when the autopilot commands this much throttle
+
+crash:
+  max_touchdown_sink_mps: 4.0  # est:assumed, above this on ground contact -> crash
+  max_g: 120.0   # est:assumed. Contact spikes on the stiff belly model read 50 g at a gentle 2 m/s touchdown; sink rate is the real crash test
+
+environment:
+  home: {lat: 37.0, lon: -121.0, alt_m: 100.0, heading_deg: 90.0}   # est:assumed; set to your real flying field
+  wind_mps: [0.0, 0.0, 0.0]    # N, E, D
+  turbulence: 0                # 0..3 (Dryden), used in polish step
+
+# ---- inputs for tools/estimate_aero_vlm.py (VLM + assumed laws). Everything here is est:assumed ----
+aero_estimation:
+  ref_speed_mps: 15.0
+  lin_alpha_deg: 3.0
+  airfoil: naca0008
+  vlm_spanwise: 6
+  vlm_chordwise: 8
+  vortex_lift_Kv: 2.2
+  oswald_e: 0.75
+  CD0: 0.025
+  fin: {root_z_m: 0.063, tip_chord_m: 0.07, tip_le_sweep_m: 0.05}
+  control_surfaces:
+    aileron:  {type: wing, y_min_m: 0.14, y_max_m: 0.26, chord_fraction: 0.30, symmetric: false}
+    elevator: {type: wing, y_min_m: 0.04, y_max_m: 0.14, chord_fraction: 0.30, symmetric: true}
+    rudder:   {type: fin,  chord_fraction: 0.40, symmetric: false}
+
+autopilot:                  # ArduPlane params written to sitl/edf_demo.parm (overrides); est:assumed starting point
+  params:
+    AIRSPEED_MIN: 10
+    AIRSPEED_CRUISE: 14
+    AIRSPEED_MAX: 28
+    TRIM_ARSPD_CM: 1400
+    ARSPD_TYPE: 100
+    ARSPD_USE: 1
+    ARSPD_AUTOCAL: 0
+    THR_MAX: 65             # est:assumed. Model T/W is ~1.5; full throttle overspeeds (44 m/s) and TECS dives. Remove once real thrust/drag are known
+    TKOFF_THR_MAX: 65
+    PTCH_RATE_P: 0.10         # est:assumed. Repo gains (P .04, FF .345) are too weak for this model elevator effectiveness (est:vlm)
+    PTCH_RATE_FF: 0.8
+    PTCH_RATE_I: 0.3
+    TECS_SINK_MAX: 3.5
+    TECS_LAND_SINK: 0.6
+    TECS_LAND_PMAX: 8
+    TECS_LAND_ARSPD: 19
+    TKOFF_THR_MINACC: 0
+    TKOFF_ROTATE_SPD: 0
+    TKOFF_LVL_ALT: 10
+    LIM_PITCH_MAX: 3000
+    LIM_PITCH_MIN: -2500
+    LIM_ROLL_CD: 4500
+    YAW2SRV_DAMP: 0.8        # est:assumed. ArduPilot yaw damper (rudder against yaw rate); the model is nearly undamped in yaw
+    YAW2SRV_SLIP: 0.5        # sideslip feedback to the rudder
+    YAW2SRV_RLL: 1.0
+    WP_RADIUS: 30
+    WP_LOITER_RAD: 55
+    LAND_FLARE_ALT: 2
+    LAND_FLARE_SEC: 2
+    LAND_PITCH_DEG: 6
+    THR_FAILSAFE: 0
+    ARMING_CHECK: 0
+
+
+# ---- headless test mission (local metres from home: north, east; altitude AGL). est:assumed ----
+test_mission:
+  takeoff_alt_m: 35
+  takeoff_pitch_deg: 10
+  waypoints:                 # [north, east, alt]
+    - [0, 250, 35]
+    - [150, 250, 35]
+    - [150, -50, 35]
+    - [0, -120, 35]          # final approach start (DO_LAND_START here)
+  land: [0, 220, 0]
+  timeout_s: 420
+
+# ---- "show" mission: takeoff, circle, fast pass, banked turn, return, circle, land (est:assumed geometry) ----
+# cmd: TAKEOFF | LOITER_TURNS | WP | SPEED | LAND_START | LAND.  n,e = metres north/east of home, alt = metres AGL.
+show_mission:
+  - {cmd: TAKEOFF,      n: 0,   e: 60,   alt: 40, p1: 12}
+  - {cmd: LOITER_TURNS, n: 0,   e: 220,  alt: 40, p1: 2, p3: 55}      # circle 1: 2 turns, 55 m radius, clockwise
+  - {cmd: SPEED,        p2: 24}                                       # go fast (m/s airspeed)
+  - {cmd: WP,           n: 0,   e: 900,  alt: 35}                     # fast pass east
+  - {cmd: WP,           n: 260, e: 900,  alt: 35}                     # hard banking turn to the left (north)
+  - {cmd: WP,           n: 260, e: 200,  alt: 40}                     # return leg west
+  - {cmd: SPEED,        p2: 14}                                       # slow down again
+  - {cmd: LOITER_TURNS, n: 40,  e: 120,  alt: 40, p1: 2, p3: -55}     # circle 2: counter-clockwise
+  - {cmd: WP,           n: 0,   e: -120, alt: 35}
+  - {cmd: LAND_START,   n: 0,   e: -120, alt: 35}
+  - {cmd: LAND,         n: 0,   e: 220,  alt: 0}

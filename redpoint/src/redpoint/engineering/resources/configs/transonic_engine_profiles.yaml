@@ -1,0 +1,87 @@
+# Engine inputs for the Transonic Altitude and Drag-Budget Tool.
+#
+# The profiles cover the complete PRISM-TS-002 Rev. 0.1 commercial-engine
+# shortlist and use the repository's calibrated static-spec cycle model. They
+# are preliminary analysis references, not manufacturer-installed thrust decks
+# and not procurement selections. Add another engine by appending a profile;
+# no Python changes are required.
+
+engines:
+  - name: KingTech K-240G5
+    model: calibrated_cycle
+    source_note: PRISM-TS-002 Rev. 0.1 published-static-spec reference
+    thrust_basis: installed
+    mass_kg: 2.00
+    diameter_mm: 119.0
+    length_mm: 278.0
+    max_rpm: 109000
+    static_thrust_n: 235.4
+    fuel_consumption_g_min: 680.0
+    egt_c: 750.0
+    installation_efficiency: 1.00
+    thrust_uncertainty_fraction: 0.10
+
+  - name: KingTech K-260G5
+    model: calibrated_cycle
+    source_note: PRISM-TS-002 Rev. 0.1 published-static-spec reference
+    thrust_basis: installed
+    mass_kg: 2.20
+    diameter_mm: 120.0
+    length_mm: 299.0
+    max_rpm: 105000
+    static_thrust_n: 255.0
+    fuel_consumption_g_min: 760.0
+    egt_c: 720.0
+    installation_efficiency: 1.00
+    thrust_uncertainty_fraction: 0.10
+
+  - name: KingTech K-320G5
+    model: calibrated_cycle
+    source_note: PRISM-TS-002 Rev. 0.1 published-static-spec reference
+    thrust_basis: installed
+    mass_kg: 2.90
+    diameter_mm: 132.5
+    length_mm: 335.0
+    max_rpm: 100000
+    static_thrust_n: 313.8
+    fuel_consumption_g_min: 870.0
+    installation_efficiency: 1.00
+    thrust_uncertainty_fraction: 0.10
+
+  - name: KingTech K-450G5
+    model: calibrated_cycle
+    source_note: User-supplied K-450G5 specifications; 45 kgf converted using standard gravity; installation loss and uncertainty are planning assumptions
+    thrust_basis: uninstalled
+    mass_kg: 4.0
+    diameter_mm: 152.6
+    inlet_diameter_mm: 80.7
+    length_mm: 374.0
+    max_rpm: 90000
+    static_thrust_n: 441.29925
+    fuel_consumption_g_min: 1100.0
+    egt_c: 730.0
+    # Planning defaults, not measured installation performance.
+    installation_efficiency: 1.00
+    thrust_uncertainty_fraction: 0.10
+    # Additional user-supplied reference specifications (not solver inputs):
+    # Pump: digital SBus brushless KP1250DP.
+    # Battery: 11.1 V LiPo, at least 2200 mAh, 35C.
+    # Start time: 10-15 seconds.
+    # Fuel: diesel, Jet A1, or kerosene; lubrication: 5%.
+    # Maintenance cycle: 25 hours.
+
+  - name: JetCat P250-PRO-S-V2
+    model: calibrated_cycle
+    source_note: PRISM-TS-002 Rev. 0.1 published-static-spec reference; fuel mass flow calculated from published SFC
+    thrust_basis: installed
+    mass_kg: 2.155
+    diameter_mm: 121.0
+    length_mm: 323.0
+    max_rpm: 117000
+    static_thrust_n: 250.0
+    fuel_consumption_g_min: 658.3333333333
+    egt_c: 750.0
+    installation_efficiency: 1.00
+    thrust_uncertainty_fraction: 0.10
+
+

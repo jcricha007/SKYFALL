@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-10",
+  "platform": "Windows, Python 3.12, JSBSim 1.3.3",
+  "base_pr": 362,
+  "test_runner": "Project REDPOINT venv; PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+  "full_suite": {"command": "python -m pytest -q --tb=short", "passed": 1134, "skipped": 7, "failed": 0, "seconds": 458.40, "note": "Collected before four final weather/UI test additions; affected final changes retested separately."},
+  "final_affected_suite": {"passed": 44, "skipped": 1, "failed": 1, "failure": "Existing test_aircraft_ui root creation: transient Tk button.tcl read failure; file exists. No assertion failure."},
+  "fresh_ui_weather_retry": {"command": "python -m pytest -q tests/test_aircraft_ui.py tests/test_historical_weather.py", "passed": 22, "failed": 0, "seconds": 3.17},
+  "earlier_affected_suite": {"passed": 45, "skipped": 1, "failed": 0},
+  "native_checks": ["Real JSBSim temperature and density response", "Repeated identical frozen-weather smoke truth", "Recorded wind/airspeed consistency", "NED meteorological-from conversion"],
+  "provider_smoke": {"endpoint": "https://archive-api.open-meteo.com/v1/archive", "model": "era5", "synthetic_test_coordinates": [0, 0], "date": "2025-01-15", "hour_utc": 12, "result": "Parsed provider response and derived conditions successfully; no user location sent."},
+  "review": "Independent static review; missing GUI button bindings found and fixed, with button-invocation regression coverage.",
+  "verification_caveats": ["One overlapping focused run collided with full-suite fixed ports; discarded and rerun serially.", "Original global-Python invocation denied for unrelated telemetry; verified project interpreter and plugin autoload disabled used afterward.", "No real ArduPlane/Unreal flight acceptance or weather/aircraft accuracy validation claimed.", "No GitHub Actions run; repository requests local checks and skip ci."]
+}

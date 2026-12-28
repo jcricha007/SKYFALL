@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "frame_note": "Synthetic tutorial: station/fix N/E metres relative to THIS recording home; home altitude 0 MSL. Change to match your run.",
+  "home_altitude_m": 0,
+  "variation_deg": 0,
+  "source": "Invented training geometry, not an operational navigation database",
+  "stations": [
+    {"ident":"DEMO-VOR","north_m":10000,"east_m":0,"altitude_m":0,"kind":"vor-dme","frequency_khz":113000,"range_nm":40,"mast_m":10,"variation_deg":0,"synthetic":true,"course_true_deg":0,"gs_angle_deg":3},
+    {"ident":"DEMO-NDB","north_m":5000,"east_m":5000,"altitude_m":0,"kind":"ndb","frequency_khz":350,"range_nm":25,"mast_m":10,"variation_deg":0,"synthetic":true,"course_true_deg":0,"gs_angle_deg":3},
+    {"ident":"DEMO-ILS","north_m":10000,"east_m":0,"altitude_m":0,"kind":"ils","frequency_khz":108100,"range_nm":25,"mast_m":10,"variation_deg":0,"synthetic":true,"course_true_deg":0,"gs_angle_deg":3}
+  ],
+  "fixes": [{"ident":"DEMO-FIX","north_m":20000,"east_m":0}]
+}

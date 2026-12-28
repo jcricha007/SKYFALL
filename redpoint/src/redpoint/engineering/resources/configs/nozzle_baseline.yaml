@@ -1,0 +1,161 @@
+# Controlled version-2 baseline for Tool 6: CD nozzle design.
+#
+# These stagnation conditions and flows are illustrative analysis inputs, not a
+# measured KingTech engine deck. Replace them with engine-station data before
+# using the geometry or thrust results for PRISM hardware.
+#
+# flow_sizing_mode:
+#   size_throat_from_mass_flow -> exhaust mass flow is authoritative; solve At
+#   mass_flow_from_throat      -> throat area is authoritative; solve mass flow
+#
+# exit_mode:
+#   manual_area_ratio -> hold the entered Ae/At
+#   matched_pressure  -> solve Ae/At so the ideal exit pressure equals ambient
+
+schema_version: 2
+
+outputs:
+  directory: results/nozzle
+  write_plots: true
+
+cases:
+  - name: stock_convergent
+    flow_sizing_mode: size_throat_from_mass_flow
+    exhaust_mass_flow_kg_s: 0.30
+    throat_area_m2: 0.00096
+    discharge_coefficient: 0.98
+    gamma: 1.33
+    gas_constant_j_kg_k: 287.0
+    total_pressure_pa: 260000
+    total_temperature_k: 1050
+    nozzle_efficiency: 0.95
+    exit_mode: manual_area_ratio
+    exit_area_ratio: 1.0
+    contour: convergent
+    inlet_area_ratio: 2.5
+    converging_half_angle_deg: 30
+    diverging_half_angle_deg: 12
+    bell_length_fraction: 0.80
+    bell_initial_angle_deg: 30
+    bell_exit_angle_deg: 8
+    atmosphere_mode: isa
+    altitude_m: 6000
+    ambient_pressure_pa: 47181
+    ambient_temperature_k: 249.15
+    flight_mach: 1.10
+    inlet_air_mass_flow_kg_s: 0.287
+    separation_pressure_ratio_limit: 0.40
+    station_count: 121
+
+  - name: manual_conical
+    flow_sizing_mode: size_throat_from_mass_flow
+    exhaust_mass_flow_kg_s: 0.30
+    throat_area_m2: 0.00096
+    discharge_coefficient: 0.98
+    gamma: 1.33
+    gas_constant_j_kg_k: 287.0
+    total_pressure_pa: 260000
+    total_temperature_k: 1050
+    nozzle_efficiency: 0.95
+    exit_mode: manual_area_ratio
+    exit_area_ratio: 1.50
+    contour: conical
+    inlet_area_ratio: 2.5
+    converging_half_angle_deg: 30
+    diverging_half_angle_deg: 12
+    bell_length_fraction: 0.80
+    bell_initial_angle_deg: 30
+    bell_exit_angle_deg: 8
+    atmosphere_mode: isa
+    altitude_m: 6000
+    ambient_pressure_pa: 47181
+    ambient_temperature_k: 249.15
+    flight_mach: 1.10
+    inlet_air_mass_flow_kg_s: 0.287
+    separation_pressure_ratio_limit: 0.40
+    station_count: 121
+
+  - name: matched_conical
+    flow_sizing_mode: size_throat_from_mass_flow
+    exhaust_mass_flow_kg_s: 0.30
+    throat_area_m2: 0.00096
+    discharge_coefficient: 0.98
+    gamma: 1.33
+    gas_constant_j_kg_k: 287.0
+    total_pressure_pa: 260000
+    total_temperature_k: 1050
+    nozzle_efficiency: 0.95
+    exit_mode: matched_pressure
+    exit_area_ratio: 1.50
+    contour: conical
+    inlet_area_ratio: 2.5
+    converging_half_angle_deg: 30
+    diverging_half_angle_deg: 12
+    bell_length_fraction: 0.80
+    bell_initial_angle_deg: 30
+    bell_exit_angle_deg: 8
+    atmosphere_mode: isa
+    altitude_m: 6000
+    ambient_pressure_pa: 47181
+    ambient_temperature_k: 249.15
+    flight_mach: 1.10
+    inlet_air_mass_flow_kg_s: 0.287
+    separation_pressure_ratio_limit: 0.40
+    station_count: 121
+
+  - name: matched_bell
+    flow_sizing_mode: mass_flow_from_throat
+    exhaust_mass_flow_kg_s: 0.30
+    throat_area_m2: 0.00096
+    discharge_coefficient: 0.98
+    gamma: 1.33
+    gas_constant_j_kg_k: 287.0
+    total_pressure_pa: 260000
+    total_temperature_k: 1050
+    nozzle_efficiency: 0.95
+    exit_mode: matched_pressure
+    exit_area_ratio: 1.50
+    contour: bell
+    inlet_area_ratio: 2.5
+    converging_half_angle_deg: 30
+    diverging_half_angle_deg: 12
+    bell_length_fraction: 0.85
+    bell_initial_angle_deg: 25
+    bell_exit_angle_deg: 6
+    atmosphere_mode: isa
+    altitude_m: 9000
+    ambient_pressure_pa: 30742
+    ambient_temperature_k: 229.65
+    flight_mach: 1.10
+    inlet_air_mass_flow_kg_s:
+    separation_pressure_ratio_limit: 0.40
+    station_count: 161
+
+  - name: oversized_at_sea_level
+    flow_sizing_mode: size_throat_from_mass_flow
+    exhaust_mass_flow_kg_s: 0.30
+    throat_area_m2: 0.00096
+    discharge_coefficient: 0.98
+    gamma: 1.33
+    gas_constant_j_kg_k: 287.0
+    total_pressure_pa: 260000
+    total_temperature_k: 1050
+    nozzle_efficiency: 0.95
+    exit_mode: manual_area_ratio
+    exit_area_ratio: 3.00
+    contour: conical
+    inlet_area_ratio: 2.5
+    converging_half_angle_deg: 30
+    diverging_half_angle_deg: 12
+    bell_length_fraction: 0.80
+    bell_initial_angle_deg: 30
+    bell_exit_angle_deg: 8
+    atmosphere_mode: isa
+    altitude_m: 0
+    ambient_pressure_pa: 101325
+    ambient_temperature_k: 288.15
+    flight_mach: 0.0
+    inlet_air_mass_flow_kg_s:
+    separation_pressure_ratio_limit: 0.40
+    station_count: 121
+

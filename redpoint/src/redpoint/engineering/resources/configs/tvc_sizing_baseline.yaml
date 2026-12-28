@@ -1,0 +1,50 @@
+# Controlled baseline for the Project PRISM thrust-vectoring vane sizing tool.
+#
+# Inertias follow the CoM layout tool's body frame — X forward along the thrust
+# axis, Y right, Z down — so roll is about X, pitch about Y, and yaw about Z.
+# Save a layout in the CoM layout tool, then use "Import Mass Properties" here
+# to fill mass_kg, the CoM/gimbal geometry reference, and all three inertias.
+# The vehicle is a free rigid body: gravity acts through the CoM and therefore
+# does NOT create the old m*g*d*sin(theta) attitude moment.
+
+model_version: 2
+configuration: internal      # internal (4 jet vanes) | external (3 deflectors)
+
+vehicle:
+  mass_kg: 2.0
+  com_to_gimbal_m: 0.2       # Tool-3 axial reference only; not a gravity arm
+  vane_arm_m: 0.25           # vane side-force point to CoM — the control arm
+
+inertia:
+  roll_kg_m2: 0.00693        # about the thrust axis; internal configuration only
+  pitch_kg_m2: 0.02555
+  yaw_kg_m2: 0.02810
+
+scenario:
+  maximum_tilt_deg: 20.0     # pitch/yaw rest-to-rest correction angle
+  correction_time_s: 2.0     # accelerate half / decelerate half
+  pitch_disturbance_moment_nm: 0.0
+  yaw_disturbance_moment_nm: 0.0
+  roll_correction_angle_deg: 10.0
+  roll_correction_time_s: 1.0
+  roll_disturbance_moment_nm: 0.0
+
+propulsion:
+  thrust_gf: 3411            # measured static thrust; thrust_n also accepted
+  duct_diameter_m: 0.090
+  installed_thrust_factor: 0.9 # installation/inlet/duct derate applied to bench thrust
+
+vane:
+  deflection_deg: 25.0
+  roll_arm_m: 0.03           # vane centre-of-pressure radius; internal only
+  efficiency: 0.7            # empirical control effectiveness; calibrate with test/CFD
+
+margins:
+  moment_safety_factor: 1.5
+  combine_axes: false        # true sizes for simultaneous transverse + roll
+  maximum_projected_blockage_fraction: 0.5
+  minimum_control_twr: 1.1
+
+outputs:
+  directory: results/tvc_sizing
+

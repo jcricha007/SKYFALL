@@ -1,0 +1,38 @@
+{
+  "native": [
+    "redpoint/tests/test_flight_ownership.py",
+    "software/prism/tests/test_integrated_workflow.py",
+    "software/prism/tests/test_simulation_retirement.py",
+    "software/prism/tests/test_wave_drag.py",
+    "software/prism/tests/test_wave_drag_ui.py",
+    "redpoint/tests/test_prism_handoff.py::test_receipt_source_preservation_inputs_archives_and_independent_execution",
+    "redpoint/tests/test_prism_handoff.py::test_mission_profile_changes_stay_in_redpoint_across_reopen_and_new_receive",
+    "redpoint/tests/test_prism_handoff.py::test_damaged_or_incomplete_handoff_never_publishes",
+    "redpoint/tests/test_prism_handoff.py::test_tampered_zip_path_rejected_even_with_outer_hash_updated",
+    "redpoint/tests/test_prism_handoff.py::test_no_overwrite_and_receipt_is_bound_to_exact_export",
+    "redpoint/tests/test_prism_handoff.py::test_missing_linked_layout_fails_export_without_source_changes",
+    "redpoint/tests/test_prism_handoff.py::test_external_file_attachment_is_captured_and_pinned",
+    "redpoint/tests/test_prism_handoff.py::test_legacy_screening_numerical_and_status_parity"
+  ],
+  "desktop": [
+    "redpoint/tests/test_flight_ownership_ui.py::test_flight_inputs_save_and_reopen_without_mutating_native_scenario",
+    "redpoint/tests/test_flight_ownership_ui.py::test_invalid_busy_stale_flight_inputs_preserve_disk",
+    "redpoint/tests/test_flight_ownership_ui.py::test_wave_window_captures_selected_configuration_and_closes_with_owner",
+    "redpoint/tests/test_mission_profile_ui.py::test_profile_save_reload_and_native_scenario_isolation",
+    "redpoint/tests/test_mission_profile_ui.py::test_invalid_busy_stale_and_failed_save_leave_disk_and_state_intact",
+    "redpoint/tests/test_mission_profile_ui.py::test_configuration_switch_does_not_discard_draft",
+    "redpoint/tests/test_mission_profile_ui.py::test_short_window_can_scroll_to_save_and_explanations",
+    "redpoint/tests/test_unified_desktop.py::test_embedded_engineering_keeps_flight_and_project_state_in_one_window",
+    "redpoint/tests/test_unified_desktop.py::test_guided_edits_and_json_conflicts_are_explicit",
+    "redpoint/tests/test_unified_desktop.py::test_pilot_pad_requires_focus_and_releases_on_navigation",
+    "redpoint/tests/test_unified_desktop.py::test_mode_selection_updates_the_same_saved_scenario",
+    "redpoint/tests/test_unified_desktop.py::test_close_waits_for_flight_and_embedded_engineering_work",
+    "software/prism/tests/test_integrated_workflow_ui.py::test_planform_editor_retains_geometry_but_retires_flight_sizing",
+    "software/prism/tests/test_application_shell.py::test_actual_desktop_design_exports_and_legacy_project",
+    "redpoint/tests/test_prism_handoff.py::test_all_study_panels_and_saved_result_open_in_redpoint",
+    "redpoint/tests/test_prism_handoff.py::test_prism_handoff_panel_exports_and_checks_receipt",
+    "software/prism/tests/test_integrated_workflow_ui.py::test_stage_status_and_existing_actions_remain_visible_on_resize",
+    "software/prism/tests/test_integrated_workflow_ui.py::test_reviewed_sizing_choice_preserves_prism_result_receipts_and_ids"
+  ],
+  "native_count": 135
+}

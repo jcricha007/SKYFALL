@@ -1,0 +1,4 @@
+mode,frequency_hz,axis,unit_peak_generalized_mass_kg,participation_sqrt_kg,effective_mass_kg,effective_mass_fraction,cumulative_mass_fraction,free_dof_reference_mass_kg,physical_mesh_mass_kg,convention
+1,10.0,X,1.25,0.5,0.25,0.1,0.1,2.5,2.5,Synthetic Cartesian XYZ translation; fixture only
+1,10.0,Y,1.25,0.25,0.0625,0.025,0.025,2.5,2.5,Synthetic Cartesian XYZ translation; fixture only
+1,10.0,Z,1.25,0.0,0.0,0.0,0.0,2.5,2.5,Synthetic Cartesian XYZ translation; fixture only

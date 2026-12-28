@@ -1,0 +1,45 @@
+# Controlled version-2 baseline for Tool 5: VTOL transition.
+#
+# The default solver holds altitude quasi-steadily at installed maximum thrust.
+# It resolves an empirical broadside normal force into vertical support and drag,
+# re-solves pitch at every speed, and integrates forward acceleration.  Replace
+# the aerodynamic coefficients with CFD or test data before design release.
+
+schema_version: 2
+
+vehicle:
+  mass_kg: 2.0
+  maximum_thrust_kgf: 3.411
+  installed_thrust_factor: 0.90
+  fuselage_planform_area_m2: 0.0648
+
+wing_sweep:
+  area_minimum_m2: 0.02
+  area_maximum_m2: 0.04
+  area_points: 5
+
+aerodynamics:
+  force_model: coupled_normal_force
+  normal_force_coefficient_90: 1.16
+  fixed_axial_drag_area_m2: 0.008
+  wing_axial_drag_coefficient: 0.02
+  legacy_drag_model: sin2
+
+atmosphere:
+  mode: isa
+  altitude_m: 0.0
+  air_density_kg_m3: 1.225
+
+analysis:
+  initial_speed_m_s: 0.0
+  duration_s: 20.0
+  time_points: 1001
+  maximum_model_speed_m_s: 60.0
+  target_pitch_deg: 10.0
+  target_aerodynamic_support_fraction: 0.70
+  maximum_pitch_rate_deg_s: 45.0
+
+outputs:
+  directory: results/vtol_transition
+  write_plots: true
+

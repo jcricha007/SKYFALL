@@ -1,0 +1,57 @@
+# Controlled baseline for the engine-agnostic Transonic Altitude and
+# Drag-Budget Tool. Dimensional keys carry explicit SI units.
+
+engine_profiles_file: configs/transonic_engine_profiles.yaml
+
+sweep:
+  # Dry aircraft mass excludes mission fuel. The solver adds calculated fuel
+  # and applies the MTOW gate to the resulting takeoff mass.
+  dry_mass_start_kg: 15.0
+  dry_mass_end_kg: 25.0
+  dry_mass_step_kg: 1.0
+  # 17 kg dry produces approximately the TS-001 20 kg planning takeoff mass
+  # after the baseline mission fuel and reserve are added.
+  planning_dry_mass_kg: 17.0
+  altitude_start_m: 3000.0
+  altitude_end_m: 12000.0
+  altitude_step_m: 500.0
+  mach_start: 0.80
+  mach_end: 1.10
+  mach_step: 0.01
+
+drag:
+  # Peak CFD C_D*A over the transonic drag rise. The factor accounts for
+  # roughness, excrescences, and trim when converting CFD to flight drag.
+  target_peak_cfd_cda_cm2: 32.0
+  cfd_to_flight_factor: 1.12
+
+mission:
+  minimum_acceleration_m_s2: 2.0
+  dwell_mach: 1.01
+  dwell_time_s: 5.0
+  fuel_reserve_fraction: 0.10
+  max_takeoff_mass_kg: 25.0
+  # These fixed phases provide a transparent fuel placeholder around the
+  # computed full-throttle sprint and dwell. Replace them with the accepted
+  # CONOPS before propulsion freeze.
+  fixed_phases:
+    - name: climb
+      duration_s: 300.0
+      thrust_fraction: 0.50
+      altitude_m: 6000.0
+      mach: 0.30
+    - name: pre-sprint acceleration
+      duration_s: 120.0
+      thrust_fraction: 0.80
+      altitude_m: 6000.0
+      mach: 0.60
+    - name: descent and recovery
+      duration_s: 240.0
+      thrust_fraction: 0.30
+      altitude_m: 3000.0
+      mach: 0.35
+
+outputs:
+  directory: results/transonic_drag_budget
+  write_chart: true
+

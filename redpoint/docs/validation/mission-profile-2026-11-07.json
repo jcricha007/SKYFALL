@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-07",
+  "base_commit": "0de67864bc928815543c92367e068784778be338",
+  "platform": "Linux x86_64, Python 3.12, real Tk under Xvfb; local checks only",
+  "redpoint_full": {
+    "tests": 1022,
+    "passed": 1022,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 431.171,
+    "report_sha256": "159e05a4904121ef38cd1680ecc35cd933cbc0c7025988436c7d064c2b6b4705"
+  },
+  "redpoint_final_profile_ui": {
+    "tests": 4,
+    "passed": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 3.235,
+    "report_sha256": "76d2958dab3652cb335773534d350f9ba5370fe4fd0a7247c80c5bd9d6fd6c4c"
+  },
+  "helix_focused_groups": {
+    "windows-helix": {
+      "tests": 14,
+      "passed": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 4.131,
+      "report_sha256": "a35ff0babddaca7db758247d48fc977982b5d693d50d74be8ddeeb9ec17db254"
+    },
+    "helix-export": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 5.842,
+      "report_sha256": "585363837040ee382b43035ae8643edf746427d01c5e308b8fde2b8fa8314bf4"
+    },
+    "windows-wing": {
+      "tests": 3,
+      "passed": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 10.384,
+      "report_sha256": "1174466072e4b5d1f44605c7a12a1355fb8e6a8c069d86dc31a3abb112dcc7b2"
+    }
+  },
+  "helix_expanded": {
+    "tests": 107,
+    "passed": 106,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 545.444,
+    "report_sha256": "f5724043411dc73da095050e352bb325fe2ea6b2b72398baddb032f988b16ebe"
+  },
+  "known_helix_layout_failure": {
+    "test": "tests/test_integrated_workflow_ui.py::test_stage_status_and_existing_actions_remain_visible_on_resize",
+    "finding": "Export Native SolidWorks button extends below the export canvas in this Xvfb layout.",
+    "unchanged_base_reproduction": {
+      "tests": 1,
+      "passed": 0,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 2.423,
+      "report_sha256": "a1096463c44b5dd82a5bcae82b17b3220a44995703796eb6fa7bbf780070cbfa"
+    },
+    "same_assertion_on_base_and_proposal": "(875 + 31) <= (157 + 691)",
+    "scope": "Existing export-page layout issue; not repaired by this mission ownership change."
+  },
+  "helix_tk_process_isolation": {
+    "finding": "An initial combined GUI run aborted during Tk image garbage collection in the threaded CAD preview stress test.",
+    "isolated_unchanged_base": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 6.456,
+      "report_sha256": "11366e6aafa8bd6c1f77a743e58d02233e8de8af30271697d026c24a37261286"
+    },
+    "isolated_proposal": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 5.842,
+      "report_sha256": "585363837040ee382b43035ae8643edf746427d01c5e308b8fde2b8fa8314bf4"
+    },
+    "runner": "Test-MissionProfile.ps1 runs the CAD preview and wing checks in separate Python processes."
+  },
+  "package_build": {
+    "wheel": "passed",
+    "sdist": "passed",
+    "artifacts": {
+      "oxcart_redpoint-0.1.0-py3-none-any.whl": "bdd7628feafd1fccf13d768c56d247abf2ab4c11f72ca7b0ee25bfe2dc1b8bc4",
+      "oxcart_redpoint-0.1.0.tar.gz": "f18c76615efd4cf6abb56d2630683ad647aaafbbcbc1bf5b71a25ca415cde993"
+    }
+  },
+  "installed_wheel": {
+    "mission_module_bytes_match_final_source": true,
+    "profile_save_reopen": "passed",
+    "jsbsim_smoke": {
+      "schema_version": 1,
+      "samples": 251,
+      "sim_time_s": 5.004000186920166,
+      "max_altitude_agl_m": 47.15877914428711,
+      "max_airspeed_mps": 55.7940673828125,
+      "phases": [
+        0,
+        1,
+        2
+      ],
+      "model_status": "estimated-unvalidated"
+    },
+    "saved_evidence_consistent": true
+  },
+  "windows_acceptance": "pending; PowerShell wrapper statically reviewed, not executed on Windows",
+  "native_sitl_unreal_acceptance": "not-run; this increment does not change native mission/model inputs",
+  "physical_validation": "not-assessed; estimated-unvalidated status preserved",
+  "actions": "No workflows changed or dispatched; commits and PR use [skip ci].",
+  "scope_notes": [
+    "Full REDPOINT regression followed by four passing UI checks after the final help-text clarification.",
+    "The screening pipeline still uses the baseline configuration. Named profiles, prescribed schedules and native routes are not automatically linked."
+  ],
+  "reviewed_files_sha256": {
+    "redpoint/AGENTS.md": "4eab759f274cdf0e2253c7a734ab377e7e9a85ea30060b9e8106e58c4597ad15",
+    "redpoint/README.md": "475486a36bbf0d679dccdec6c56519a400aca2a8f2ba80d95b8f81ccc887139c",
+    "redpoint/docs/MISSION_PROFILE.md": "97692c92fd344c1ebf5bbd87fa05531f349105e359f5dc674963922827ef3de4",
+    "redpoint/docs/ROADMAP.md": "324e36455b73ff46c5a578b0f2f7933961cd77ca56eedcaa5a646599d90836f0",
+    "redpoint/scripts/Test-MissionProfile.ps1": "e87b5cc7c589a64e3dfec46d1201833cbe162dc5737f8b7a766cf13758320303",
+    "redpoint/src/redpoint/engineering/mission_profile.py": "7bd78b154b28b8a2f116eb5ea0e8f84996e3ee773e72343b82e010342adcb589",
+    "redpoint/src/redpoint/engineering/mission_profile_ui.py": "15839de0cc075b36551c09905d124b4d2f328319b6b02720fa7dff34ffc061d8",
+    "redpoint/src/redpoint/engineering_ui.py": "c59b5b8c77bce142af538d6c5bdaf97cf7bdf0c17fd5c8f9ed962c5ff5c3ebcd",
+    "redpoint/tests/engineering/test_mission_profile.py": "e53027fe2baebc44d6a28fc403b5df3a4b2849ef98db5b8651e49f22815fca7b",
+    "redpoint/tests/engineering/ui_harness.py": "fb7857fe27d8baf68e4c01aec3143114fc4c3ffaac8801e9745f7bcd69f8de05",
+    "redpoint/tests/test_mission_profile_ui.py": "f09f74ab3fd351d6788dc37f81cdafbbfb839f89798152d370361e64ad934d9d",
+    "redpoint/tests/test_prism_handoff.py": "d3f8c60705ca891167003f47eb8c695b327dcc532ca048f78eac0e81a6ed320b",
+    "redpoint/tests/test_unified_desktop.py": "3599f624bef1b5c05b6bd4c145f12b80e2d02a6065b7773d7cbd1cff45835edd",
+    "software/prism/README.md": "ad35dabe6b3f7197dcdd745cb95a9862a1b9c49caefe011a22f9c7bc3e8c0c05",
+    "software/prism/src/prism/configuration_editor.py": "25dc5780bc37a0455caa72453b96a89d55abf772208076847fcd05ff2f4c8a5f",
+    "software/prism/src/prism/integrated/ui.py": "17f891b72be5a0f44d63c430510be04f9a9d7d63f08ccb6569a23e82e8f3965e",
+    "software/prism/src/prism/integrated/wing_planform_ui.py": "3969f108a01b6a2f68a7a19ad687a226fadc3ed58066329b802d6e31ac22db46",
+    "software/prism/src/prism/redpoint_handoff_ui.py": "d0bb692c5334de179af4a65698defb375994d2b264a2d4351dad5f62693cd389",
+    "software/prism/tests/test_configuration_editor.py": "d368028f0d9ae06b9094f8180d2884dd232aa16fdb426255541b8ee37c413f39",
+    "software/prism/tests/test_integrated_workflow_ui.py": "a8549920b1564ba6e6477cc99d1aae4c1a33f735d13f54e83a6c910854bab553",
+    "software/prism/tests/test_mission_profile_retirement.py": "65cb3b0ba007952acbf3266c8868a917162ff31ca3d2cdf7be7e2c14ee27dc2d"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-07",
+  "scope": "Application ownership and immutable handoff, not physics qualification",
+  "base_commit": "9992dfb2f33826c1a62a28aed8ff2a8d2dac5b1c",
+  "environment": {
+    "platform": "Linux",
+    "python": "3.12.14",
+    "tk": "9.0.4",
+    "cadquery": "2.7.0"
+  },
+  "tests": {
+    "redpoint_full": {
+      "tests": 1062,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 59,
+      "skip_reasons": {
+        "Tk display unavailable": 29,
+        "Install SUAVE wave worker to qualify its native output": 1,
+        "Install AeroSandbox wave worker to qualify its native output": 1,
+        "Both external workers are required for the desktop acceptance check": 1,
+        "A Tk display is required; run with xvfb-run": 25,
+        "Tk display required": 2
+      }
+    },
+    "cross_application": {
+      "tests": 135,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skip_reasons": {}
+    },
+    "desktop_targeted": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skip_reasons": {}
+    },
+    "fresh_process_desktop": {
+      "tests": 16,
+      "passed": 16,
+      "skipped": 0,
+      "failures": 0
+    },
+    "helix_broad_desktop": {
+      "tests": 97,
+      "passed": 95,
+      "initial_failures": 2,
+      "skipped": 0,
+      "corrections": "Export button visibility now scrolls the existing export viewport; REDPOINT-generated screening receipt remains historical/stale in HELIX rather than falsely current.",
+      "corrected_retest": {
+        "passed": 2,
+        "skipped": 0,
+        "failed": 0
+      }
+    }
+  },
+  "installed_wheel": {
+    "build": "passed",
+    "installed_imports": "passed",
+    "helix_imported": false,
+    "flight_fields": 9,
+    "worker_bundled": true
+  },
+  "powershell": "Tree-sitter syntax passed; Windows execution pending",
+  "native_flight": "Not run; ArduPlane/JSBSim/Unreal qualification unchanged",
+  "optional_wave_workers": "Not run; optional native worker tests skipped",
+  "source_immutability": "Real HELIX CAD-review bundle received, edited and executed in REDPOINT; original source/bundle/receipt remain matched",
+  "windows_planned": {
+    "boundary_checks": 135,
+    "fresh_process_desktop_checks": 18,
+    "status": "pending installed Windows run"
+  },
+  "source_sha256": {
+    "redpoint/src/redpoint/engineering/aircraft/configurations.py": "f7753d8ee822b8b48a1e99c11209d5724ef6dd2285f56ca0a744aedc31147ec8",
+    "redpoint/src/redpoint/engineering/flight_inputs.py": "ddb0a7640a3f98e54bac619ceb1f3308b6efbf74ada4081714bbc6329a301526",
+    "redpoint/src/redpoint/engineering/flight_inputs_ui.py": "db543424cbb4b7e9a3f6997d36b8b6da1f4772474221c8ebe814fe75f58c7840",
+    "redpoint/src/redpoint/engineering/integrated/area_rule.py": "74879543989a486bae86dd4f404760695b2ef5f80d300fe895065e099741cd92",
+    "redpoint/src/redpoint/engineering/integrated/area_rule_ui.py": "002b6d5e57474d8bf85e85b74e27e8bb22765fa382dfb3ad782c173aeff25a21",
+    "redpoint/src/redpoint/engineering/integrated/design_metrics.py": "32a01a5e5d965560efc0b86e115a7e989ff8ebd2c24c215dc7e0d33e0176d123",
+    "redpoint/src/redpoint/engineering/persistence.py": "fbb59accaf8c0e1eedcad89160d781de5991c7cf747efbd109e34f20a5a12f80",
+    "redpoint/src/redpoint/engineering/wave_drag.py": "241bfc4a574a73dad8d8feba1d43a241bcd906cd804b1322eeeac3bd3cf1eacb",
+    "redpoint/src/redpoint/engineering/wave_drag_ui.py": "a3ec0cc98f9e2e999cb396a1abe0686c57c342a4c20acd82cd440f11205a5f28",
+    "redpoint/src/redpoint/engineering/wave_drag_worker.py": "7aaf729d17bdc2495e0fe609d5925a1985e6bbf5176d12c0ea2a2ca214b701ab",
+    "redpoint/src/redpoint/engineering_ui.py": "657a361765d3e444c141b831bd2981ff066a09b5f4364c60019827ded903db82",
+    "software/prism/src/prism/aircraft/configurations.py": "f2cbf208d6d9cc62efee17a2f6aad6fe48aaea7f0b6975987f5a186aa00bcb14",
+    "software/prism/src/prism/configuration_editor.py": "582e5a45c8304d57fe25c3e120d58d50924cf140145f560be59fbd83ab6e2799",
+    "software/prism/src/prism/integrated/area_rule_ui.py": "5724c071f6d05ed5c60364bd16c7dc57f7415632f93c25c55096393be9cee796",
+    "software/prism/src/prism/integrated/design_metrics.py": "e3aeaa1485b3ae37f56bc17dc389b39141ece0eaf663f2fa5e825d3ab542fec0",
+    "software/prism/src/prism/integrated/design_review.py": "60a9ce8f4798330502675b61ebca6134266ef632f8110915dcc7ff2718dfb753",
+    "software/prism/src/prism/integrated/pipeline.py": "a8ed8d35252e043cd73fe8d9fb9be26073a7794a33ec027e5dabfe5c5067f111",
+    "software/prism/src/prism/integrated/ui.py": "9e103933415e364fa7b4cd4338254e88316d41a69de50ff99d857118e3c6494a",
+    "software/prism/src/prism/integrated/wing_planform_edit.py": "b406b4edb5f504d428ea0d88949c50afc14706380a19649099c419f15818a460",
+    "software/prism/src/prism/integrated/wing_planform_ui.py": "2011d1c7fc814d37a7c9457f6a1724498c053348916d9108ea1b96eeb5c08165",
+    "software/prism/src/prism/simulation_retired.py": "377b011c538bc968dd52f22ac18ddedd9f53218f01156096d3bbc8ccc5ab1705",
+    "software/prism/src/prism/wave_drag.py": "3295e466f2606d9ccf8af99794ca94c5c9fb0f81547482da56d76e43d79f7f9c",
+    "software/prism/src/prism/wave_drag_ui.py": "fd5212685160d0caed91f1b5c1d2884e90bac63ccf6f52069c9d4c7bbe3132a2",
+    "software/prism/src/prism/wave_drag_worker.py": "ab711221a1916ff64940b32bdd663b859a4e228b3e5552d882977f24bb0a9626",
+    "software/prism/src/prism/workspace.py": "bf0617e95ad6e660f63b0e9ecc5efd949e0e444fb640783880fbe8149934e41f"
+  }
+}

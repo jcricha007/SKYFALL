@@ -1,0 +1,30 @@
+# Planning-aligned, fully editable baseline for Tool 2.
+aircraft:
+  mass_kg: 20.3
+  load_factor: 1.0
+  maximum_lift_coefficient: 1.2
+  stall_speed_margin_percent: 20.0
+
+atmosphere:
+  mode: isa_altitude           # isa_altitude | manual_density
+  altitude_m: 0.0
+  manual_density_kg_m3: 1.225
+
+sweep:
+  area_minimum_m2: 0.10
+  area_maximum_m2: 1.20
+  area_points: 250
+  velocity_minimum_m_s: 20.0
+  velocity_maximum_m_s: 70.0
+  velocity_points: 6
+
+plot:
+  automatic_cl_limits: true
+  cl_minimum: 0.0
+  cl_maximum: 2.0
+
+outputs:
+  directory: results/lift_area
+  write_plot: true               # static PNG
+  write_interactive_chart: true  # standalone HTML: hover a point, read its exact value
+

@@ -1,0 +1,223 @@
+"""Apply small, checked REDPOINT adaptations to a copied reference viewer.
+
+The OXCART snapshot stays byte-for-byte intact. Retain its mesh, terrain, pose
+interpolation and cameras; disable its demo/control side channels in the copy.
+"""
+import json
+from pathlib import Path
+import re
+
+from .scenario import PACKAGE, VENDOR
+from .snapshot import verify_snapshot
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError("Pinned viewer adapter anchor changed; inspect before updating the snapshot")
+    return text.replace(old, new, 1)
+
+
+def adapt_ue59_copy(project):
+    """Update the prepared copy only. UE 5.9 checks FString format types at compile time."""
+    descriptor = project / "UEReferenceApp.uproject"
+    data = json.loads(descriptor.read_bytes())
+    data["EngineAssociation"] = "5.9"
+    descriptor.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    # Match the per-monitor DPI awareness of the Windows workbench for docking.
+    config = project / "Config/DefaultEngine.ini"
+    config.parent.mkdir(exist_ok=True)
+    lines = config.read_text(encoding="utf-8").splitlines() if config.exists() else []
+    section = "[/Script/Engine.UserInterfaceSettings]"
+    setting = "bAllowHighDPIInGameMode"
+    inside = False
+    found = False
+    updated = []
+    for line in lines:
+        if line.lstrip().startswith("["):
+            inside = line.strip().casefold() == section.casefold()
+            if inside and not found:
+                updated.extend([line, setting + "=True"])
+                found = True
+                continue
+        if not (inside and line.partition("=")[0].strip().casefold() == setting.casefold()):
+            updated.append(line)
+    if not found:
+        updated.extend(["", section, setting + "=True"])
+    config.write_text("\n".join(updated) + "\n", encoding="utf-8")
+    header = project / ("Plugins/JSBSimFlightDynamicsModel/Source/"
+                        "JSBSimFlightDynamicsModel/Public/FDMTypes.h")
+    if header.is_file():
+        raw = header.read_bytes()
+        old = b'ProbabilityOfExceedence %.2f"), TurbType, TurbGain, TurbRate,'
+        if raw.count(old) == 1:
+            header.write_bytes(raw.replace(old, old.replace(b', TurbType,', b', static_cast<int32>(TurbType),')))
+
+
+def install_overlay(project):
+    verify_snapshot()
+    project = Path(project)
+    module = project / "Source/UEReferenceApp"
+    for path in (VENDOR / "unreal/Source").iterdir():
+        text = path.read_text(encoding="utf-8")
+        if path.name == "OxcartPlane.h":
+            text = replace_once(text, "\t// ---- read by the HUD", (PACKAGE / "resources/native-metrics.h").read_text(encoding="utf-8") + "\n\t// ---- read by the HUD")
+            text = replace_once(text, "bool bAcrobatics = true;", "bool bAcrobatics = false;")
+            text = replace_once(text, "\t// ---- read by the HUD", (PACKAGE / "resources/native-status.h").read_text(encoding="utf-8") + "\n\t// ---- read by the HUD")
+        elif path.name == "OxcartPlane.cpp":
+            text = replace_once(text, '#include "OxcartPlane.h"', '#include "OxcartPlane.h"\n#include "Misc/FileHelper.h"\n#include "HAL/FileManager.h"\n#include "HAL/PlatformProcess.h"\n#include "Engine/GameViewportClient.h"\n#include "Widgets/SWindow.h"\n#include "GenericPlatform/GenericWindow.h"')
+            text = replace_once(text, '\tApplyCamera(Dt);', '\tApplyCamera(Dt);\n\tRecordRedpointFrame(Dt);')
+            text = replace_once(text, '\t\tSetActorLocation(HomeCm + S.P);', '\t\tRedpointRenderedTime = S.T;\n\t\tSetActorLocation(HomeCm + S.P);')
+            text = replace_once(text, '\t\t\tS.Q = FQuat::Slerp(Buffer[i].Q, Buffer[i + 1].Q, A);', '\t\t\tS.Q = FQuat::Slerp(Buffer[i].Q, Buffer[i + 1].Q, A);\n\t\t\tS.T = FMath::Lerp(Buffer[i].T, Buffer[i + 1].T, A);')
+            text = replace_once(text, '\tSuper::EndPlay(Reason);', '\tFlushRedpointMetrics();\n\tSuper::EndPlay(Reason);')
+            text = replace_once(text, '\tSuper::BeginPlay();', '''\tSuper::BeginPlay();
+\tFParse::Value(FCommandLine::Get(), TEXT("RedpointMetrics="), RedpointMetricsPath);
+\tFParse::Value(FCommandLine::Get(), TEXT("RedpointWindowReceipt="), RedpointWindowReceiptPath);
+\tif (!RedpointMetricsPath.IsEmpty())
+\t{
+\t\tif (FPaths::FileExists(RedpointMetricsPath))
+\t\t{
+\t\t\tUE_LOG(LogTemp, Error, TEXT("REDPOINT: metrics output already exists"));
+\t\t\tRedpointMetricsPath.Empty();
+\t\t}
+\t\telse
+\t\t{
+\t\t\tRedpointMetricsBuffer = TEXT("frame,frame_s,pose_age_s,buffer_lag_s,rendered_t,camera,width,height\\n");
+\t\t\tFlushRedpointMetrics();
+\t\t}
+\t}
+''')
+            text += '\n' + (PACKAGE / 'resources/native-metrics.cpp').read_text(encoding='utf-8')
+            text = replace_once(text, '#include "Common/UdpSocketBuilder.h"', '#include "Common/UdpSocketBuilder.h"\n#include "Interfaces/IPv4/IPv4Address.h"\n#include "Dom/JsonObject.h"\n#include "Serialization/JsonReader.h"\n#include "Serialization/JsonSerializer.h"\n#include "HAL/PlatformTime.h"')
+            text = replace_once(text, '\tFParse::Value(FCommandLine::Get(), TEXT("OxcartScale="), ScaleF);',
+                '\tFParse::Value(FCommandLine::Get(), TEXT("OxcartScale="), ScaleF);\n'
+                '\tFParse::Value(FCommandLine::Get(), TEXT("RedpointCgX="), CgStlMm.X);\n'
+                '\tFParse::Value(FCommandLine::Get(), TEXT("RedpointCgY="), CgStlMm.Y);\n'
+                '\tFParse::Value(FCommandLine::Get(), TEXT("RedpointCgZ="), CgStlMm.Z);\n'
+                '\tif (FParse::Param(FCommandLine::Get(), TEXT("RedpointVulcanVisual"))) CgStlMm = FVector(900.f, 0.f, 0.f);\n'
+                '\tFParse::Value(FCommandLine::Get(), TEXT("RedpointPlaybackDelay="), PlaybackDelayS);\n'
+                '\tPlaybackDelayS = FMath::Clamp(PlaybackDelayS, 0.0f, 0.25f);')
+            # A missing Vulcan asset must never silently render the legacy EDF mesh.
+            text = replace_once(text, 'if (StlPath.IsEmpty() || !FPaths::FileExists(StlPath))',
+                'if (!FParse::Param(FCommandLine::Get(), TEXT("RedpointVulcanVisual")) && (StlPath.IsEmpty() || !FPaths::FileExists(StlPath)))')
+            first = text.index('\tSock = FUdpSocketBuilder(TEXT("OxcartViz"))')
+            last = text.index("\n}\n\nnamespace", first)
+            text = text[:first] + '''\t// REDPOINT receives poses and read-only context; camera input stays local.
+\tSock = FUdpSocketBuilder(TEXT("RedpointViz")).AsNonBlocking().BoundToAddress(FIPv4Address(127, 0, 0, 1)).BoundToPort(ListenPort).WithReceiveBufferSize(1 << 20).Build();
+\tFParse::Value(FCommandLine::Get(), TEXT("RedpointSession="), RedpointSession);
+\tif (RedpointSession.Len() == 32)
+\t{
+\t\tCapSock = FUdpSocketBuilder(TEXT("RedpointStatus")).AsNonBlocking().BoundToAddress(FIPv4Address(127, 0, 0, 1)).BoundToPort(9006).WithReceiveBufferSize(1 << 16).Build();
+\t\tUE_LOG(LogTemp, Display, TEXT("REDPOINT: status port 9006 %s"), CapSock ? TEXT("ready") : TEXT("FAILED"));
+\t}
+\tbAcrobatics = false;
+\tUE_LOG(LogTemp, Display, TEXT("REDPOINT: pose port %d %s"), ListenPort, Sock ? TEXT("ready") : TEXT("FAILED"));
+\tSetActorLocation(HomeCm + FVector(0, 0, RampBaseHeightCm));
+''' + text[last:]
+            first = text.index("void AOxcartPlane::TickInput(float Dt)")
+            last = text.index("void AOxcartPlane::SendControls()", first)
+            text = text[:first] + '''void AOxcartPlane::TickInput(float Dt)
+{
+\tif (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+\t{
+\t\tconst auto Pressed = [&](FKey Key)
+\t\t{
+\t\t\tconst bool Down = PC->IsInputKeyDown(Key);
+\t\t\tbool& Previous = PrevKeys.FindOrAdd(Key);
+\t\t\tconst bool Edge = Down && !Previous; Previous = Down; return Edge;
+\t\t};
+\t\tif (Pressed(EKeys::C)) CamMode = (CamMode + 1) % 4;
+\t\tif (Pressed(EKeys::One)) CamMode = 0;
+\t\tif (Pressed(EKeys::Two)) CamMode = 1;
+\t\tif (Pressed(EKeys::Three)) CamMode = 2;
+\t\tif (Pressed(EKeys::Four)) CamMode = 3;
+\t\tif (Pressed(EKeys::H)) bRedpointHudVisible = !bRedpointHudVisible;
+\t}
+}
+
+''' + text[last:]
+            first = text.index("void AOxcartPlane::ReceiveCaptions()")
+            last = text.index("void AOxcartPlane::Tick(float Dt)", first)
+            text = text[:first] + (PACKAGE / "resources/native-status.cpp").read_text(encoding="utf-8") + "\n\n" + text[last:]
+            # The engine's cube/cone are one metre across, while these dimensions
+            # already represent metres. Correct all four pinned instance scales.
+            if text.count(" * 0.01f") != 4:
+                raise ValueError("Pinned scenery scale anchors changed")
+            text = text.replace(" * 0.01f", "")
+            text = replace_once(text, "\tSendControls();\n", "")
+            text = replace_once(text, "\telse if (bAcrobatics && !bEverLive) TickDemo(Dt);   // scripted demo only before the sim has ever connected; afterwards hold the last pose", "\t// No synthetic fallback: hold position while waiting or after telemetry stops.")
+        elif path.name == "OxcartHUD.cpp":
+            text = (PACKAGE / "resources/native-hud.cpp").read_text(encoding="utf-8")
+        (module / path.name).write_text(text, encoding="utf-8")
+
+    build = module / "UEReferenceApp.Build.cs"
+    text = build.read_text(encoding="utf-8-sig")
+    active = re.sub(r'/\*.*?\*/|//[^\n]*', '', text, flags=re.DOTALL)
+    missing = [name for name in ("ProceduralMeshComponent", "Sockets", "Networking", "Json", "SlateCore", "ApplicationCore") if f'"{name}"' not in active]
+    if missing:
+        # The supplied project may format its dependency array differently. Add
+        # one independent call inside its module constructor, after base(Target).
+        pattern = r'(public\s+UEReferenceApp\s*\(\s*ReadOnlyTargetRules\s+Target\s*\)\s*:\s*base\(Target\)\s*\{)'
+        addition = '\n\t\tPublicDependencyModuleNames.AddRange(new string[] { ' + ', '.join(f'"{n}"' for n in missing) + ' });'
+        text, count = re.subn(pattern, lambda m: m[1] + addition, text, count=1)
+        if count != 1: raise ValueError("Reference module constructor changed; inspect the REDPOINT copy")
+        build.write_text(text, encoding="utf-8")
+    path = project / "UEReferenceApp.uproject"
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    plugins = data.setdefault("Plugins", [])
+    plugin = next((p for p in plugins if p["Name"] == "ProceduralMeshComponent"), None)
+    if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
+    else: plugin["Enabled"] = True
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1})+'\n')
+
+
+def install_cesium_overlay(project):
+    """Add owned geographic adapters to the freshly copied reference project."""
+    module = Path(project) / 'Source/UEReferenceApp'
+    for name in ('RedpointWorld.h', 'RedpointWorld.cpp', 'RedpointGeoMath.h', 'RedpointWeatherMath.h'):
+        (module / name).write_bytes((PACKAGE / 'resources' / name).read_bytes())
+    header = module / 'OxcartPlane.h'
+    text = header.read_text()
+    text = replace_once(text, 'class UProceduralMeshComponent;', 'class URedpointWorld;\nclass UProceduralMeshComponent;')
+    text = replace_once(text, '\t// ---- read by the HUD', '\tUPROPERTY() TObjectPtr<URedpointWorld> RedpointWorld;\n\t// ---- read by the HUD')
+    header.write_text(text)
+    path = module / 'OxcartPlane.cpp'
+    text = path.read_text()
+    text = replace_once(text, '#include "OxcartPlane.h"', '#include "OxcartPlane.h"\n#include "RedpointWorld.h"')
+    text = replace_once(text, '\tRootComponent = Pivot;', '\tRootComponent = Pivot;\n\tRedpointWorld = CreateDefaultSubobject<URedpointWorld>(TEXT("RedpointWorld"));')
+    text = replace_once(text, '\t// Home = real ground.', '\tRedpointWorld->Initialize();\n\tif (!RedpointWorld->Enabled)\n\t{\n\t// Home = real ground.')
+    text = replace_once(text, '\tBuildTerrain();', '\tBuildTerrain();\n\t}\n\telse { HomeCm = FVector::ZeroVector; Ramp->SetVisibility(false); }')
+    text = replace_once(text, '\tSetActorLocation(HomeCm + FVector(0, 0, RampBaseHeightCm));',
+        '\tSetActorLocation(RedpointWorld->Enabled ? RedpointWorld->Position(FVector(0, 0, RampBaseHeightCm)) : HomeCm + FVector(0, 0, RampBaseHeightCm));')
+    text = replace_once(text, '\t\tSetActorLocation(HomeCm + S.P);\n\t\tRot = S.Q;',
+        '\t\tconst FVector Location = RedpointWorld->Enabled ? RedpointWorld->Position(S.P) : HomeCm + S.P;\n'
+        '\t\tSetActorLocation(Location);\n\t\tRot = RedpointWorld->Enabled ? RedpointWorld->Rotation(S.Q, Location) : S.Q;')
+    path.write_text(text)
+    path = module / 'OxcartHUD.cpp'
+    text = path.read_text().replace('#include "OxcartPlane.h"', '#include "OxcartPlane.h"\n#include "RedpointWorld.h"')
+    text = replace_once(text, '    // Caption is the observed STATUSTEXT',
+        '    if (Plane->RedpointWorld && Plane->RedpointWorld->Enabled)\n'
+        '    {\n        DrawRect(Panel, 12*S, 190*S, 760*S, 30*S);\n'
+        '        Label(Plane->RedpointWorld->Display, 26*S, 197*S, Yellow, 0.8f);\n    }\n\n'
+        '    // Caption is the observed STATUSTEXT')
+    text = text.replace('const float Y = 205*S;', 'const float Y = 235*S;')
+    # Keep bottom-of-screen Cesium attribution unobscured by our panels.
+    text = text.replace('const float Bottom = H - 150*S;', 'const float Bottom = H - 185*S;')
+    for n in (117, 107, 79, 55, 31): text = text.replace(f'H-{n}*S', f'H-{n+35}*S')
+    path.write_text(text)
+    build = module / 'UEReferenceApp.Build.cs'
+    text = build.read_text()
+    if '"CesiumRuntime"' not in re.sub(r'/\*.*?\*/|//[^\n]*', '', text, flags=re.DOTALL):
+        text = replace_once(text, '"Json"', '"Json", "CesiumRuntime"')
+    build.write_text(text)
+    path = Path(project) / 'UEReferenceApp.uproject'
+    data = json.loads(path.read_text())
+    data['Plugins'] = [p for p in data.get('Plugins', []) if p['Name'] != 'CesiumForUnreal']
+    data['Plugins'].append({'Name': 'CesiumForUnreal', 'Enabled': True})
+    path.write_text(json.dumps(data, indent=2) + '\n')
+    # SunSky expects extended exposure, as specified by the Cesium quickstart.
+    config = Path(project) / 'Config/DefaultEngine.ini'
+    config.parent.mkdir(exist_ok=True)
+    with config.open('a', encoding='utf-8') as stream:
+        stream.write('\n[/Script/Engine.RendererSettings]\nr.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange=True\n')
+    (Path(project) / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'cesium_version': '2.31.0', 'fidelity_version': 1, 'vulcan_visual_version': 1, 'weather_visuals_version': 3, 'window_receipt_version': 1}) + '\n')

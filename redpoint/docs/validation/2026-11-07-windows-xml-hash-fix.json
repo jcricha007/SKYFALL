@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-07",
+  "kind": "redpoint-windows-xml-hash-regression",
+  "previous_head": "2163a400695f0b56217ce40c532d6c4c171bf5e4",
+  "corrected_code_tree_before_this_record": "2725721a3e04d3d9f272e130b615576d7b1116b3",
+  "reported_windows_result": {
+    "passed": 1010,
+    "failed": 43,
+    "skipped": 4,
+    "seconds": 379.34,
+    "report_sha256": "19def4275a0312f64d868bd2f88277aa262975964ef3d33ea1bd2336aa03220d"
+  },
+  "cause": "prepare hashed the in-memory LF XML string; Windows text-mode saving produced CRLF bytes, so inspection rejected valid runs.",
+  "change": "Hash the persisted XML bytes. Inspection still rejects later byte changes, including newline-only rewrites.",
+  "regression_before_fix": {
+    "LF_passed": 2,
+    "CRLF_failed": 2,
+    "aircraft_paths": [
+      "legacy",
+      "owned-aircraft"
+    ]
+  },
+  "focused_after_fix": {
+    "inspection_tests_passed": 43,
+    "includes_native_crlf_smoke_and_wind": true
+  },
+  "full_after_fix": {
+    "tests": 1063,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 447.274,
+    "junit_sha256": "ae7d3a9a91bb6aa37c78ff4da013befa76859d31d8efe88f4bdab511de90a51f"
+  },
+  "runtime": {
+    "platform": "Linux",
+    "python": "3.12.14",
+    "native_windows_execution": false,
+    "gui": "Tk under Xvfb"
+  },
+  "full_suite_emulation": {
+    "scope": "Force CRLF for Path.write_text XML output when no explicit newline policy was supplied.",
+    "plugin_source": "\"\"\"Validation-only Windows XML text-stream translation on a Linux host.\"\"\"\nfrom pathlib import Path\nimport pytest\n\n@pytest.fixture(autouse=True)\ndef windows_xml_output(monkeypatch):\n    original = Path.write_text\n    def write(path, data, encoding=None, errors=None, newline=None):\n        if path.suffix == '.xml' and newline is None:\n            newline = '\\r\\n'\n        return original(path, data, encoding=encoding, errors=errors, newline=newline)\n    monkeypatch.setattr(Path, 'write_text', write)\n",
+    "note": "This covers Windows XML translation on Linux, not all Windows OS behavior."
+  },
+  "source_sha256": {
+    "redpoint/src/redpoint/model.py": "0f59b9ded36f2ca3c0c1826d944e3dd1685d1e80f9132bcd9b735a11adcd5bcf",
+    "redpoint/tests/test_inspection.py": "40ab8f204a1e1787649b6cfd771a58700bf5d208545202aeb0ed05a47841fe59"
+  },
+  "build": {
+    "wheel": {
+      "name": "oxcart_redpoint-0.1.0-py3-none-any.whl",
+      "sha256": "6cfcb9bbf14edfa1e71576fa4d67c4d61340a9b341bd8b279b8d7de33892c32c"
+    },
+    "sdist": {
+      "name": "oxcart_redpoint-0.1.0.tar.gz",
+      "sha256": "9e77605796cca0eada2b0ace7b56608aa472fe65a2b870e6b3a82362dff35d8d"
+    }
+  },
+  "installed_package_checks": [
+    {
+      "command": "aircraft-capture",
+      "returncode": 0,
+      "seconds": 0.164
+    },
+    {
+      "command": "aircraft-attach",
+      "returncode": 0,
+      "seconds": 0.218
+    },
+    {
+      "command": "environment-init",
+      "returncode": 0,
+      "seconds": 0.164
+    },
+    {
+      "command": "physics-cases",
+      "returncode": 0,
+      "seconds": 1.422
+    },
+    {
+      "command": "smoke",
+      "returncode": 0,
+      "seconds": 0.667
+    },
+    {
+      "command": "inspect",
+      "returncode": 0,
+      "seconds": 0.167
+    },
+    {
+      "command": "wind-check",
+      "returncode": 0,
+      "seconds": 0.165
+    },
+    {
+      "command": "correlation-init",
+      "returncode": 0,
+      "seconds": 0.168
+    },
+    {
+      "command": "correlate",
+      "returncode": 0,
+      "seconds": 0.569
+    }
+  ],
+  "windows_retest": "pending on the corrected PR head",
+  "native_unreal_sitl_acceptance": "still pending; not part of this hashing fix",
+  "aircraft_accuracy": "unvalidated",
+  "github_actions": "not dispatched"
+}

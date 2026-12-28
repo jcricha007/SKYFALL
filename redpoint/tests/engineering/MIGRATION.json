@@ -1,0 +1,154 @@
+{
+  "test_actuation_study.py": {
+    "retained_tests": 4,
+    "excluded_outside_scope": []
+  },
+  "test_actuation_study_jobs.py": {
+    "retained_tests": 1,
+    "excluded_outside_scope": [
+      "test_jobs_cache_history_copy_bundle_and_source_removal"
+    ]
+  },
+  "test_aero_tables.py": {
+    "retained_tests": 7,
+    "excluded_outside_scope": [
+      "project",
+      "test_captured_high_speed_balance_no_double_counting_and_csv_source_columns",
+      "test_captured_coverage_status_and_failed_pressure_are_not_success_claims",
+      "test_table_ownership_source_area_applicability_and_geometry_invalidate_currentness",
+      "test_table_cache_rejects_even_repinned_semantic_corruption",
+      "test_cooperative_cancellation_between_mass_and_table_evaluation",
+      "test_cli_table_exchange_and_failed_import_leave_source_project_intact",
+      "test_cli_check_requires_new_output_and_no_competing_mode",
+      "test_combined_table_check_copy_bundle_and_no_overwrite"
+    ]
+  },
+  "test_aircraft_forces.py": {
+    "retained_tests": 8,
+    "excluded_outside_scope": [
+      "test_cli_draft_run_inspect_and_no_clobber"
+    ]
+  },
+  "test_attitude_control.py": {
+    "retained_tests": 13,
+    "excluded_outside_scope": [
+      "test_frozen_jobs_cache_retention_and_portable_history"
+    ]
+  },
+  "test_attitude_response.py": {
+    "retained_tests": 13,
+    "excluded_outside_scope": [
+      "test_jobs_cache_source_removal_portability_and_history"
+    ]
+  },
+  "test_controlled_trajectory.py": {
+    "retained_tests": 11,
+    "excluded_outside_scope": []
+  },
+  "test_conventions.py": {
+    "retained_tests": 7,
+    "excluded_outside_scope": [
+      "test_geometry_export_carries_identity_and_live_reference_quantities"
+    ]
+  },
+  "test_dynamic_forces.py": {
+    "retained_tests": 11,
+    "excluded_outside_scope": []
+  },
+  "test_force_actuation.py": {
+    "retained_tests": 11,
+    "excluded_outside_scope": [
+      "test_cli_draft_run_and_inspect",
+      "test_frozen_channel_history_survives_copy_bundle_and_source_removal"
+    ]
+  },
+  "test_mass_cases.py": {
+    "retained_tests": 17,
+    "excluded_outside_scope": [
+      "test_cli_import_export_run_inspect_retain_and_combined_gate",
+      "test_cli_rejects_invalid_modes_before_io"
+    ]
+  },
+  "test_mass_sizing.py": {
+    "retained_tests": 12,
+    "excluded_outside_scope": [
+      "test_cli_run_retain_inspect_and_gate",
+      "test_cli_rejects_ambiguous_options"
+    ]
+  },
+  "test_mission_performance.py": {
+    "retained_tests": 16,
+    "excluded_outside_scope": [
+      "test_retained_audit_rejects_even_fully_repinned_semantic_corruption",
+      "test_cli_exchange_run_inspect_retain_and_duplicate_import_preserves_project",
+      "test_cli_rejects_incomplete_and_competing_modes"
+    ]
+  },
+  "test_performance_cases.py": {
+    "retained_tests": 13,
+    "excluded_outside_scope": [
+      "test_cli_definition_exchange_run_inspect_and_retain",
+      "test_cli_rejects_competing_and_incomplete_modes_before_io"
+    ]
+  },
+  "test_performance_comparison.py": {
+    "retained_tests": 12,
+    "excluded_outside_scope": [
+      "test_mission_duration_change_and_partial_credit_remain_distinct",
+      "test_mixed_sources_and_projects_are_rejected",
+      "test_cli_compare_inspect_retain_and_no_overwrite"
+    ]
+  },
+  "test_physical_actuation.py": {
+    "retained_tests": 11,
+    "excluded_outside_scope": [
+      "test_job_replay_rejects_resealed_actuator_evidence_and_cli"
+    ]
+  },
+  "test_point_polar.py": {
+    "retained_tests": 10,
+    "excluded_outside_scope": [
+      "test_aircraft_cli_draft_run_and_inspect"
+    ]
+  },
+  "test_point_polar_csv.py": {
+    "retained_tests": 10,
+    "excluded_outside_scope": []
+  },
+  "test_point_polar_moment.py": {
+    "retained_tests": 5,
+    "excluded_outside_scope": [
+      "test_cli_draft_and_run"
+    ]
+  },
+  "test_propulsion_operating.py": {
+    "retained_tests": 9,
+    "excluded_outside_scope": [
+      "test_cli_map_exchange_run_inspect_and_retain",
+      "test_invalid_cli_modes_fail_before_io"
+    ]
+  },
+  "test_six_dof.py": {
+    "retained_tests": 9,
+    "excluded_outside_scope": [
+      "test_frozen_jobs_cache_portability_and_no_live_sources"
+    ]
+  },
+  "test_tvc_assessment.py": {
+    "retained_tests": 8,
+    "excluded_outside_scope": [
+      "test_frozen_capture_jobs_cache_archives_and_portability",
+      "test_blocked_model_can_be_inspected_and_retained_without_claiming_authority"
+    ]
+  },
+  "test_three_axis_moment.py": {
+    "retained_tests": 4,
+    "excluded_outside_scope": [
+      "test_cli_draft_and_capabilities"
+    ]
+  },
+  "test_prescribed_loads.py": {
+    "retained_tests": 8,
+    "excluded_outside_scope": []
+  }
+}

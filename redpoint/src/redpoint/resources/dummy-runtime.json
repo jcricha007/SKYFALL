@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "version": "ArduPlane 4.7.2",
+  "source_commit": "fb773567896014da007bca58358704d4a0d8516f",
+  "platform": "Linux x86_64 (including WSL2)",
+  "license": "GPL-3.0-or-later; fetched from upstream, not bundled",
+  "files": [
+    {
+      "name": "arduplane",
+      "url": "https://firmware.ardupilot.org/Plane/stable-4.7.2/SITL_x86_64_linux_gnu/arduplane",
+      "sha256": "6867c162941c6f5ed3e06db667561aa093413e186cbd5511ea444fc6854168f1"
+    },
+    {
+      "name": "plane-jsbsim.parm",
+      "url": "https://raw.githubusercontent.com/ArduPilot/ardupilot/fb773567896014da007bca58358704d4a0d8516f/Tools/autotest/default_params/plane-jsbsim.parm",
+      "sha256": "1a8fa25329809b0f430b2a79012fd040552590a1f059f247d3ba03e91df1b87d"
+    }
+  ]
+}

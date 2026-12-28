@@ -1,0 +1,81 @@
+# User-editable shared aircraft profile for the competition-aircraft concept.
+# Values in a selected profile override matching values in each tool config.
+schema_version: 1
+name: PRISM competition-aircraft concept
+description: Preliminary 20 kg, K-320G5 reference; not a configuration freeze.
+
+variables:
+  mass_kg: 20.0
+  dry_mass_kg: 17.0
+  maximum_takeoff_mass_kg: 25.0
+  wing_area_m2: 0.80
+  aspect_ratio: 6.0
+  quarter_chord_sweep_deg: 45.0
+  maximum_lift_coefficient: 1.20
+  design_altitude_m: 6096.0
+  design_mach: 1.01
+  engine:
+    name: KingTech K-320G5
+    diameter_mm: 132.5
+    length_mm: 335.0
+    weight_g: 2900.0
+    max_rpm: 100000
+    static_thrust_n: 313.8
+    egt_c: 720.0
+    fuel_consumption_g_min: 870.0
+
+tools:
+  transonic_sizing:
+    aircraft:
+      mass_kg: ${mass_kg}
+      wing_area_m2: ${wing_area_m2}
+      aspect_ratio: ${aspect_ratio}
+      quarter_chord_sweep_deg: ${quarter_chord_sweep_deg}
+
+  constraint_mission:
+    geometry:
+      aspect_ratio: ${aspect_ratio}
+      quarter_chord_sweep_deg: ${quarter_chord_sweep_deg}
+
+  transonic_feasibility:
+    engine:
+      name: ${engine.name}
+      diameter_mm: ${engine.diameter_mm}
+      length_mm: ${engine.length_mm}
+      weight_g: ${engine.weight_g}
+      max_rpm: ${engine.max_rpm}
+      static_thrust_n: ${engine.static_thrust_n}
+      egt_c: ${engine.egt_c}
+      fuel_consumption_g_min: ${engine.fuel_consumption_g_min}
+    flight_condition:
+      mach: ${design_mach}
+      altitude_m: ${design_altitude_m}
+    mission:
+      dry_mass_kg: ${dry_mass_kg}
+
+  drag_budget:
+    sweep:
+      planning_dry_mass_kg: ${dry_mass_kg}
+    mission:
+      max_takeoff_mass_kg: ${maximum_takeoff_mass_kg}
+
+  wing_sizing:
+    aircraft:
+      mass_kg: ${mass_kg}
+      maximum_wing_area_m2: ${wing_area_m2}
+    planform:
+      sizing_mode: area
+      total_area_m2: ${wing_area_m2}
+      semi_span_m: 1.095445
+
+  lift_area:
+    aircraft:
+      mass_kg: ${mass_kg}
+      maximum_lift_coefficient: ${maximum_lift_coefficient}
+
+  nozzle:
+    cases:
+      "*":
+        altitude_m: ${design_altitude_m}
+        flight_mach: ${design_mach}
+

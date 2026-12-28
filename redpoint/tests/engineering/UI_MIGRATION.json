@@ -1,0 +1,95 @@
+{
+  "source_commit": "263a2682264a6e877a007bf13ba3e93ff76bcccd",
+  "moved_ui_files": [
+    "test_tvc_ui.py",
+    "test_attitude_ui.py",
+    "test_control_ui.py",
+    "test_six_dof_ui.py",
+    "test_point_polar_csv_ui.py",
+    "test_physical_actuation_ui.py",
+    "test_actuation_study_ui.py",
+    "test_aero_tables_ui.py",
+    "test_mission_performance_ui.py",
+    "test_performance_comparison_ui.py"
+  ],
+  "moved_ui_tests_from_mixed_files": {
+    "test_mass_sizing.py": [
+      "test_desktop_assessment_retain_compare_and_close_wait"
+    ],
+    "test_mass_cases.py": [
+      "test_actual_desktop_budget_forms_run_retain_and_close_wait"
+    ],
+    "test_performance_cases.py": [
+      "test_actual_desktop_editor_frozen_table_history_and_close_wait"
+    ],
+    "test_design_feedback.py": [
+      "test_actual_tk_map_editor_and_feedback_review"
+    ]
+  },
+  "changes": "Imports now target REDPOINT; window tests mount the real EngineeringWindow through ui_harness. PRISM-only design/camera assertions remain in PRISM shell tests.",
+  "retired_prism_cli_tests": {
+    "test_tvc_cli.py": [
+      "test_cli_draft_run_inspect_retain_and_no_clobber"
+    ],
+    "test_performance_comparison.py": [
+      "test_cli_compare_inspect_retain_and_no_overwrite"
+    ],
+    "test_mission_performance.py": [
+      "test_cli_exchange_run_inspect_retain_and_duplicate_import_preserves_project"
+    ],
+    "test_aircraft_force_check.py": [
+      "test_complete_reference_cli_portable_history_and_manual_gates"
+    ],
+    "test_mass_cases.py": [
+      "test_cli_import_export_run_inspect_retain_and_combined_gate"
+    ],
+    "test_attitude_cli.py": [
+      "test_cli_draft_run_inspect_retain_and_duplicate_guards"
+    ],
+    "test_phase6_closeout.py": [
+      "test_phase6_closeout_and_no_overwrite"
+    ],
+    "test_force_actuation.py": [
+      "test_cli_draft_run_and_inspect"
+    ],
+    "test_performance_check.py": [
+      "test_combined_performance_check_and_no_overwrite"
+    ],
+    "test_propulsion_operating.py": [
+      "test_cli_map_exchange_run_inspect_and_retain"
+    ],
+    "test_aero_tables.py": [
+      "test_combined_table_check_copy_bundle_and_no_overwrite"
+    ],
+    "test_point_polar_moment.py": [
+      "test_cli_draft_and_run"
+    ],
+    "test_mass_sizing.py": [
+      "test_cli_run_retain_inspect_and_gate"
+    ],
+    "test_six_dof_cli.py": [
+      "test_cli_run_inspect_retain_duplicate_and_new_paths",
+      "test_explicit_controlled_draft_run_inspection_and_no_clobber",
+      "test_drag_draft_run_and_evidence_csv"
+    ],
+    "test_performance_cases.py": [
+      "test_cli_definition_exchange_run_inspect_and_retain"
+    ],
+    "test_control_cli.py": [
+      "test_cli_run_inspect_retain_duplicate_and_no_overwrite"
+    ],
+    "test_phase5_closeout.py": [
+      "test_phase5_closeout_cli_and_no_overwrite"
+    ],
+    "test_point_polar.py": [
+      "test_aircraft_cli_draft_run_and_inspect"
+    ],
+    "test_mission_check.py": [
+      "test_mission_acceptance_copy_bundle_and_no_overwrite"
+    ],
+    "test_aircraft_forces.py": [
+      "test_cli_draft_run_inspect_and_no_clobber"
+    ]
+  },
+  "retired_cli_coverage": "Positive execution tests for removed PRISM modes are replaced by software/prism/tests/test_simulation_retirement.py. Numerical and captured-study tests execute in REDPOINT; shared PRISM library and archive tests remain."
+}

@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-12T15:04:42.844096+00:00",
+  "scope": "Combined Cayley source/lab, native fault schedules, native weather visuals and performance scorecards",
+  "tested_local_commit": "db26d56a7a348478e5f325bffae11caf568026cb",
+  "remote_code_commit": "58789013256d8db875b643495e2a8644f4d7869c",
+  "redpoint_subtree_sha": "3e46390c9d94c7290306b1524095543e8167236d",
+  "identity_note": "Coordinator verified the remote REDPOINT subtree equals the tested local checkpoint. This receipt is a subsequent documentation-only change.",
+  "environment": {
+    "os": "Linux",
+    "python": "3.12.14",
+    "pytest": "9.2.0",
+    "numpy": "2.5.4",
+    "jsbsim": "1.3.3",
+    "pymavlink": "2.4.50"
+  },
+  "full_pytest": {
+    "command": "python -m pytest -q",
+    "status": "failed-environment",
+    "exit_code": 1,
+    "passed": 1285,
+    "skipped": 59,
+    "failed": 18,
+    "warnings": 1,
+    "duration_s": 607.27,
+    "failure_reason": "Every failure was _tkinter.TclError: no display name and no $DISPLAY environment variable.",
+    "failure_groups": {
+      "aircraft_ui": 2,
+      "engineering_inputs_ui": 2,
+      "fault_ui": 1,
+      "historical_weather_ui": 13
+    },
+    "skip_reasons": {
+      "Tk display unavailable": 56,
+      "optional SUAVE/AeroSandbox workers unavailable": 3
+    },
+    "non_gui_failures": 0,
+    "warning": "Existing NumPy matrix PendingDeprecationWarning in test_aircraft_definition.py"
+  },
+  "focused_new_feature_suite": {
+    "passed": 110,
+    "failed": 0,
+    "scope": [
+      "Cayley lab hosting and source identity",
+      "native JSBSim faults",
+      "native weather effect contract and C++ math",
+      "Cayley scorecard parsing/source authentication",
+      "native and engineering performance scorecards",
+      "headless scorecard UI callback tests"
+    ]
+  },
+  "packaging": {
+    "wheel_build": "passed",
+    "sdist_build": "passed",
+    "installed_wheel_source_verification": "all 51 upstream files verified by both lab and strict scorecard verifiers",
+    "sdist_source_verification": "all 51 upstream file SHA-256 values matched",
+    "installed_wheel_host_smoke": "offline loopback host returned HTTP 200",
+    "installed_resources": "weather helper/header, world renderer, host JavaScript and example scorecard targets present"
+  },
+  "static_checks": {
+    "python_compileall": "passed",
+    "host_javascript_node_syntax": "passed"
+  },
+  "upstream_identity": {
+    "repository": "https://github.com/lauramionel/cayley-flight-simulator",
+    "commit": "2d52a5b76208c19d9dcd18ac1a3f954e859f6948",
+    "manifest_sha256": "76c4d567913904c2341da6e4e3f2689867497b8b062ab88a6585b9978b09d329",
+    "files_verified": 51,
+    "vendor_files_modified": false
+  },
+  "runtime_acceptance_limits": [
+    "Full pytest is not green: graphical tests require a supported display.",
+    "Actual Chromium/WebGL interaction remains unverified; the earlier browser launch failed before page startup because a Unix socket operation was prohibited.",
+    "Windows, ArduPlane SITL and Unreal compilation/rendering acceptance remain pending.",
+    "Native weather meshes are approximations, not Cayley shader parity.",
+    "Source inclusion and software checks do not establish aircraft-model accuracy or full native feature parity."
+  ],
+  "github_actions": "Not added or dispatched; skip-ci markers retained."
+}

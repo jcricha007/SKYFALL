@@ -1,0 +1,320 @@
+{
+  "schema_version": 1,
+  "repository": "https://github.com/lauramionel/cayley-flight-simulator",
+  "commit": "2d52a5b76208c19d9dcd18ac1a3f954e859f6948",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Lionel Mora",
+  "upstream_unchanged": true,
+  "files": [
+    {
+      "path": ".gitignore",
+      "git_blob_sha1": "40025796c88fecffd775d716a2e465a9ecf64085",
+      "sha256": "d1d32c1baebc883180f797e18766949700822896981bd91244bd7a6e1cbf764b",
+      "size": 95
+    },
+    {
+      "path": ".nojekyll",
+      "git_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    {
+      "path": "LICENSE",
+      "git_blob_sha1": "add0b843a6cb54ef9c77c01abca2cba42d76dc61",
+      "sha256": "6a41a67c034afa9dfff2fd68e34d11af0f865c4fb3e46d71d4391a4cc6e84f33",
+      "size": 1068
+    },
+    {
+      "path": "README.md",
+      "git_blob_sha1": "d35481b8c3a7f901c095b8a3188a3759acb562a3",
+      "sha256": "643042a94b707ac9fca6c9ced420dcdaa487bd6494ba8cfe902d8ba9fec502ef",
+      "size": 18052
+    },
+    {
+      "path": "docs/hero.jpg",
+      "git_blob_sha1": "879ddc26486392e7d5beb9d51cf7f9e2a8090327",
+      "sha256": "283dfd4ad3a2882ea63af7b52661f332aed1b3900c8a812ac5085ae0059613b3",
+      "size": 326659
+    },
+    {
+      "path": "index.html",
+      "git_blob_sha1": "cc8500df115b31bf75c31195c3b9750798c64036",
+      "sha256": "767512f2e41496e32b899a6d023b0de98f604442734fdbb160413df7b4b94b78",
+      "size": 3282
+    },
+    {
+      "path": "js/aircraft.js",
+      "git_blob_sha1": "0b10bcf4aa5d0bbe38d931edd93b93a6b995d7d9",
+      "sha256": "2cac479cf9747617c51369b5f7ea4382ab2f83323f416e5c1eaff73054fa6ea5",
+      "size": 26787
+    },
+    {
+      "path": "js/aircraft/ask21.js",
+      "git_blob_sha1": "a5282a3d061b98653f7d8f76136446c73ff181fc",
+      "sha256": "91a5b8ed022fa4f1eff66bd14c60dc5984ccea225e80ecbe0fe33c0eed9e551f",
+      "size": 5542
+    },
+    {
+      "path": "js/aircraft/c152.js",
+      "git_blob_sha1": "5d210a31d4b2711fbf7f3c0e13a23350f9819ebc",
+      "sha256": "ce4eecc7520b310c2ec4ee84124bf27d70278854a4a9be81241b94801897ad03",
+      "size": 6045
+    },
+    {
+      "path": "js/aircraft/c172s.js",
+      "git_blob_sha1": "3202ec6e65a2a8e778b9b2761fdb7d0ec1dba19b",
+      "sha256": "2490925b52c74c4826bfe6ed360f370896ab30a16962848cc857bac7015325f5",
+      "size": 3566
+    },
+    {
+      "path": "js/aircraft/c182t.js",
+      "git_blob_sha1": "59b485ced327d234548fc6b40d8d94c6d97a7aa7",
+      "sha256": "90f156cd965b0665a98569e4c4705c31a64eaa88ccc33e0bccb4d53860d8f1f6",
+      "size": 5807
+    },
+    {
+      "path": "js/aircraft/dr400.js",
+      "git_blob_sha1": "a68cb275d36e533292d4e37360b7fe7ed5c6de18",
+      "sha256": "41d78ddb700a128b7d46062b937c2675f9449ff07803f9f6e640659c85d55e4c",
+      "size": 6342
+    },
+    {
+      "path": "js/aircraft/extra300.js",
+      "git_blob_sha1": "97f98ff50f3d4d298a365bb49c5c4e24a87195f1",
+      "sha256": "b5fffaac738c5ac9c013bd64b9a6756597961695445228868256a6bd783fa57c",
+      "size": 6220
+    },
+    {
+      "path": "js/aircraft/index.js",
+      "git_blob_sha1": "061ebcb3e81cabaa1fec99941782b0d4affd20b1",
+      "sha256": "0ffe6474502c0792b1c97f9a048669aa4db61f5880f0949be9d1faffce894353",
+      "size": 639
+    },
+    {
+      "path": "js/aircraft/j3.js",
+      "git_blob_sha1": "94009ce8bfd1c87c15d68dc9d9e4260c10a5cb45",
+      "sha256": "543446d646e60d6ed03ab969316d7b4d99523b0dae7af7270ae3cc40de15726b",
+      "size": 5792
+    },
+    {
+      "path": "js/aircraft/pa28.js",
+      "git_blob_sha1": "54d5b4d5d7b9ae7fce1362d82f94d1e5ca8a6dc5",
+      "sha256": "e25074a76a860cfefd5266a14f9eff0ccde42587aff6baf19e1eeda978c1decb",
+      "size": 6108
+    },
+    {
+      "path": "js/aircraft/sr22.js",
+      "git_blob_sha1": "987d3fde029da8dc468da40c1a95c9e70652ab5f",
+      "sha256": "3b1b887ec6b85bbe5c3cc4cb7dc8096b9616ab4fdc6a8f442ea0646c71d67f52",
+      "size": 5903
+    },
+    {
+      "path": "js/airports.js",
+      "git_blob_sha1": "a56c006fc1d398e281187c0cfb3bab7cf9ffbe8b",
+      "sha256": "cd43f021284bc3e69d2a9b985980ceb2b9726c13854353d8f6841bc6d6cde137",
+      "size": 10365
+    },
+    {
+      "path": "js/atmo.js",
+      "git_blob_sha1": "4b3496068683365d1f90fd4ba0e45d6a921b8a26",
+      "sha256": "058eb99d0af75a264c14f905adec4a6570e0e43864968200dbc45d4512e94adc",
+      "size": 7593
+    },
+    {
+      "path": "js/audio.js",
+      "git_blob_sha1": "27ba603385d7bcc29c4549a2754e95adf0b2ecc1",
+      "sha256": "98212c62f4e6f9b84f60913977669fbf1c43a730a560ad0f87da689412edbd94",
+      "size": 1067
+    },
+    {
+      "path": "js/clouds.js",
+      "git_blob_sha1": "7a466ddcab6b0882d6ddf26802e4ab85c5b53441",
+      "sha256": "cea1fb41350b9614875a9578dad621e7eed119170423c67fde8d278b3e1ccd78",
+      "size": 15015
+    },
+    {
+      "path": "js/cockpit.js",
+      "git_blob_sha1": "d4787be958f8b0768a35386331c6799582cec7e2",
+      "sha256": "83af1db0de5e266dd54328e7b71b73296f2d03b9ea3a397d28eb507b23c6f080",
+      "size": 39893
+    },
+    {
+      "path": "js/config.js",
+      "git_blob_sha1": "3c576564ac36f24f36aff9e4fd79f1ec3e8bea34",
+      "sha256": "3264b7509c3c2b2cfa4a2f43a3624ab9ca2d595764ef8f02ad23159f9972d007",
+      "size": 2573
+    },
+    {
+      "path": "js/engine-worklet.js",
+      "git_blob_sha1": "b1b78031732ddbfa244d94e037f12ce23f88e795",
+      "sha256": "6bc9197e1125f27773c14d08897261679e288228cc639b569a723cf8a5dd9fa1",
+      "size": 6260
+    },
+    {
+      "path": "js/fdm.js",
+      "git_blob_sha1": "bf0a8d36510eb894852295a81eb6e7d318cd9a59",
+      "sha256": "66ea97ad7c6ee7fb9033c8c12bd89b4ad41b9161a2e442d27b85b2bfbb66e373",
+      "size": 44901
+    },
+    {
+      "path": "js/geo.js",
+      "git_blob_sha1": "acea861ce7627bd37042210307148d32e2d56e2f",
+      "sha256": "a17dac4d187be6c06654cfc4af56d99acb759daa986d8973672d8156fe266498",
+      "size": 1054
+    },
+    {
+      "path": "js/glass-rain.js",
+      "git_blob_sha1": "9f9c418552dc10650642245718509706f5499718",
+      "sha256": "c15230c08c5848153d9dac4f3893d8b33cd2ad60d278f017f5319a289204a03b",
+      "size": 7394
+    },
+    {
+      "path": "js/input.js",
+      "git_blob_sha1": "23a4383d09ad1d199c5dae62673b3f8cb2052172",
+      "sha256": "f6938f8371020fc4a506793e3dbaa3fdf9cd1e48f5f78ebaf356983d603f633a",
+      "size": 5269
+    },
+    {
+      "path": "js/main.js",
+      "git_blob_sha1": "e1edaa932f386881754889d888d8f99e9f02ad52",
+      "sha256": "4fde2c932558744c255a26399abf9d4f58f243a8c0ac8f98128580725781f32e",
+      "size": 38413
+    },
+    {
+      "path": "js/mvt.js",
+      "git_blob_sha1": "77ed4b89d9ddb5f90ff6461e67a26f50adf39295",
+      "sha256": "fbef29093d09ec1585782a4914e30b0da3317725db959f52bf6bf52fa548819c",
+      "size": 6177
+    },
+    {
+      "path": "js/nav.js",
+      "git_blob_sha1": "9c26be3cc3ac2f8298719264fd27105916020aed",
+      "sha256": "1ae0fb273eedc51fb6110fb4eb730c2ecdde2c5c0c625cabf93e785c432019ef",
+      "size": 32594
+    },
+    {
+      "path": "js/render.js",
+      "git_blob_sha1": "90272e13a2724ecd0a1ee7f0e909bddfd2a2af73",
+      "sha256": "4868ed990decfe97150de551a3046ce36408eae5ad5a6f8cd2ade1d440f06fe3",
+      "size": 4436
+    },
+    {
+      "path": "js/runway-paint.js",
+      "git_blob_sha1": "85c4b850971a3bad9f968ca1b6bd0850d49413c4",
+      "sha256": "eec736752c57f7308e0c7c4849b5e48080ff76cc91fc6440f25d840c9732dee1",
+      "size": 11723
+    },
+    {
+      "path": "js/scenery.js",
+      "git_blob_sha1": "492c68e10f54f061fc1f1ba146ab602e04f54313",
+      "sha256": "a69e74c39dd694cab571c1e51a1014318ce3de42faf151de28fb14d8f71c7d90",
+      "size": 47227
+    },
+    {
+      "path": "js/sky.js",
+      "git_blob_sha1": "3cb59c436abbf2f3c8e7e3195f46b1ecfbb84d7b",
+      "sha256": "35b40804cc9244725282fc822d24ae1a7deb3a00f8b4e15f41f150c6cdbf3831",
+      "size": 4773
+    },
+    {
+      "path": "js/systems.js",
+      "git_blob_sha1": "1df0893753c4ec99ba3128d3243504057b82af33",
+      "sha256": "ef4e426a1a5261c7e2f3d0b34123149ce4e13089ee01dbaabcda8c0d5adef843",
+      "size": 13030
+    },
+    {
+      "path": "js/terrain.js",
+      "git_blob_sha1": "9deb74ce731b3d83d290aaf734eb74fe25799b71",
+      "sha256": "d2f873198caf2d48601b28fc5cf24e18fdb1fb9842c9ece3eb758dca1740f373",
+      "size": 28510
+    },
+    {
+      "path": "js/weather.js",
+      "git_blob_sha1": "8f7d10bdca46073687bf18f45c1fae2bbfef2849",
+      "sha256": "e066ed1655141e3239b9991f9a1cbc88c39b80894f0d1832bb4c9f2b6476d776",
+      "size": 9437
+    },
+    {
+      "path": "package.json",
+      "git_blob_sha1": "2ba43bb4409aea4c74f89d33ca95272932dbe9f9",
+      "sha256": "8a63af90669bda0212f8c0e78ff28916a9ab9d37b03d9dec3d8025eba39c6e4a",
+      "size": 459
+    },
+    {
+      "path": "style.css",
+      "git_blob_sha1": "352a40008ca0408880beee4a01510e2fa64420c4",
+      "sha256": "65c17a2bae4f78fe2a1c0c7e05ffdca306ab4faec9b3d0df4c106d9efa46c0b9",
+      "size": 7140
+    },
+    {
+      "path": "test/nav.mjs",
+      "git_blob_sha1": "ac4f9dff0ad2b7269bce2ee261fd8f6bcd905894",
+      "sha256": "91a7ff4a80bf59efda4414c07595a261c60e6ddee1a4c2cf1f055fc7b371bc23",
+      "size": 19359
+    },
+    {
+      "path": "test/systems.mjs",
+      "git_blob_sha1": "41bf2db20068b29c9b0ae48ab3123eadf43c0b56",
+      "sha256": "cd740c7a35e23dac9595bc287327dcc19bf3c2df84dab91a17184144fa38e76a",
+      "size": 7707
+    },
+    {
+      "path": "test/trim.mjs",
+      "git_blob_sha1": "403543eb472add65abf2bc23895a99b92feba20b",
+      "sha256": "90ac8f168bcabb8e41ed782d43290f29e7354242933281837ed537946f460b2c",
+      "size": 1188
+    },
+    {
+      "path": "test/validate.mjs",
+      "git_blob_sha1": "4f5c7ac5bcee5580f7cba465617f24352805d81f",
+      "sha256": "a2df51637d10fab89bc709a186af77ee603c2f9d0c1d898ddacfbfa17aabeca5",
+      "size": 15790
+    },
+    {
+      "path": "tools/cut.sh",
+      "git_blob_sha1": "1f42ea656f14645e7af747c3ce3c1774912c1774",
+      "sha256": "2b3a37af6970d15f80af3c05973177c1db279f38ddcdaea86db7162e5ae2a034",
+      "size": 592
+    },
+    {
+      "path": "tools/record.mjs",
+      "git_blob_sha1": "5acd6c56d3ce2c4832d3d9e86622ffb58a6bf77c",
+      "sha256": "efac1f30cc52b9240033d498a9f18ee64181e3bf1d2996b9a478b09bc661a13b",
+      "size": 19549
+    },
+    {
+      "path": "tools/validation-page.mjs",
+      "git_blob_sha1": "597ca1f23949be0de2a8dbcef838909c8e77f978",
+      "sha256": "d218cadff4595c2bf0080404ee65d4adee9e4d7e1cc7de56e59a69c5e3742111",
+      "size": 4422
+    },
+    {
+      "path": "validation.html",
+      "git_blob_sha1": "bbcf66d61599f97f605b1b2c42997d6b4950fb22",
+      "sha256": "1165fbee6947ee17ebe1f1e710a65a82bb148108fc470e341e9f7ba4916f2102",
+      "size": 40255
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "git_blob_sha1": "1afe021a377c53412ec499b0d91391c818c13cdd",
+      "sha256": "ca6ff9017351efe7fc8f9b0c412076ce4d2942ecf55e01b435e312a8f65b2913",
+      "size": 1129
+    },
+    {
+      "path": "vendor/three.core.js",
+      "git_blob_sha1": "ef6859448e18389b1e478db64be78293d53058e4",
+      "sha256": "368dc78835287709a48939e8eb9a7a61d0732098bdf916e56840d458aae9ccf3",
+      "size": 1427497
+    },
+    {
+      "path": "vendor/three.module.js",
+      "git_blob_sha1": "b1a0fdda8a14f71dd62d21325f3eb59afc45f1d0",
+      "sha256": "61134198639a10885daf893fb29669ca26386e2a4cde76e8399f51e329f741f2",
+      "size": 648961
+    }
+  ],
+  "limits": [
+    "Source inclusion and hash identity are not aircraft-model or simulator acceptance.",
+    "External provider terms and attribution are separate from the source MIT license."
+  ]
+}

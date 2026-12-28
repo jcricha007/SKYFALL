@@ -1,0 +1,17 @@
+{
+  "date_utc": "2026-11-11",
+  "base_commit": "9b87ea733914a97696c551667050478ec4c15556",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "validation": {
+    "full_suite": "1151 passed, 7 skipped, 1 existing NumPy matrix warning in 375.65 seconds",
+    "affected_suite": "45 passed in 8.26 seconds",
+    "review": "Two lifecycle findings fixed; independent read-only recheck found no further actionable bugs. Additional Remove/Disable regression cases exercise invalidation without Apply.",
+    "diff_check": "passed"
+  },
+  "source_sha256": {
+    "src/redpoint/environment_ui.py": "3b8e5aed546e59a890a54bf4aa04821bd2e9d568fd8b87bb92f81293ed72753e",
+    "tests/test_historical_weather.py": "d9b6d4232eed9351b66b222a204cd0053e4f9da9e51968c41ab5c9f28b5ae84c"
+  },
+  "scope": "Offline weather import responsiveness and lifecycle only. No physics, forecast or rendering fidelity change. No ArduPlane/Unreal acceptance or Actions dispatch."
+}

@@ -1,0 +1,376 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-07",
+  "kind": "redpoint-fidelity-development-validation",
+  "source": {
+    "first_pr": 340,
+    "first_head": "e5e5ed68d62cc9956587402b1a3307da72fa7167",
+    "second_code_tree_before_this_record": "ecc6a7dd964e9809012a8bcf2fad10feb3d63361",
+    "full_redpoint_test_source_sha256": "02596113904a485c954e62c060690c6f2a3a133387fc658142ed4260da55f901",
+    "tracked_files_in_source_fingerprint": 307,
+    "source_fingerprint_method": "sha256 of sorted compact JSON mapping tracked REDPOINT paths to SHA256 file contents; before adding this record",
+    "remote_changed_blob_verification": {
+      "first_pr": 14,
+      "second_increment": 26,
+      "mismatches": 0
+    }
+  },
+  "runtime": {
+    "python": "3.12.14",
+    "platform": "Linux",
+    "jsbsim": "1.3.3",
+    "numpy": "2.5.4",
+    "pytest": "9.2.0",
+    "pymavlink": "2.4.50"
+  },
+  "regressions": {
+    "first_pr_full": {
+      "tests": 1038,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 447.915,
+      "junit_sha256": "bbd989a438a41c7efc6bcdc9c7bead840694de24157252a382ce43455e47ec36"
+    },
+    "stack_tip_full": {
+      "tests": 1057,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 473.755,
+      "junit_sha256": "716510ea10123c88e28e2f5c2baebbb2bbb79533c456d503f9bc54b2a9575703"
+    }
+  },
+  "gui": "Tk tests executed under Xvfb; both new Mission setup panels visually inspected",
+  "installed_package_checks": [
+    {
+      "command": "aircraft-capture",
+      "returncode": 0,
+      "seconds": 0.284
+    },
+    {
+      "command": "aircraft-attach",
+      "returncode": 0,
+      "seconds": 0.215
+    },
+    {
+      "command": "environment-init",
+      "returncode": 0,
+      "seconds": 0.169
+    },
+    {
+      "command": "physics-cases",
+      "returncode": 0,
+      "seconds": 2.038
+    },
+    {
+      "command": "smoke",
+      "returncode": 0,
+      "seconds": 0.737
+    },
+    {
+      "command": "inspect",
+      "returncode": 0,
+      "seconds": 0.238
+    },
+    {
+      "command": "wind-check",
+      "returncode": 0,
+      "seconds": 0.304
+    },
+    {
+      "command": "correlation-init",
+      "returncode": 0,
+      "seconds": 0.252
+    },
+    {
+      "command": "correlate",
+      "returncode": 0,
+      "seconds": 0.87
+    }
+  ],
+  "physics": {
+    "status": "passed",
+    "aircraft_accuracy": "unvalidated",
+    "speed_mps": 25.0,
+    "altitude_msl_m": 1000.0,
+    "duration_s": 2.0,
+    "rates_hz": [
+      125,
+      250,
+      500
+    ],
+    "level_trim": {
+      "status": "converged",
+      "alpha_deg": 5.1778734152480554,
+      "elevator_norm": 0.14700173197211966,
+      "throttle_norm": 0.2660207816901056,
+      "gamma_deg": 0.0,
+      "residual_udot_mps2": -6.8496710181165106e-09,
+      "residual_wdot_mps2": 5.81794188292406e-10,
+      "residual_qdot_radps2": -2.6264422968816153e-09
+    },
+    "glide_trim": {
+      "status": "converged",
+      "alpha_deg": 5.20924381027547,
+      "elevator_norm": 0.1555551702761357,
+      "throttle_norm": 0.0,
+      "gamma_deg": -15.349929126382717,
+      "residual_udot_mps2": 8.773254123184416e-11,
+      "residual_wdot_mps2": -3.3400603456357205e-10,
+      "residual_qdot_radps2": 6.164265376364635e-11
+    },
+    "case_status": {
+      "trim": "passed",
+      "glide": "passed",
+      "pitch": "passed",
+      "roll": "passed",
+      "yaw": "passed",
+      "thrust": "passed"
+    },
+    "fine_comparison": {
+      "trim": {
+        "fields": [
+          "airspeed_mps",
+          "altitude_m",
+          "roll_rad",
+          "pitch_rad",
+          "yaw_rad",
+          "p_rad_s",
+          "q_rad_s",
+          "r_rad_s"
+        ],
+        "limits": [
+          0.1,
+          0.1,
+          0.005,
+          0.005,
+          0.005,
+          0.02,
+          0.02,
+          0.02
+        ],
+        "max_abs": [
+          6.298321864051104e-09,
+          3.406398718652781e-08,
+          8.648791709475745e-07,
+          1.9274359885912418e-10,
+          1.5981090362160444e-07,
+          5.727238553687893e-06,
+          1.1928140118229551e-09,
+          9.789780475707714e-07
+        ]
+      },
+      "glide": {
+        "fields": [
+          "airspeed_mps",
+          "altitude_m",
+          "roll_rad",
+          "pitch_rad",
+          "yaw_rad",
+          "p_rad_s",
+          "q_rad_s",
+          "r_rad_s"
+        ],
+        "limits": [
+          0.1,
+          0.1,
+          0.005,
+          0.005,
+          0.005,
+          0.02,
+          0.02,
+          0.02
+        ],
+        "max_abs": [
+          6.058489745441875e-07,
+          1.226306039825431e-06,
+          1.1797928562984339e-06,
+          3.487946287350496e-08,
+          2.1550854301111144e-07,
+          7.767459351030895e-06,
+          2.7322620893691963e-07,
+          1.3243265877757604e-06
+        ]
+      },
+      "pitch": {
+        "fields": [
+          "airspeed_mps",
+          "altitude_m",
+          "roll_rad",
+          "pitch_rad",
+          "yaw_rad",
+          "p_rad_s",
+          "q_rad_s",
+          "r_rad_s"
+        ],
+        "limits": [
+          0.1,
+          0.1,
+          0.005,
+          0.005,
+          0.005,
+          0.02,
+          0.02,
+          0.02
+        ],
+        "max_abs": [
+          0.0006624439292792772,
+          0.0015765820919568796,
+          7.73803678466578e-07,
+          0.00022832678441497833,
+          1.451615059266942e-07,
+          5.3212738376566505e-06,
+          0.0017476807906321862,
+          9.150783229311152e-07
+        ]
+      },
+      "roll": {
+        "fields": [
+          "airspeed_mps",
+          "altitude_m",
+          "roll_rad",
+          "pitch_rad",
+          "yaw_rad",
+          "p_rad_s",
+          "q_rad_s",
+          "r_rad_s"
+        ],
+        "limits": [
+          0.1,
+          0.1,
+          0.005,
+          0.005,
+          0.005,
+          0.02,
+          0.02,
+          0.02
+        ],
+        "max_abs": [
+          0.0004434895357228186,
+          0.0011440117478969114,
+          0.0015298118220812285,
+          0.00015923573676479563,
+          0.0005528779725181288,
+          0.007228863668168772,
+          0.00016138199621200128,
+          0.001075649987819921
+        ]
+      },
+      "yaw": {
+        "fields": [
+          "airspeed_mps",
+          "altitude_m",
+          "roll_rad",
+          "pitch_rad",
+          "yaw_rad",
+          "p_rad_s",
+          "q_rad_s",
+          "r_rad_s"
+        ],
+        "limits": [
+          0.1,
+          0.1,
+          0.005,
+          0.005,
+          0.005,
+          0.02,
+          0.02,
+          0.02
+        ],
+        "max_abs": [
+          0.00010050219463053622,
+          0.00021380190253239562,
+          0.0007074309106109844,
+          2.1727980641816913e-05,
+          0.0002168671049922466,
+          0.0027169777017442,
+          6.344375357074036e-05,
+          0.0005159114147212235
+        ]
+      },
+      "thrust": {
+        "fields": [
+          "airspeed_mps",
+          "altitude_m",
+          "roll_rad",
+          "pitch_rad",
+          "yaw_rad",
+          "p_rad_s",
+          "q_rad_s",
+          "r_rad_s"
+        ],
+        "limits": [
+          0.1,
+          0.1,
+          0.005,
+          0.005,
+          0.005,
+          0.02,
+          0.02,
+          0.02
+        ],
+        "max_abs": [
+          0.0017685749456788358,
+          0.0022867426871471253,
+          8.465374787824942e-07,
+          8.370920728939524e-05,
+          1.4653990643154202e-07,
+          5.829517736527588e-06,
+          0.000201128775389311,
+          9.999489111281963e-07
+        ]
+      }
+    }
+  },
+  "installed_wind_check": {
+    "status": "matched",
+    "samples": 70,
+    "max_error_mps": 3.552713678800501e-14,
+    "rms_error_mps": 1.1912380425748537e-14,
+    "wind_basis": "recorded-per-sample"
+  },
+  "synthetic_self_comparison": {
+    "status": "passed",
+    "aircraft_accuracy": "unvalidated",
+    "matched_samples": 97,
+    "unmatched_samples": 0,
+    "channels": {
+      "airspeed": {
+        "unit": "m/s",
+        "rms_error": 0.0,
+        "max_abs_error": 0.0,
+        "status": "passed"
+      }
+    }
+  },
+  "warnings": [
+    "JSBSim get_J returns a NumPy matrix and emits PendingDeprecationWarning in the tensor roundtrip test.",
+    "Build frontend reported existing setuptools license metadata deprecations."
+  ],
+  "not_executed": [
+    "Windows PowerShell runner",
+    "Unreal native compilation and live/replay acceptance",
+    "Installed ArduPlane firmware sensor/EKF acceptance",
+    "Measured flight-data correlation"
+  ],
+  "not_qualified": [
+    "As-built mass/CG/inertia/propulsion inputs",
+    "Aerodynamic and supersonic envelope",
+    "Meteorological turbulence spectra",
+    "Arbitrary sloped or obstacle contact",
+    "Full aircraft accuracy"
+  ],
+  "github_actions": "not dispatched",
+  "merge": "left to John",
+  "build": {
+    "wheel": {
+      "name": "oxcart_redpoint-0.1.0-py3-none-any.whl",
+      "sha256": "8cb2505acc93765154a45c7ba4b0016e0c14fbb9eab99c8744589d8bfca37c1d"
+    },
+    "sdist": {
+      "name": "oxcart_redpoint-0.1.0.tar.gz",
+      "sha256": "e2f59f7a0e0885c7cdf09b65777be28de29fe903fdba37aec7777e170a730ced"
+    }
+  }
+}

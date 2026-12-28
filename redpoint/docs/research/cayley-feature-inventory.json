@@ -1,0 +1,1041 @@
+{
+  "schema_version": 1,
+  "kind": "redpoint-cayley-feature-inventory",
+  "audit_date_utc": "2026-11-12",
+  "source": {
+    "repository": "lauramionel/cayley-flight-simulator",
+    "commit": "2d52a5b76208c19d9dcd18ac1a3f954e859f6948",
+    "url": "https://github.com/lauramionel/cayley-flight-simulator/tree/2d52a5b76208c19d9dcd18ac1a3f954e859f6948",
+    "file_count": 51,
+    "total_bytes": 2959659,
+    "snapshot_destination": "src/redpoint/_vendor/cayley"
+  },
+  "redpoint_baseline": {
+    "repository": "Project-Oxcart/Project-Oxcart",
+    "commit": "6a8e0c14a8f5c52a59a2695de568041e17cdfdae",
+    "root": "redpoint",
+    "evidence_paths": [
+      "AGENTS.md",
+      "README.md",
+      "docs/ARCHITECTURE.md",
+      "docs/FLIGHT_FIDELITY.md",
+      "docs/ENVIRONMENT_CORRELATION.md",
+      "docs/WEATHER_VISUALS.md",
+      "src/redpoint/forecast_weather.py",
+      "src/redpoint/protocol.py",
+      "src/redpoint/telemetry.py"
+    ]
+  },
+  "meaning": {
+    "native": "Implemented in native REDPOINT at the baseline, subject to existing documented limits.",
+    "partial_native": "Related native capability exists, but full Cayley equivalence or integration is not established.",
+    "cayley_lab_only": "Feature is in pinned Cayley browser/runtime source, not automatically in native JSBSim/ArduPlane/Unreal.",
+    "unimplemented": "Named REDPOINT-native adapter/parity is absent in the inspected baseline.",
+    "runtime_unvalidated": "This audit inspected source but did not execute the relevant browser/native test."
+  },
+  "source_files": [
+    {
+      "path": ".gitignore",
+      "git_blob_sha": "40025796c88fecffd775d716a2e465a9ecf64085",
+      "size_bytes": 95
+    },
+    {
+      "path": ".nojekyll",
+      "git_blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size_bytes": 0
+    },
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "add0b843a6cb54ef9c77c01abca2cba42d76dc61",
+      "size_bytes": 1068
+    },
+    {
+      "path": "README.md",
+      "git_blob_sha": "d35481b8c3a7f901c095b8a3188a3759acb562a3",
+      "size_bytes": 18052
+    },
+    {
+      "path": "docs/hero.jpg",
+      "git_blob_sha": "879ddc26486392e7d5beb9d51cf7f9e2a8090327",
+      "size_bytes": 326659
+    },
+    {
+      "path": "index.html",
+      "git_blob_sha": "cc8500df115b31bf75c31195c3b9750798c64036",
+      "size_bytes": 3282
+    },
+    {
+      "path": "js/aircraft.js",
+      "git_blob_sha": "0b10bcf4aa5d0bbe38d931edd93b93a6b995d7d9",
+      "size_bytes": 26787
+    },
+    {
+      "path": "js/aircraft/ask21.js",
+      "git_blob_sha": "a5282a3d061b98653f7d8f76136446c73ff181fc",
+      "size_bytes": 5542
+    },
+    {
+      "path": "js/aircraft/c152.js",
+      "git_blob_sha": "5d210a31d4b2711fbf7f3c0e13a23350f9819ebc",
+      "size_bytes": 6045
+    },
+    {
+      "path": "js/aircraft/c172s.js",
+      "git_blob_sha": "3202ec6e65a2a8e778b9b2761fdb7d0ec1dba19b",
+      "size_bytes": 3566
+    },
+    {
+      "path": "js/aircraft/c182t.js",
+      "git_blob_sha": "59b485ced327d234548fc6b40d8d94c6d97a7aa7",
+      "size_bytes": 5807
+    },
+    {
+      "path": "js/aircraft/dr400.js",
+      "git_blob_sha": "a68cb275d36e533292d4e37360b7fe7ed5c6de18",
+      "size_bytes": 6342
+    },
+    {
+      "path": "js/aircraft/extra300.js",
+      "git_blob_sha": "97f98ff50f3d4d298a365bb49c5c4e24a87195f1",
+      "size_bytes": 6220
+    },
+    {
+      "path": "js/aircraft/index.js",
+      "git_blob_sha": "061ebcb3e81cabaa1fec99941782b0d4affd20b1",
+      "size_bytes": 639
+    },
+    {
+      "path": "js/aircraft/j3.js",
+      "git_blob_sha": "94009ce8bfd1c87c15d68dc9d9e4260c10a5cb45",
+      "size_bytes": 5792
+    },
+    {
+      "path": "js/aircraft/pa28.js",
+      "git_blob_sha": "54d5b4d5d7b9ae7fce1362d82f94d1e5ca8a6dc5",
+      "size_bytes": 6108
+    },
+    {
+      "path": "js/aircraft/sr22.js",
+      "git_blob_sha": "987d3fde029da8dc468da40c1a95c9e70652ab5f",
+      "size_bytes": 5903
+    },
+    {
+      "path": "js/airports.js",
+      "git_blob_sha": "a56c006fc1d398e281187c0cfb3bab7cf9ffbe8b",
+      "size_bytes": 10365
+    },
+    {
+      "path": "js/atmo.js",
+      "git_blob_sha": "4b3496068683365d1f90fd4ba0e45d6a921b8a26",
+      "size_bytes": 7593
+    },
+    {
+      "path": "js/audio.js",
+      "git_blob_sha": "27ba603385d7bcc29c4549a2754e95adf0b2ecc1",
+      "size_bytes": 1067
+    },
+    {
+      "path": "js/clouds.js",
+      "git_blob_sha": "7a466ddcab6b0882d6ddf26802e4ab85c5b53441",
+      "size_bytes": 15015
+    },
+    {
+      "path": "js/cockpit.js",
+      "git_blob_sha": "d4787be958f8b0768a35386331c6799582cec7e2",
+      "size_bytes": 39893
+    },
+    {
+      "path": "js/config.js",
+      "git_blob_sha": "3c576564ac36f24f36aff9e4fd79f1ec3e8bea34",
+      "size_bytes": 2573
+    },
+    {
+      "path": "js/engine-worklet.js",
+      "git_blob_sha": "b1b78031732ddbfa244d94e037f12ce23f88e795",
+      "size_bytes": 6260
+    },
+    {
+      "path": "js/fdm.js",
+      "git_blob_sha": "bf0a8d36510eb894852295a81eb6e7d318cd9a59",
+      "size_bytes": 44901
+    },
+    {
+      "path": "js/geo.js",
+      "git_blob_sha": "acea861ce7627bd37042210307148d32e2d56e2f",
+      "size_bytes": 1054
+    },
+    {
+      "path": "js/glass-rain.js",
+      "git_blob_sha": "9f9c418552dc10650642245718509706f5499718",
+      "size_bytes": 7394
+    },
+    {
+      "path": "js/input.js",
+      "git_blob_sha": "23a4383d09ad1d199c5dae62673b3f8cb2052172",
+      "size_bytes": 5269
+    },
+    {
+      "path": "js/main.js",
+      "git_blob_sha": "e1edaa932f386881754889d888d8f99e9f02ad52",
+      "size_bytes": 38413
+    },
+    {
+      "path": "js/mvt.js",
+      "git_blob_sha": "77ed4b89d9ddb5f90ff6461e67a26f50adf39295",
+      "size_bytes": 6177
+    },
+    {
+      "path": "js/nav.js",
+      "git_blob_sha": "9c26be3cc3ac2f8298719264fd27105916020aed",
+      "size_bytes": 32594
+    },
+    {
+      "path": "js/render.js",
+      "git_blob_sha": "90272e13a2724ecd0a1ee7f0e909bddfd2a2af73",
+      "size_bytes": 4436
+    },
+    {
+      "path": "js/runway-paint.js",
+      "git_blob_sha": "85c4b850971a3bad9f968ca1b6bd0850d49413c4",
+      "size_bytes": 11723
+    },
+    {
+      "path": "js/scenery.js",
+      "git_blob_sha": "492c68e10f54f061fc1f1ba146ab602e04f54313",
+      "size_bytes": 47227
+    },
+    {
+      "path": "js/sky.js",
+      "git_blob_sha": "3cb59c436abbf2f3c8e7e3195f46b1ecfbb84d7b",
+      "size_bytes": 4773
+    },
+    {
+      "path": "js/systems.js",
+      "git_blob_sha": "1df0893753c4ec99ba3128d3243504057b82af33",
+      "size_bytes": 13030
+    },
+    {
+      "path": "js/terrain.js",
+      "git_blob_sha": "9deb74ce731b3d83d290aaf734eb74fe25799b71",
+      "size_bytes": 28510
+    },
+    {
+      "path": "js/weather.js",
+      "git_blob_sha": "8f7d10bdca46073687bf18f45c1fae2bbfef2849",
+      "size_bytes": 9437
+    },
+    {
+      "path": "package.json",
+      "git_blob_sha": "2ba43bb4409aea4c74f89d33ca95272932dbe9f9",
+      "size_bytes": 459
+    },
+    {
+      "path": "style.css",
+      "git_blob_sha": "352a40008ca0408880beee4a01510e2fa64420c4",
+      "size_bytes": 7140
+    },
+    {
+      "path": "test/nav.mjs",
+      "git_blob_sha": "ac4f9dff0ad2b7269bce2ee261fd8f6bcd905894",
+      "size_bytes": 19359
+    },
+    {
+      "path": "test/systems.mjs",
+      "git_blob_sha": "41bf2db20068b29c9b0ae48ab3123eadf43c0b56",
+      "size_bytes": 7707
+    },
+    {
+      "path": "test/trim.mjs",
+      "git_blob_sha": "403543eb472add65abf2bc23895a99b92feba20b",
+      "size_bytes": 1188
+    },
+    {
+      "path": "test/validate.mjs",
+      "git_blob_sha": "4f5c7ac5bcee5580f7cba465617f24352805d81f",
+      "size_bytes": 15790
+    },
+    {
+      "path": "tools/cut.sh",
+      "git_blob_sha": "1f42ea656f14645e7af747c3ce3c1774912c1774",
+      "size_bytes": 592
+    },
+    {
+      "path": "tools/record.mjs",
+      "git_blob_sha": "5acd6c56d3ce2c4832d3d9e86622ffb58a6bf77c",
+      "size_bytes": 19549
+    },
+    {
+      "path": "tools/validation-page.mjs",
+      "git_blob_sha": "597ca1f23949be0de2a8dbcef838909c8e77f978",
+      "size_bytes": 4422
+    },
+    {
+      "path": "validation.html",
+      "git_blob_sha": "bbcf66d61599f97f605b1b2c42997d6b4950fb22",
+      "size_bytes": 40255
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "git_blob_sha": "1afe021a377c53412ec499b0d91391c818c13cdd",
+      "size_bytes": 1129
+    },
+    {
+      "path": "vendor/three.core.js",
+      "git_blob_sha": "ef6859448e18389b1e478db64be78293d53058e4",
+      "size_bytes": 1427497
+    },
+    {
+      "path": "vendor/three.module.js",
+      "git_blob_sha": "b1a0fdda8a14f71dd62d21325f3eb59afc45f1d0",
+      "size_bytes": 648961
+    }
+  ],
+  "features": [
+    {
+      "id": "flight_dynamics",
+      "title": "6-DOF rigid-body dynamics",
+      "group": "physics",
+      "source_paths": [
+        "js/fdm.js"
+      ],
+      "upstream_test_paths": [
+        "test/validate.mjs",
+        "test/trim.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "partial_native",
+        "summary": "Native JSBSim plant and timing verification exist; Cayley is a separate dynamics implementation."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "unchanged native JSBSim authority",
+        "implemented_increment": "Offline source FlightModel runner, 240 Hz, one explicit separate authority; not a replacement native plant.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "strip_aerodynamics",
+      "title": "Wing/tail lifting-line, wake, stall and ground effect",
+      "group": "physics",
+      "source_paths": [
+        "js/fdm.js"
+      ],
+      "upstream_test_paths": [
+        "test/validate.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "unimplemented",
+        "summary": "Native bounded aerodynamic tables exist; this strip/wake model is not integrated."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "native parity unimplemented",
+        "implemented_increment": "Unchanged source strip/wake model executes in headless airborne experiments; no JSBSim coefficients inferred.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "propulsion_fuel",
+      "title": "Blade-element propeller, governor, piston engine, mixture and fuel burn",
+      "group": "physics",
+      "source_paths": [
+        "js/fdm.js",
+        "js/aircraft/c172s.js",
+        "js/aircraft/c182t.js",
+        "js/aircraft/sr22.js"
+      ],
+      "upstream_test_paths": [
+        "test/validate.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native EDF thrust and spool model exist; piston/propeller capability is not equivalent."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "native EDF retained; piston/prop conversion unimplemented",
+        "implemented_increment": "Unchanged source engine/propeller/governor/fuel force model runs headlessly; full Systems module not included there.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "contact_airframe",
+      "title": "Fuselage, gear, braking, steering and tailwheel contact",
+      "group": "physics",
+      "source_paths": [
+        "js/fdm.js"
+      ],
+      "upstream_test_paths": [
+        "test/validate.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "partial_native",
+        "summary": "Native contact, bounded terrain and uneven-footprint stopping exist; arbitrary-surface parity is not established."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "aircraft_catalog",
+      "title": "Nine published-geometry aircraft definitions",
+      "group": "aircraft",
+      "source_paths": [
+        "js/aircraft/index.js",
+        "js/aircraft/c172s.js",
+        "js/aircraft/c152.js",
+        "js/aircraft/c182t.js",
+        "js/aircraft/sr22.js",
+        "js/aircraft/pa28.js",
+        "js/aircraft/dr400.js",
+        "js/aircraft/j3.js",
+        "js/aircraft/extra300.js",
+        "js/aircraft/ask21.js"
+      ],
+      "upstream_test_paths": [
+        "test/validate.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native aircraft schema exists, but these nine definitions have no inspected JSBSim adapter."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "nine JSBSim conversions unimplemented",
+        "implemented_increment": "All nine unchanged source aircraft executable headlessly. Conversion report exposes sourced fields and missing native aero/prop/system evidence.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "aircraft_visuals",
+      "title": "Procedural aircraft geometry, animation and shadow",
+      "group": "visual",
+      "source_paths": [
+        "js/aircraft.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native STL/CAD registration exists; Cayley meshes are a separate rendering path."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "cockpit",
+      "title": "Functional steam-gauge cockpit, moving map and radios",
+      "group": "systems",
+      "source_paths": [
+        "js/cockpit.js"
+      ],
+      "upstream_test_paths": [
+        "test/systems.mjs",
+        "test/nav.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native HUD/mission telemetry exists; this cockpit is not present."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "partial native: read-only live and recorded-pose instruments",
+        "implemented_increment": "Live instrument cards/CDI and recording readout expose attitude, true/magnetic heading, declared-datum MSL altitude and derived rates. Missing/stale channels blank. IAS/QNH/slip/error models and physical aircraft-specific cockpits remain unavailable.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "electrical_fuel_engine_systems",
+      "title": "Battery, alternator, fuel selector, magnetos, carburetor ice and oil loss",
+      "group": "systems",
+      "source_paths": [
+        "js/systems.js"
+      ],
+      "upstream_test_paths": [
+        "test/systems.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "No native mapping is established; piston-only systems must not be assigned to EDF."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "icing_instrument_errors",
+      "title": "Cloud/pitot ice, vacuum gyros and magnetic compass errors",
+      "group": "systems",
+      "source_paths": [
+        "js/systems.js",
+        "js/clouds.js"
+      ],
+      "upstream_test_paths": [
+        "test/systems.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native JSON sensor effects exist; physical icing/instrument parity is absent."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "faults",
+      "title": "Ten fault types, repair and randomized failures",
+      "group": "systems",
+      "source_paths": [
+        "js/systems.js",
+        "js/main.js"
+      ],
+      "upstream_test_paths": [
+        "test/systems.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native atmosphere/sensor disturbances exist; fault schedule/capability mapping requires separate work."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "partial native: EDF and actuator schedules",
+        "implemented_increment": "Full/partial EDF thrust loss and three-axis jam/runaway, simulation-time request/application/observation evidence. Piston-only faults and runtime injection not ported.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "radio_navigation",
+      "title": "VOR, DME, NDB, OBS, ADF, GPS and magnetic variation",
+      "group": "navigation",
+      "source_paths": [
+        "js/nav.js",
+        "js/cockpit.js"
+      ],
+      "upstream_test_paths": [
+        "test/nav.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native MAVLink mission routing is a different capability."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "partial native: live read-only and recording receivers",
+        "implemented_increment": "Python VOR/CDI, DME, NDB/ADF and GPS direct-to over declared-frame Pose telemetry. Live source/heartbeat/stale/reset flags plus stopped-recording review. No controller output, certified database or terrain masking.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "ils_autopilot",
+      "title": "Generated ILS, heading/altitude hold and NAV/APR coupling",
+      "group": "navigation",
+      "source_paths": [
+        "js/nav.js",
+        "js/fdm.js"
+      ],
+      "upstream_test_paths": [
+        "test/nav.mjs",
+        "test/validate.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native ArduPlane controls exist; Cayley AP cannot be claimed as the native controller."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "partial native: synthetic ILS indication only",
+        "implemented_increment": "Front-course synthetic LOC/GS readout over recordings. No native Cayley AP NAV/APR controller coupling.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "terrain_imagery",
+      "title": "Streaming terrain and configurable satellite imagery",
+      "group": "environment",
+      "source_paths": [
+        "js/terrain.js",
+        "js/geo.js",
+        "js/config.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "partial_native",
+        "summary": "Native independent physical terrain grid/Cesium exist; camera-streamed terrain is not a native physics authority."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "runway_paint",
+      "title": "Procedural runway surfaces and standardized markings",
+      "group": "environment",
+      "source_paths": [
+        "js/runway-paint.js",
+        "js/terrain.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native scenery exists; Cayley runway painting/leveling is not integrated."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "scenery",
+      "title": "MVT decoding, water, buildings, roofs and woodland trees",
+      "group": "environment",
+      "source_paths": [
+        "js/scenery.js",
+        "js/mvt.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native procedural scenery and Cesium exist; source scenery logic remains separate."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "airports",
+      "title": "Curated airports, ICAO resolution, wind-facing runway, lights and PAPI",
+      "group": "environment",
+      "source_paths": [
+        "js/airports.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native mission home/sites exist; global airport/runway/PAPI adapter is absent."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "weather",
+      "title": "Live weather, vertical wind, turbulence, convection and orographic lift",
+      "group": "environment",
+      "source_paths": [
+        "js/weather.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "partial_native",
+        "summary": "Native frozen GFS vertical wind, ERA5, atmosphere and seeded disturbances exist; live browser fetches and orographic/convection model are separate."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "atmosphere_clouds_night",
+      "title": "Astronomical sun, scattering, raymarched clouds, shadows, stars and night",
+      "group": "visual",
+      "source_paths": [
+        "js/atmo.js",
+        "js/clouds.js",
+        "js/sky.js",
+        "js/render.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "partial_native",
+        "summary": "Native Cesium SunSky uses frozen UTC; other forecast visuals are metadata only at the baseline."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "partial native: approximate forecast visuals",
+        "implemented_increment": "Version2 frozen forecast fog/cloud meshes and frozen UTC sun context; actual Unreal render acceptance separate. Not Cayley atmospheric/cloud shader parity.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "precipitation_wet_glass",
+      "title": "Rain/snow and windscreen wetting/flow/drying",
+      "group": "visual",
+      "source_paths": [
+        "js/sky.js",
+        "js/glass-rain.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native precipitation metadata exists; visual effects are not rendered at the baseline."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "partial native: bounded precipitation visuals",
+        "implemented_increment": "Approximate native rain/snow meshes from documented forecast intervals. No native wet-glass/icing/precipitation force model.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "sound",
+      "title": "Synthesized engine, propeller, airflow, contact, warning and weather audio",
+      "group": "audio",
+      "source_paths": [
+        "js/audio.js",
+        "js/engine-worklet.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "No inspected native equivalent; requires user-activated Web Audio."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "baseline unchanged",
+        "implemented_increment": "Complete pinned browser source retained; no additional native port for this group.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "controls_lifecycle",
+      "title": "Keyboard/mouse/gamepad, assists, cameras, pause, restart, menu and start choices",
+      "group": "interface",
+      "source_paths": [
+        "js/input.js",
+        "js/main.js",
+        "index.html",
+        "style.css"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "partial_native",
+        "summary": "Native desktop/pilot/camera controls exist; browser lifecycle needs separate acceptance."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "partial native: desktop-owned reference workflows",
+        "implemented_increment": "Offline lab, explicit reference import, single-window headless run/cancel/save, native recording cockpit and thread-safe bounded live observer. No flight-control authority change.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "headless_validation",
+      "title": "Aircraft, systems and navigation benchmark reports",
+      "group": "validation",
+      "source_paths": [
+        "test/validate.mjs",
+        "test/systems.mjs",
+        "test/nav.mjs",
+        "test/trim.mjs",
+        "tools/validation-page.mjs",
+        "validation.html",
+        "package.json"
+      ],
+      "upstream_test_paths": [
+        "test/validate.mjs",
+        "test/systems.mjs",
+        "test/nav.mjs"
+      ],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "partial_native",
+        "summary": "Native pytest, numerical cases and correlation exist; scorecards remain independent."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "native evidence scorecards and reference diagnostics",
+        "implemented_increment": "Explicit unit/target/provenance native scorecards; authenticated source runner preserves handbook misses. Software diagnostics do not qualify aircraft.",
+        "full_native_parity": false
+      }
+    },
+    {
+      "id": "recording_helpers",
+      "title": "Fixed-clock browser screenshots and video assembly",
+      "group": "tooling",
+      "source_paths": [
+        "tools/record.mjs",
+        "tools/cut.sh",
+        "js/main.js"
+      ],
+      "upstream_test_paths": [],
+      "cayley_lab": {
+        "source_status": "present",
+        "runtime_validation": "runtime_unvalidated"
+      },
+      "native_redpoint": {
+        "status": "cayley_lab_only",
+        "summary": "Native pose recording/replay exist; source visual helpers are macOS/POSIX-oriented, not native run evidence."
+      },
+      "evidence_basis": "pinned source inspection",
+      "implementation_claim": false,
+      "delivery": {
+        "native_status": "reference bridge added; native geographic replay remains unimplemented",
+        "implemented_increment": "Single-epoch bounded browser or headless reference JSON, actual origin/weather metadata, MSL-to-home NED conversion, explicit desktop import and console replay. No native run manifest fabrication.",
+        "full_native_parity": false
+      }
+    }
+  ],
+  "published_validation": {
+    "source": "README.md and validation.html at pinned source",
+    "status": "upstream_report_not_reexecuted_by_audit",
+    "aircraft_passed": 213,
+    "aircraft_total": 223,
+    "known_misses": [
+      {
+        "aircraft": "pa28",
+        "summary": "Landing ground roll short",
+        "passed": 26,
+        "total": 27
+      },
+      {
+        "aircraft": "dr400",
+        "summary": "Landing ground roll short",
+        "passed": 25,
+        "total": 26
+      },
+      {
+        "aircraft": "j3",
+        "summary": "Engine-out glide ratio 7.8 against 10",
+        "passed": 17,
+        "total": 18
+      },
+      {
+        "aircraft": "extra300",
+        "summary": "Roll rate and takeoff/landing/brake-hold discrepancies",
+        "passed": 21,
+        "total": 26
+      },
+      {
+        "aircraft": "ask21",
+        "summary": "Two generic wing checks assume an untapered wing",
+        "passed": 10,
+        "total": 12
+      }
+    ],
+    "exit_code_warning": "validate.mjs and systems.mjs can exit zero with MISS rows; nav.mjs sets a nonzero exit code for failed checks.",
+    "determinism_warning": "Browser weather/system randomness uses Math.random without a declared seed."
+  },
+  "integration_contract": {
+    "coordinate_system": "NED metres and body forward/right/down",
+    "source_vertical_origin": "fm.pos[2] = -altitude_MSL_m",
+    "redpoint_down_conversion": "fm.pos[2] + S.airport.elev",
+    "heading": "fm.out.heading, radians true",
+    "airspeed": "Explicitly label IAS versus TAS.",
+    "controls": "Explicitly label demanded controls versus physical surface positions.",
+    "restart": "Start a new recording epoch on source clock reset.",
+    "runtime_api": "window.sim; convenience API pinned and tested, not assumed stable"
+  },
+  "providers": [
+    {
+      "id": "eox_2016",
+      "endpoint": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+      "terms_url": "https://cloudless.eox.at/documentation/faq",
+      "terms": "2016 CC BY 4.0 with attribution/fair use; newer mosaics have different commercial terms."
+    },
+    {
+      "id": "mapzen",
+      "endpoint": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+      "terms_url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "terms": "Preserve underlying elevation-source attributions."
+    },
+    {
+      "id": "openfreemap",
+      "endpoint": "https://tiles.openfreemap.org/planet",
+      "terms_url": "https://openfreemap.org/",
+      "terms": "Commercial allowed; OSM/OpenMapTiles attribution; offline areas 3000 tiles or 50 MB, <=4 parallel requests and identifying User-Agent; no SLA."
+    },
+    {
+      "id": "open_meteo",
+      "endpoint": "https://api.open-meteo.com/v1/forecast",
+      "terms_url": "https://open-meteo.com/en/terms",
+      "terms": "Data CC BY 4.0; free hosted API non-commercial only, including restrictions on commercial products and undisclosed commercial research."
+    },
+    {
+      "id": "ourairports_runways",
+      "endpoint": "https://davidmegginson.github.io/ourairports-data/runways.csv",
+      "terms_url": "https://ourairports.com/data/",
+      "terms": "Upstream describes public-domain data; preserve credit; not certified for navigation."
+    },
+    {
+      "id": "ourairports_navaids",
+      "endpoint": "https://davidmegginson.github.io/ourairports-data/navaids.csv",
+      "terms_url": "https://ourairports.com/data/",
+      "terms": "Upstream describes public-domain data; generated ILS channels are fictional."
+    }
+  ],
+  "licenses": [
+    {
+      "path": "LICENSE",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Lionel Mora"
+    },
+    {
+      "path": "vendor/LICENSE-three.txt",
+      "license": "MIT",
+      "copyright": "Copyright \u00a9 2010-2026 three.js authors",
+      "version": "r184"
+    }
+  ],
+  "absent_upstream": [
+    "ATC",
+    "Multiplayer",
+    "Live traffic",
+    "General flight planning",
+    "Twins/turbines/jets/helicopters",
+    "Certified navigation data",
+    "Terrain radio masking",
+    "Morse radio ident",
+    "Automatic landing flare",
+    "Long-range globe dynamics"
+  ],
+  "acceptance_pending": [
+    "Byte-complete installed-package snapshot check",
+    "Recorded headless check results and retained misses",
+    "Browser WebGL2/audio/input/nav/fault/lifecycle tests",
+    "Native bridge unit/frame/reset/schema validation",
+    "Windows native ArduPlane/Unreal compilation and visual acceptance",
+    "Provider failures and restricted-network behavior"
+  ],
+  "delivery_checkpoint": {
+    "date_utc": "2026-11-12",
+    "tested_code_local_commit": "7ac4ed7d4f946b1f71e6f972491d16502ccb9f37",
+    "meaning": "Baseline fields above are preserved as the original audit. delivery below records added implemented scope, not full native parity or model qualification.",
+    "full_native_parity": false,
+    "source_files_retained_unchanged": 51,
+    "validation": "See docs/validation receipts. Runtime acceptance must be read separately from source availability and focused tests."
+  }
+}

@@ -1,0 +1,61 @@
+metadata:
+  name: Project PRISM integrated constraint and mission sizing baseline
+  source_document: PRISM-TS-001 Rev. 0.1
+  status: Preliminary screening assumptions; not a configuration freeze
+
+# The tool supports any controlled sweep contained within 2--25 kg. The
+# baseline evaluates each whole-kilogram point, including both endpoints.
+design_space:
+  mass_kg:
+    minimum: 2.0
+    maximum: 25.0
+    points: 24
+  wing_loading_n_m2:
+    minimum: 100.0
+    maximum: 1200.0
+    points: 111
+
+geometry:
+  aspect_ratio: 6.0
+  quarter_chord_sweep_deg: 45.0
+
+low_speed:
+  altitude_m: 0.0
+  maximum_lift_coefficient: 1.20
+  maximum_stall_speed_m_s: 20.0
+
+mission:
+  mach_start: 0.80
+  mach_end: 1.10
+  mach_points: 61
+  altitudes_m:
+    - 0
+    - 6000
+    - 9000
+    - 12000
+  target_acceleration_m_s2: 2.0
+  flight_path_angle_deg: 0.0
+  supersonic_dwell_time_s: 5.0
+  # Preliminary turbojet screening value. Replace with candidate-engine data.
+  tsfc_kg_per_n_s: 0.00005
+  maximum_dynamic_pressure_pa: 50000
+
+aerodynamics:
+  zero_lift_drag_coefficient: 0.030
+  oswald_efficiency: 0.75
+  wave_drag:
+    onset_mach: 0.82
+    peak_mach: 1.00
+    end_mach: 1.20
+    peak_delta_cd: 0.080
+
+# Leave these null when sizing the required propulsion and fuel. Enter measured
+# or manufacturer-backed installed values to turn them into feasibility gates.
+propulsion:
+  available_net_thrust_n: null
+  usable_fuel_kg: null
+
+outputs:
+  directory: results/constraint_mission_baseline
+  write_plots: true
+

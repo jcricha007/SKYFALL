@@ -1,0 +1,10 @@
+[
+  {
+    "metric": "max_airspeed_mps",
+    "unit": "m/s",
+    "expected": 20.0,
+    "tolerance": 2.0,
+    "source": "EXAMPLE ONLY: replace with a cited source and its uncertainty; not aircraft handbook data",
+    "condition": "EXAMPLE ONLY: peak recorded mission airspeed, not steady cruise; declare matching aircraft/configuration/weather"
+  }
+]
