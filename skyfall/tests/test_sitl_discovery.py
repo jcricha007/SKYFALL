@@ -27,6 +27,18 @@ def scan(roots, **kwargs):
     return discover(roots=roots, target="win32", machine="AMD64", **kwargs)
 
 
+def test_incomplete_windows_runtime_is_not_selected(tmp_path):
+    exe = binary(tmp_path / "sim")
+    with exe.open("ab") as stream:
+        stream.write(b"CYGGCC_S-SEH-1.dll\0cygstdc++-6.dll\0")
+    assert scan([tmp_path]).selected is None
+    with pytest.raises(ValueError, match="cyggcc_s-seh-1.dll"):
+        inspect_candidate(exe, target="win32", machine="amd64")
+    for name in ("cyggcc_s-seh-1.dll", "cygstdc++-6.dll"):
+        (exe.parent / name).touch()
+    assert scan([tmp_path]).selected.path == str(exe)
+
+
 def test_version_beats_copy_date_and_timestamp_breaks_ties(tmp_path):
     old = binary(tmp_path / "copied old", "4.6.9")
     latest = binary(tmp_path / "latest", "4.10.0")

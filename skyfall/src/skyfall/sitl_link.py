@@ -12,6 +12,12 @@ from .scenario import load_scenario
 
 
 def project_root():
+    selected = os.environ.get("SKYFALL_RUNTIME_ROOT")
+    if selected:
+        root = Path(selected)
+        if not root.is_absolute() or str(root).startswith("\\\\") or not root.is_dir():
+            raise ValueError("SKYFALL_RUNTIME_ROOT must be an absolute local directory containing .runtime.")
+        return root.resolve()
     for root in (Path.cwd(), Path.cwd() / "skyfall", Path(__file__).resolve().parents[2]):
         if (root / "pyproject.toml").is_file() and (root / "src/skyfall").is_dir():
             return root
@@ -20,17 +26,28 @@ def project_root():
 
 def local_sitl_scenario(scenario, root=None, *, allow_missing=False):
     """Resolve the run's native executables without modifying the flight scenario."""
+    local_profile = root is None and bool(os.environ.get("SKYFALL_RUNTIME_ROOT"))
     root = project_root() if root is None else Path(root)
     result = deepcopy(scenario)
     saved = {}
     pointer = root / ".runtime/native.json"
-    if not result.get("sitl_executable") and pointer.is_file():
+    if (local_profile or not result.get("sitl_executable")) and pointer.is_file():
         data = json.loads(owned(root, pointer).read_text())
         saved = load_scenario(owned(root, data["scenario"]))
+        if local_profile and not result.get("viewer_command") and saved.get("require_viewer"):
+            # Runtime configuration applies to this launch copy only. Never
+            # replace the document's mission, model, weather or HELIX revision.
+            for key in ("viewer_command", "viewer_status", "require_viewer"):
+                if key in saved:
+                    result[key] = saved[key]
     if not result.get("sitl_executable"):
-        candidates = [root / ".runtime/native-windows/sitl/ArduPlane.exe",
-                      root.parent / "software/Simulation/sitl/ArduPlane.exe"]
-        result["sitl_executable"] = saved.get("sitl_executable") or next(
+        candidates = [root / ".runtime/native-windows/sitl/ArduPlane.exe"]
+        if not local_profile:
+            candidates.append(root.parent / "software/Simulation/sitl/ArduPlane.exe")
+        override = os.environ.get("SKYFALL_SITL")
+        if override and (not Path(override).is_absolute() or override.startswith("\\\\")):
+            raise ValueError("SKYFALL_SITL must be an absolute local executable path.")
+        result["sitl_executable"] = override or saved.get("sitl_executable") or next(
             (str(path) for path in candidates if path.is_file()), "")
     if not allow_missing and (not result["sitl_executable"] or not Path(result["sitl_executable"]).expanduser().is_file()):
         raise ValueError("Choose a local ArduPlane SITL executable in Mission setup → Locate ArduPlane.")

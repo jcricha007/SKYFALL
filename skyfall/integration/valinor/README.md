@@ -8,12 +8,16 @@ a tile in the production launcher requires a host release and a signed package.
 ## Set up a development build
 
 Use a Windows x64 machine with Git, .NET 10 SDK and Python 3.11+ with Tk. Use a
-trusted, separately built VALINOR checkout. Its Release build must provide
+trusted installed copy of `Valinor.Projects.dll` or a separately built VALINOR
+checkout. For the source option its Release build must provide
 `src/Valinor.Projects/bin/Release/net10.0-windows/Valinor.Projects.dll`.
 The bridge uses that library to read and write projects. The library and signing
 material stay outside this repository.
 
-Set `SKYFALL_VALINOR_ROOT` to that checkout. From the SKYFALL repository root,
+For an installed host, use `-ProjectsAssembly $library` in place of
+`-ValinorRoot $env:SKYFALL_VALINOR_ROOT` below. Set `$library` to the full local
+path to the installed DLL. For a source build set `SKYFALL_VALINOR_ROOT` to the
+host checkout. From the SKYFALL repository root,
 run these commands in PowerShell. Choose a fresh staging directory outside both
 repositories.
 
@@ -34,6 +38,23 @@ pinned snapshots and baseline model. It records an absolute path and hash in
 changing Python. The installer must supply the appropriate runtime if the build
 uses `-BundledRuntime`. This switch selects an app-relative .NET runtime and does
 not download one. Use `--standalone` to run the staged editor.
+
+## Configure the local flight runtime
+
+Before launching the host, set `SKYFALL_RUNTIME_ROOT` to the absolute local
+SKYFALL directory **containing** the configured `.runtime` folder. By default
+the launcher uses its own staged `skyfall` folder. It ignores simulator files
+beside the host exchange directory. An absolute `SKYFALL_SITL` can select a
+separate local ArduPlane executable. See [Windows validation](../../docs/WINDOWS_VALIDATION.md).
+
+Runtime settings apply to the launch copy only. The project keeps its own
+mission, aircraft, weather and HELIX revision. Connect SITL omits the viewer.
+During a flight or study a poll reports pending work and defers save and close.
+Explicit synchronization and freeze require the job to finish. The next idle
+poll handles outstanding requests using the latest document. An unchanged
+idle poll checks both the form and raw JSON against the acknowledged aircraft
+before skipping model generation. Edits and explicit saves still require the
+full model checks.
 
 ## Exchange saved projects
 

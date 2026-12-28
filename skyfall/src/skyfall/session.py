@@ -137,6 +137,10 @@ def doctor(scenario):
         except importlib.metadata.PackageNotFoundError: checks[module] = "MISSING"
     exe = Path(scenario.get("sitl_executable") or "__not_configured__")
     checks["ArduPlane"] = str(exe.resolve()) if exe.is_file() and (os.name == "nt" or os.access(exe, os.X_OK)) else "MISSING: set sitl_executable in scenario"
+    if os.name == "nt" and exe.is_file():
+        from .sitl_discovery import missing_runtime_files
+        if missing := missing_runtime_files(exe):
+            checks["ArduPlane"] = "MISSING beside ArduPlane: " + ", ".join(missing)
     cmd = scenario.get("viewer_command")
     checks["Unreal"] = "external viewer (optional)" if not cmd else ("configured" if Path(cmd[0]).is_file() else "MISSING viewer executable")
     from .world import validate_viewer, validate_world
@@ -230,6 +234,10 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
     if not smoke:
         exe = Path(scenario.get("sitl_executable") or "__not_configured__").expanduser().resolve()
         if not exe.is_file(): raise FileNotFoundError("Set sitl_executable to a local ArduPlane SITL binary")
+        if os.name == "nt":
+            from .sitl_discovery import missing_runtime_files
+            if missing := missing_runtime_files(exe):
+                raise FileNotFoundError("Missing beside ArduPlane: " + ", ".join(missing))
     require_viewer = bool(scenario.get("require_viewer")) and not smoke
     if not smoke:
         for field in ("viewer_command", "mission_planner_command"):

@@ -294,6 +294,11 @@ class ScenarioEditor(ttk.Frame):
                 self.field_widgets[key].configure(state="readonly" if scenario.get("aircraft_definition") else "normal")
         finally: self.loading = False
 
+    def matches_saved(self, scenario):
+        """Conservative idle check. Any form or raw JSON edit requires a full read."""
+        return (not self.dirty and self.editor.get("1.0", "end").strip() == self.serialized.strip()
+                and self.serialized == json.dumps(scenario, indent=2))
+
     def get(self):
         raw = self.editor.get("1.0", "end").strip()
         scenario = validate_scenario(json.loads(raw))

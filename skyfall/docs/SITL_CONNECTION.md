@@ -27,9 +27,10 @@ readback. Stop a connection-only session before choosing Start flight.
 
 ## How paths and settings are selected
 
-- An explicit scenario's ArduPlane path takes priority. Otherwise SKYFALL reads
-  the active native setup or checks `.runtime/native-windows/sitl/ArduPlane.exe`
-  and the original OXCART simulation installation. Select a different local
+- An explicit scenario's ArduPlane path takes priority. Otherwise SKYFALL uses
+  `SKYFALL_SITL`, the active native setup or `.runtime/native-windows/sitl/ArduPlane.exe`
+  in that order. With `SKYFALL_RUNTIME_ROOT` set, SKYFALL uses that local directory
+  for runtime lookup and skips the legacy sibling installation. Select a different local
   binary with **Mission setup → Browse…**, or use **Locate ArduPlane** to find
   the newest compatible installed build automatically.
 - With no explicit ground-station selection, SKYFALL uses the saved native
@@ -56,7 +57,8 @@ does not download, update, build, or start ArduPilot.
 
 Candidates must contain an ArduPlane identity and a compatible native binary
 header. Windows excludes Linux/WSL binaries and Cygwin builds missing their
-adjacent `cygwin1.dll`. Linux checks the host architecture and execute permission.
+adjacent `cygwin1.dll` or known Cygwin support libraries named in the binary.
+Linux checks the host architecture and execute permission.
 This locator currently supports Windows and Linux; other platforms retain Browse.
 These file checks do not replace an actual SITL launch/heartbeat check.
 

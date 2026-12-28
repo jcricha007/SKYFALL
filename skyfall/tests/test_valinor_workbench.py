@@ -53,6 +53,105 @@ def test_native_editor_tracks_pending_and_subsequent_edits(workbench, tmp_path):
     assert request("quit")["quit"]
 
 
+def test_only_unchanged_idle_polls_reuse_acknowledged_content(workbench, tmp_path, monkeypatch):
+    from skyfall import scenario_ui
+    editor = Editor(workbench, tmp_path, tmp_path)
+
+    def request(action, **kw):
+        return editor.handle(dict(id=editor.request + 1, action=action, **kw), invoke)
+
+    request("open", name="Polling")
+    request("ack", sha256=request("sync")["summary"]["sha256"])
+    validate = bundle.validate
+    calls = []
+
+    def checked(doc):
+        calls.append(doc["name"])
+        return validate(doc)
+
+    monkeypatch.setattr(bundle, "validate", checked)
+    resolutions = []
+    resolve = scenario_ui.resolve
+
+    def resolved(scenario):
+        resolutions.append(scenario["duration_s"])
+        return resolve(scenario)
+
+    monkeypatch.setattr(scenario_ui, "resolve", resolved)
+    assert not request("poll")["dirty"] and not calls and not resolutions
+    assert not request("sync")["dirty"] and calls == ["Polling"]
+    assert len(resolutions) == 1
+    config = workbench.configuration
+    config.editor.insert("1.0", "invalid")
+    with pytest.raises(ValueError):
+        request("poll")
+    config.set(editor.panel.document["scenario"])
+    config.dirty = True
+    resolutions.clear()
+    request("poll")
+    assert resolutions
+    config.set(editor.panel.document["scenario"])
+    editor.panel.document["name"] = "Updated"
+    assert request("poll")["dirty"] and calls[-1] == "Updated"
+    editor.panel.document["name"] = "Polling"
+    assert not request("poll")["dirty"]
+    edited = workbench.scenario()
+    edited["duration_s"] = 180
+    workbench.configuration.set(edited)
+    assert request("poll")["dirty"] and calls[-1] == "Polling"
+    assert request("sync")["summary"]["duration_s"] == 180
+
+
+def test_active_flight_defers_poll_requests_until_idle(workbench, tmp_path):
+    editor = Editor(workbench, tmp_path, tmp_path)
+
+    def request(action, **kw):
+        return editor.handle(dict(id=editor.request + 1, action=action, **kw), invoke)
+
+    request("open", name="Active")
+    digest = request("sync")["summary"]["sha256"]
+    request("ack", sha256=digest)
+    workbench.task_active = True
+    try:
+        editor.request_save()
+        editor.request_close()
+        assert request("poll") == dict(dirty=True, save=False, close=False)
+        assert editor.pending is None
+        assert not (tmp_path / "update-4.redpoint").exists()
+        with pytest.raises(ValueError, match="active flight"):
+            request("freeze")
+        with pytest.raises(ValueError, match="active flight"):
+            request("sync")
+    finally:
+        workbench.task_active = False
+    assert request("poll") == dict(dirty=False, save=True, close=True)
+
+
+def test_hosted_engine_smoke_returns_to_unchanged_document(workbench, tmp_path, monkeypatch):
+    from test_desktop import pump_until
+    pytest.importorskip("jsbsim")
+    monkeypatch.setenv("SKYFALL_RUNS", str(tmp_path / "runs"))
+    editor = Editor(workbench, tmp_path, tmp_path)
+
+    def request(action, **kw):
+        return editor.handle(dict(id=editor.request + 1, action=action, **kw), invoke)
+
+    request("open", name="Flight check")
+    request("ack", sha256=request("sync")["summary"]["sha256"])
+    before = workbench.aircraft_project.path.read_bytes()
+    workbench.smoke()
+    assert workbench.task_active
+    assert request("poll")["dirty"]
+    pump_until(workbench, lambda: not workbench.task_active, timeout=60)
+    run, = (tmp_path / "runs").iterdir()
+    assert json.loads((run / "run.json").read_bytes())["state"] == "engine-smoke-completed"
+    assert len((run / "poses.jsonl").read_bytes().splitlines()) > 200
+    assert not request("poll")["dirty"]
+    assert workbench.aircraft_project.path.read_bytes() == before
+    assert not request("freeze")["dirty"]
+    assert request("quit")["quit"]
+
+
 def test_held_file_revision_disconnect_and_order(workbench, tmp_path):
     summary = bundle.pack_native(original(tmp_path), tmp_path / "input.redpoint")
     editor = Editor(workbench, tmp_path, tmp_path)

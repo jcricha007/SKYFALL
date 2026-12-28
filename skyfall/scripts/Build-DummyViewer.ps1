@@ -6,8 +6,9 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Unreal) {
-    $engines = @(Get-ChildItem "$env:ProgramFiles\Epic Games" -Directory -Filter "UE_*" -ErrorAction SilentlyContinue |
-        Where-Object { Test-Path (Join-Path $_.FullName "Engine\Build\BatchFiles\Build.bat") })
+    $engines = @(Get-ChildItem -Path "$env:ProgramFiles\Epic Games","$env:USERPROFILE\Epic Games" -Directory -Filter "UE_*" -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path (Join-Path $_.FullName "Engine\Build\BatchFiles\Build.bat") } |
+        Sort-Object FullName -Unique)
     if ($engines.Count -ne 1) { throw "Supply -Unreal with your UE installation directory. Found: $($engines.FullName -join ', ')" }
     $Unreal = $engines[0].FullName
 }

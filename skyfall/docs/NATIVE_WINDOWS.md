@@ -30,7 +30,7 @@ environment settings and the following default paths.
 - `$env:SKYFALL_STL` or `.runtime/native-windows/assets/edf_demo_assembly.stl` in binary STL format.
 - `$env:SKYFALL_UPROJECT`, the already prepared JSBSim `UEReferenceApp.uproject`.
   If unset, it checks a small list of conventional JSBSim checkout locations.
-- Unreal under `Program Files/Epic Games`, preferring the project's engine
+- Unreal under `Program Files/Epic Games` or the user's `Epic Games` folder, preferring the project's engine
   association. Multiple unmatched engines require an explicit selection.
 - Mission Planner under Program Files or Program Files (x86).
 
@@ -50,7 +50,9 @@ locally. To override their locations, run the check with the options below.
 Use actual installed paths. An explicit `-Stl` is also supported. Other models
 need separate CG/mesh registration; selecting a different STL does not change
 the flight dynamics. All Cygwin DLLs required by the native executable must be
-present; discovery checks `cygwin1.dll`, and startup logs expose loader failures.
+present. Discovery checks for known adjacent Cygwin libraries referenced by
+the executable. Follow [Windows validation](WINDOWS_VALIDATION.md) to stage a
+complete Windows bundle and test the connection before starting a flight.
 
 The scripts use the current checkout's `src` via a temporary process environment,
 so setup cannot silently use an older installed SKYFALL adapter. The existing

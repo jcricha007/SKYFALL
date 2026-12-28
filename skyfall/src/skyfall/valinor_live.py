@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from concurrent.futures import Future
-from copy import deepcopy
 import json
 from pathlib import Path
 import queue
@@ -28,6 +27,7 @@ class Editor:
         self.working = local(working) / "document"
         self.ready = self.save = self.close = self.frozen = False
         self.accepted = self.pending = self.observed = None
+        self.validated = None
         self.first = self.last = None
         self.request = 0
 
@@ -85,22 +85,36 @@ class Editor:
         self.ready = True
         self.focus()
 
-    def snapshot(self):
-        if self.app.task_active or any(window.busy() for window in self.app.engineering_windows):
+    def busy(self):
+        return self.app.task_active or any(window.busy() for window in self.app.engineering_windows)
+
+    def snapshot(self, *, skip_unchanged=False):
+        if self.busy():
             raise ValueError("Finish the active flight or study before synchronizing.")
         if self.panel.document is None or self.panel.asset_root != self.working:
             raise ValueError("The connected aircraft changed. Export a native copy.")
-        doc = deepcopy(self.panel.document)
+        doc = self.panel.document
+        if (skip_unchanged and self.accepted is not None and self.validated == self.accepted
+                and self.app.configuration.matches_saved(doc["scenario"])
+                and aircraft.digest(doc) == self.accepted):
+            # The form and JSON still match an already resolved, acknowledged
+            # document. No need to regenerate JSBSim XML on the Tk thread.
+            return None
         scenario = self.app.scenario()
         if aircraft.digest(scenario) != aircraft.digest(doc["scenario"]):
             doc = aircraft.revise(doc, scenario=scenario)
         return bundle.validate(doc)
 
     def capture(self, action):
+        if action == "poll" and self.busy():
+            # Polling must keep the session alive. Defer save/close requests
+            # and never publish an intermediate aircraft while a job runs.
+            return dict(close=False, save=False, dirty=True), None, False
         if action == "freeze" and self.app.root.grab_current() is not None:
             raise ValueError("Finish the open dialog before closing the workbench.")
-        doc = self.snapshot()
-        token = aircraft.digest(doc)
+        doc = self.snapshot(skip_unchanged=action == "poll" and not (self.save or self.close))
+        token = self.accepted if doc is None else aircraft.digest(doc)
+        self.validated = token
         dirty = token != self.accepted
         now = time.monotonic()
         if token != self.observed:
@@ -129,6 +143,7 @@ class Editor:
         except (ValueError, KeyError, TypeError, OSError):
             unchanged = False
         if unchanged:
+            self.validated = token
             self.panel.file_hash = aircraft.save(self.panel.path, document, expected_sha256=self.panel.file_hash)
             self.panel.document = document
             self.panel.modified = False

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$ValinorRoot,
+    [Parameter(Mandatory, ParameterSetName='Source')][string]$ValinorRoot,
+    [Parameter(Mandatory, ParameterSetName='Installed')][string]$ProjectsAssembly,
     [Parameter(Mandatory)][string]$Python,
     [Parameter(Mandatory)][string]$Output,
     [string]$Dotnet = "dotnet",
@@ -9,7 +10,17 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot\..\..\..").Path
-$hostSource = (Resolve-Path -LiteralPath $ValinorRoot).Path
+if ($PSCmdlet.ParameterSetName -eq 'Installed') {
+    $library = Get-Item -LiteralPath $ProjectsAssembly
+    if ($library.PSIsContainer -or $library.Name -ne 'Valinor.Projects.dll' -or $library.FullName.StartsWith('\\')) {
+        throw 'Select Valinor.Projects.dll from a trusted local installation.'
+    }
+    $hostSource = $library.DirectoryName
+    $reference = "-p:ProjectsPath=$($library.FullName)"
+} else {
+    $hostSource = (Resolve-Path -LiteralPath $ValinorRoot).Path
+    $reference = "-p:ValinorRoot=$hostSource"
+}
 $interpreter = (Resolve-Path -LiteralPath $Python).Path
 $folder = [IO.Path]::GetFullPath($Output)
 if ($interpreter.StartsWith('\\') -or [IO.Path]::GetFileName($interpreter) -ne 'python.exe') {
@@ -28,7 +39,7 @@ if ($BundledRuntime) {
     $options = @('-p:AppHostDotNetSearch=AppRelative', '-p:AppHostRelativeDotNet=runtime')
 }
 & $Dotnet publish "$PSScriptRoot\SkyfallBridge.csproj" -c Release -m:1 --no-self-contained -o $folder `
-    "-p:ValinorRoot=$hostSource" '-p:UseSharedCompilation=false' @options
+    $reference '-p:UseSharedCompilation=false' @options
 if ($LASTEXITCODE) { throw 'Cannot publish SkyfallBridge. Build the VALINOR project library first.' }
 foreach ($file in $files) {
     $item = Get-Item -LiteralPath (Join-Path $repo $file) -Force

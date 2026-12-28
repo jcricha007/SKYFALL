@@ -60,6 +60,18 @@ def test_standalone_runtime_and_explicit_skyfall_paths_take_priority(installatio
     assert paths["sitl"] == env["SKYFALL_SITL"] and paths["stl"] == env["SKYFALL_STL"]
 
 
+def test_detect_per_user_unreal_and_report_ambiguous_choices(installation):
+    root, _, env = installation
+    home = root / "user"
+    env.update(USERPROFILE=str(home), ProgramFiles=str(root / "programs"))
+    editor = home / "Epic Games/UE_5.9"
+    put(editor / "Engine/Binaries/Win64/UnrealEditor.exe")
+    put(editor / "Engine/Build/BatchFiles/Build.bat")
+    assert native.discover(root, environ=env)["paths"]["unreal"] == str(editor)
+    shutil.copytree(editor, home / "Epic Games/UE_5.8")
+    assert native.discover(root, environ=env)["paths"]["unreal"] is None
+
+
 def test_ue59_adapts_only_the_copied_jsbsim_diagnostic(installation):
     root, source, env = installation
     discovery = native.discover(root, environ=env)
