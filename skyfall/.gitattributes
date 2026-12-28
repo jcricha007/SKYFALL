@@ -1,0 +1,11 @@
+# Pinned snapshot text uses LF in Git; retain those bytes on every platform.
+src/skyfall/_vendor/oxcart/** text eol=lf
+
+# Cayley is authenticated byte-for-byte, including its manifest and binaries.
+# Do not let core.autocrlf or platform checkout filters rewrite the snapshot.
+src/skyfall/_vendor/cayley/** -text
+
+scripts/*.sh text eol=lf
+
+# This reviewed fixture is hash-bound to its repository-normalized LF bytes.
+tests/fixtures/producer-anvil/participation.csv text eol=lf

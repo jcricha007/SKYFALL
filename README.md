@@ -1,39 +1,55 @@
-# SKYFALL | REDPOINT
+<img src="skyfall/src/skyfall/resources/branding/skyfall.png" alt="SKYFALL" width="144">
 
-REDPOINT is a standalone desktop flight simulation workbench. It brings HELIX designs,
-mission planning, JSBSim dynamics, ArduPlane SITL, Unreal visualization, engineering
-studies, recording and replay into one application. SKYFALL is the repository name
-and the VALINOR application ID. The Python package, aircraft projects and flight
-records keep their REDPOINT identities.
+# SKYFALL
 
-## Run on Windows
+SKYFALL is a standalone desktop flight simulator and engineering workbench.
+Import an aircraft from HELIX, review its flight inputs, plan a mission, fly
+with JSBSim and ArduPlane SITL, then inspect the recording. Unreal visualization
+and the Cayley reference lab are optional.
 
-Use Python 3.11 or later with Tk. From the repository root, run
+This repository contains the flight application. The earlier Oxcart suite
+launcher is a separate program. VALINOR provides the shared project workspace.
+
+## Start on Windows
+
+From the root of this checkout, run the launcher with Python 3.11 or newer and Tk.
+
+```powershell
+.\skyfall\scripts\Start-Skyfall.ps1
+```
+
+The script installs the flight dependencies into `skyfall\.venv`. To install
+into a separate environment and run directly, use the following commands.
 
 ```powershell
 python -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
-& $py -m pip install ".\redpoint[flight]"
-& $py -m redpoint desktop
+& $py -m pip install ".\skyfall[flight]"
+& $py -m skyfall desktop
 ```
 
-For a local engine check, run `& $py -m redpoint smoke --output .\flight-smoke` with a
-new output folder. Full native flight needs separately provisioned ArduPlane and
-Unreal runtimes. A successful simulation checks software behavior. The baseline
-aircraft model remains estimated and unvalidated.
+The package installs a `skyfall` command. Use a dedicated environment to avoid
+importing a different application with the same Python name. For an engine
+check, run `python -m skyfall smoke --output .\flight-smoke` in that environment
+with a new output folder. Full native flight requires separately provisioned
+ArduPlane and Unreal runtimes. The baseline aircraft remains unvalidated.
 
 ## Bring in an aircraft
 
-Open **Aircraft** and select **Import HELIX aircraft** or **Import SKYFALL setup**.
-The **VALINOR** menu works with saved projects once the Windows bridge is built.
-Each transfer writes a new copy. A host installation also needs the SKYFALL tool
-registered and distributed through its signed catalog.
+Open **Aircraft** and select **Import HELIX aircraft**. Save the new aircraft
+as `.skyfall.json`. Older aircraft JSON files open directly. For an old
+`.skyfall` suite archive use **Import legacy setup**. Keep the original files
+until you have reopened the new copy.
+
+The **VALINOR** menu works with saved projects after the Windows bridge is built.
+The installed host also needs the tool registered in its signed catalog.
 
 | Guide | Scope |
 | --- | --- |
-| [REDPOINT manual](redpoint/README.md) | Flight setup, Cayley references, native runtimes, controls and review |
-| [VALINOR setup](redpoint/integration/valinor/README.md) | Build the bridge, import geometry, exchange projects and test the workbench |
-| [Migration and compatibility](redpoint/docs/SKYFALL_MIGRATION.md) | Source scope, producer interfaces, preserved formats and validation |
-| [Third-party notices](redpoint/THIRD_PARTY_NOTICES.md) | Vendored software and terms |
+| [Flight manual](skyfall/README.md) | Setup, controllers, native runtimes, recording and review |
+| [HELIX aircraft](skyfall/docs/LINKED_AIRFRAME.md) | Import geometry and check engineering inputs |
+| [VALINOR integration](skyfall/integration/valinor/README.md) | Project exchange and the live workbench |
+| [Migration and compatibility](skyfall/docs/SKYFALL_MIGRATION.md) | File formats, producer interfaces and legacy data |
+| [Third-party notices](skyfall/THIRD_PARTY_NOTICES.md) | Bundled software and terms |
 
 See the [license](LICENSE) for the terms governing this repository.

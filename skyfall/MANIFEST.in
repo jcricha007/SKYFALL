@@ -1,0 +1,11 @@
+include LICENSE THIRD_PARTY_NOTICES.md .gitattributes
+recursive-include docs *.md *.json
+recursive-include scripts *.ps1 *.json *.py
+recursive-include unreal *.uproject *.cs *.h *.cpp *.ini
+recursive-include scripts *.sh
+recursive-include src/skyfall/_vendor/cayley *
+include src/skyfall/_vendor/cayley/.gitignore src/skyfall/_vendor/cayley/.nojekyll
+recursive-include src/skyfall/resources/cayley *
+include integration/valinor/SkyfallBridge.csproj integration/valinor/Program.cs
+include integration/valinor/Stage-Skyfall.ps1 integration/valinor/linked.py integration/valinor/README.md
+recursive-include integration/valinor/view *.html *.css *.js

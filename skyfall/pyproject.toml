@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skyfall-flight"
+version = "0.1.0"
+description = "SKYFALL standalone flight simulation workbench"
+requires-python = ">=3.11"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+dependencies = ["numpy>=1.24", "PyYAML>=6", "matplotlib>=3.7"]
+
+[project.optional-dependencies]
+flight = ["pymavlink>=2.4", "psutil>=5.9", "jsbsim>=1.2"]
+test = ["pytest>=8,<10", "build>=1,<2"]
+
+[project.scripts]
+skyfall = "skyfall.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["skyfall*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+skyfall = ["resources/**/*", "engineering/resources/**/*", "engineering/MIGRATION.json",
+            "_vendor/**/*", "_vendor/**/.*"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["*.pyc", "*.pyo", "**/__pycache__/*"]
+
+[tool.pytest.ini_options]
+# Keep native Tcl file descriptors stable between Windows UI tests.
+addopts = "--capture=sys"
+pythonpath = ["src"]
+testpaths = ["tests"]
