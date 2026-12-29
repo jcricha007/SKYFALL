@@ -102,6 +102,77 @@ def test_only_unchanged_idle_polls_reuse_acknowledged_content(workbench, tmp_pat
     assert request("sync")["summary"]["duration_s"] == 180
 
 
+def test_local_selection_survives_edits_without_entering_the_project(workbench, tmp_path, monkeypatch):
+    from skyfall import desktop, scenario_ui, sitl_discovery
+    from test_desktop import pump_until
+    from test_sitl_discovery import binary
+    editor = Editor(workbench, tmp_path, tmp_path)
+
+    def request(action, **kw):
+        return editor.handle(dict(id=editor.request + 1, action=action, **kw), invoke)
+
+    request("open", name="Shared")
+    request("ack", sha256=request("sync")["summary"]["sha256"])
+    form = workbench.configuration
+    exe = binary(tmp_path / "runtime")
+    monkeypatch.setattr(scenario_ui.filedialog, "askopenfilename", lambda **_: str(exe))
+    form.browse_sitl()
+    assert form.vars["sitl"].get() == str(exe)
+    assert not form.dirty and not request("poll")["dirty"]
+    selected = sitl_discovery.inspect_candidate(exe, target="win32", machine="AMD64")
+    monkeypatch.setattr(sitl_discovery, "discover",
+                        lambda *a, **k: sitl_discovery.Discovery((selected,)))
+    form.vars["sitl"].set("")
+    form.locate_sitl_button.invoke()
+    pump_until(workbench, lambda: form._sitl_search is None)
+    assert not form.dirty and not request("poll")["dirty"]
+    assert form.for_launch(workbench.scenario())["sitl_executable"] == str(exe)
+    form.vars["duration"].set("305")
+    form.apply()
+    changed = request("sync")
+    assert changed["summary"]["duration_s"] == 305
+    update = tmp_path / f"update-{editor.request}.redpoint"
+    assert b"ArduPlane.exe" not in update.read_bytes()
+    request("ack", sha256=changed["summary"]["sha256"])
+    assert not request("poll")["dirty"]
+    assert not workbench.scenario()["sitl_executable"]
+    seen = []
+    monkeypatch.setattr(desktop, "doctor", lambda s: seen.append(s) or {})
+    workbench.check()
+    assert seen[0]["sitl_executable"] == str(exe)
+    form.vars["sitl"].set("relative.exe")
+    with pytest.raises(ValueError, match="absolute local"):
+        form.for_launch(workbench.scenario())
+    assert not request("poll")["dirty"]
+    form.vars["sitl"].set("")
+    assert not form.for_launch(workbench.scenario())["sitl_executable"]
+    with pytest.raises(ValueError, match="local SITL"):
+        form.set(dict(workbench.scenario(), viewer_command=["untrusted.exe"]))
+
+
+def test_hosted_unreal_replay_resolves_only_the_local_viewer(workbench, tmp_path, monkeypatch):
+    from skyfall import desktop, world_replay
+    from test_desktop import pump_until
+    editor = Editor(workbench, tmp_path, tmp_path)
+    editor.handle(dict(id=1, action="open", name="Replay"), invoke)
+    runtime = tmp_path / "local/.runtime"
+    runtime.mkdir(parents=True)
+    machine = dict(workbench.scenario(), viewer_command=["installed-editor", "local-project"],
+                   require_viewer=True, viewer_status=True, duration_s=27)
+    case = runtime / "scenario.json"
+    case.write_text(json.dumps(machine))
+    (runtime / "native.json").write_text(json.dumps({"scenario": str(case)}))
+    monkeypatch.setenv("SKYFALL_RUNTIME_ROOT", str(runtime.parent))
+    monkeypatch.setattr(desktop.filedialog, "askopenfilename", lambda **kw: str(tmp_path / "poses.jsonl"))
+    seen = []
+    monkeypatch.setattr(world_replay, "replay_in_viewer", lambda path, s, *args, **kw: seen.append(s))
+    workbench.replay_unreal()
+    pump_until(workbench, lambda: not workbench.task_active)
+    assert seen[0]["viewer_command"] == machine["viewer_command"]
+    assert seen[0]["duration_s"] == workbench.scenario()["duration_s"] != 27
+    assert not editor.snapshot()["scenario"]["viewer_command"]
+
+
 def test_active_flight_defers_poll_requests_until_idle(workbench, tmp_path):
     editor = Editor(workbench, tmp_path, tmp_path)
 

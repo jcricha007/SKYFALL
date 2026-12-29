@@ -168,7 +168,9 @@ class Workbench:
         self.native_buttons = [self.connect_button]
         for label, action in (("Check setup", self.check), ("Engine smoke", self.smoke)):
             button = ttk.Button(row, text=label, command=action); button.pack(side="left", expand=True, fill="x", padx=2); self.buttons.append(button); self.native_buttons.append(button)
-        for label, action in (("Open native setup", self.open_native), ("Open scenario…", self.open_scenario)):
+        flight_actions = (("Mission setup", lambda: self.show_page("scenario")),) if hosted else (
+            ("Open native setup", self.open_native), ("Open scenario…", self.open_scenario))
+        for label, action in flight_actions:
             button = ttk.Button(controls, text=label, command=action); button.pack(fill="x", pady=4); self.buttons.append(button)
         ttk.Separator(controls).pack(fill="x", pady=15)
         pilot_host = ttk.Frame(controls); pilot_host.pack(fill="both", expand=True)
@@ -234,6 +236,8 @@ class Workbench:
         actions = ttk.Frame(config); actions.pack(fill="x", pady=(0, 10))
         for label, action in (("Open scenario…", self.open_scenario), ("Save scenario…", self.save_scenario),
                               ("Prepare model", self.prepare), ("Physics checks", self.physics_checks)):
+            if hosted and action == self.open_scenario:
+                continue
             button = ttk.Button(actions, text=label, command=action); button.pack(side="left", padx=(0, 8)); self.buttons.append(button)
         self.configuration = ScenarioEditor(config, default_scenario(), on_change=self.refresh_summary,
                                             is_busy=lambda: self.task_active)
@@ -569,7 +573,8 @@ class Workbench:
 
     def check(self):
         try:
-            self.log_event(json.dumps(doctor(local_sitl_scenario(self.scenario(), allow_missing=True)),indent=2))
+            runtime = self.configuration.for_launch(self.scenario())
+            self.log_event(json.dumps(doctor(local_sitl_scenario(runtime, allow_missing=True)),indent=2))
             self.show_page("review")
         except Exception as exc: messagebox.showerror("Setup",str(exc))
 
@@ -615,9 +620,9 @@ class Workbench:
             if project_binding is not None:
                 scenario['aircraft_project_binding'] = project_binding
             if connect_only:
-                scenario = connect_scenario(scenario)
+                scenario = connect_scenario(self.configuration.for_launch(scenario))
             elif not smoke:
-                scenario = local_sitl_scenario(scenario)
+                scenario = local_sitl_scenario(self.configuration.for_launch(scenario))
         except Exception as exc: messagebox.showerror("Invalid scenario",str(exc)); return
         run = run_path()
         use_link = (not smoke and not connect_only and self.airframe_link.document is not None
@@ -683,7 +688,10 @@ class Workbench:
         if self.task_active: return
         path = filedialog.askopenfilename(title="Open saved poses.jsonl for Unreal replay", filetypes=[("SKYFALL recording", "*.jsonl")])
         if not path: return
-        try: runtime = self.scenario()
+        try:
+            runtime = self.scenario()
+            if self.configuration.session_runtime:
+                runtime = local_sitl_scenario(runtime, allow_missing=True)
         except Exception as exc: messagebox.showerror('Unreal replay', str(exc)); return
         from .world_replay import replay_in_viewer
         output = run_path()

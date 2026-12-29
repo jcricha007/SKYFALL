@@ -102,6 +102,18 @@ def test_search_seeds_current_env_path_and_onedrive_checkout(tmp_path):
     assert tmp_path / "custom" in roots
 
 
+def test_staged_discovery_uses_runtime_and_ignores_exchange_directory(tmp_path):
+    exchange = tmp_path / "project"
+    binary(exchange / ".runtime/native-windows/sitl", "8.0.0")
+    binary(tmp_path / "software/Simulation/sitl", "9.0.0")
+    root = tmp_path / "tool"
+    local = binary(root / ".runtime/sitl-release", "4.7.2")
+    env = dict(PATH=str(exchange), SKYFALL_RUNTIME_ROOT=str(root), ARDUPILOT_HOME=".")
+    roots = search_roots("./ArduPlane.exe", environ=env, home=tmp_path, cwd=exchange)
+    assert roots and all(p.is_relative_to(root) for p in roots)
+    assert scan(roots).selected.path == str(local.resolve())
+
+
 def test_linux_requires_native_cpu_and_executable_permission(tmp_path):
     path = tmp_path / "arduplane"
     header = bytearray(64); header[:4] = b"\x7fELF"; header[4:6] = b"\x02\x01"
@@ -110,3 +122,38 @@ def test_linux_requires_native_cpu_and_executable_permission(tmp_path):
     assert inspect_candidate(path, target="linux", machine="x86_64").version == "4.7.2"
     with pytest.raises(ValueError, match="Incompatible"):
         inspect_candidate(path, target="linux", machine="aarch64")
+
+
+def test_startup_diagnostics_and_failed_receipt(tmp_path):
+    from skyfall.session import sitl_startup_error
+    from skyfall.sitl_check import check
+    log = tmp_path / "sitl.log"
+    assert "DLL" in sitl_startup_error(-1073741515, log)
+    assert "architecture" in sitl_startup_error(0xc000007b, log)
+    assert "code 4" in sitl_startup_error(4, log)
+    log.write_text("fatal error - NtCreateDirectoryObject: 0xC0000022")
+    assert "denied Cygwin" in sitl_startup_error(1, log)
+    out = tmp_path / "out"
+    result = check(tmp_path / "absent.exe", out)
+    assert not result["passed"] and result["error"]
+    assert not (out / "session").exists()
+    with pytest.raises(FileExistsError):
+        check(tmp_path / "absent.exe", out)
+
+
+def test_sitl_check_requires_disarmed_heartbeats_and_advancing_poses():
+    from types import SimpleNamespace
+    from skyfall.sitl_check import Evidence
+    evidence = Evidence()
+    heartbeat = dict(type=1, autopilot=3, base_mode=0)
+    for t in (0, 0, 0, .2, .5):
+        evidence.pose(SimpleNamespace(t=t))
+        evidence.observe("HEARTBEAT", heartbeat)
+    assert not evidence.complete and not evidence.stop.is_set()
+    with pytest.raises(RuntimeError, match="disarmed"):
+        evidence.observe("HEARTBEAT", dict(heartbeat, base_mode=128))
+    with pytest.raises(RuntimeError, match="fixed-wing"):
+        evidence.observe("HEARTBEAT", dict(heartbeat, type=2))
+    evidence.pose(SimpleNamespace(t=1.5))
+    evidence.observe("HEARTBEAT", heartbeat)
+    assert evidence.complete and evidence.stop.is_set()

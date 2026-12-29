@@ -70,6 +70,16 @@ def search_roots(current="", *, environ=None, home=None, cwd=None):
     for name in ("SKYFALL_SITL", "ARDUPILOT_HOME", "ARDUPILOT_ROOT", "SITL_EXECUTABLE"):
         if env.get(name):
             roots.append(Path(env[name]).expanduser())
+    if profile := env.get("SKYFALL_RUNTIME_ROOT"):
+        # The VALINOR working directory is a project exchange directory.
+        # Never crawl it, its parents or relative PATH entries for executables.
+        runtime = Path(profile) / ".runtime"
+        roots += [runtime / "native-windows/sitl", runtime]
+        for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            if env.get(key):
+                roots.append(Path(env[key]) / "Mission Planner/sitl")
+        return list(dict.fromkeys(p for p in roots if p.is_absolute()
+                                  and not str(p).startswith(("\\\\", "//"))))
     # PATH is checked directly, never crawled recursively.
     for value in env.get("PATH", "").split(os.pathsep):
         if value:
@@ -200,7 +210,7 @@ def discover(current="", *, roots=None, stop=None, target=None, machine=None,
                             incomplete = True
                             break
                         name = child.name.casefold()
-                        if name not in SKIP and not name.startswith(("unreal-", "jsbsim-", "cesium-")):
+                        if name not in SKIP and not name.startswith(("unreal-", "unrealprobeddc", "jsbsim-", "cesium-")):
                             stack.append((Path(child.path), depth + 1))
         except OSError:
             continue

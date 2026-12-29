@@ -27,6 +27,14 @@ readback. Stop a connection-only session before choosing Start flight.
 
 ## How paths and settings are selected
 
+For a hands-off connection check with a local JSON result, see
+[Windows validation](WINDOWS_VALIDATION.md#record-a-bounded-disarmed-connection-check).
+In the VALINOR workbench, the ArduPlane field is a session setting. Browse
+or Locate selects a local runtime without editing the shared project.
+With a configured runtime root, Locate checks that profile, explicit
+absolute simulator paths and installed Mission Planner folders. It skips
+the current project exchange directory and relative search paths.
+
 - An explicit scenario's ArduPlane path takes priority. Otherwise SKYFALL uses
   `SKYFALL_SITL`, the active native setup or `.runtime/native-windows/sitl/ArduPlane.exe`
   in that order. With `SKYFALL_RUNTIME_ROOT` set, SKYFALL uses that local directory

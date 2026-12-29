@@ -49,6 +49,12 @@ separate local ArduPlane executable. See [Windows validation](../../docs/WINDOWS
 
 Runtime settings apply to the launch copy only. The project keeps its own
 mission, aircraft, weather and HELIX revision. Connect SITL omits the viewer.
+In **Mission setup**, Browse and Locate select ArduPlane for the current
+session. The path survives form edits without entering the aircraft JSON.
+Clear the field to return to the local profile. Unreal replay reads the same
+local viewer settings as a flight and can run without an installed ArduPlane.
+Open a separate standalone window to load an unrelated scenario.
+
 During a flight or study a poll reports pending work and defers save and close.
 Explicit synchronization and freeze require the job to finish. The next idle
 poll handles outstanding requests using the latest document. An unchanged

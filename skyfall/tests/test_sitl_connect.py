@@ -110,7 +110,7 @@ def test_profile_targets_only_local_sitl_and_preserves_explicit_commands(tmp_pat
 @pytest.mark.parametrize("vehicle,ending,udp_reset,planner_delay,extra_client", [
     (1, "operator", False, 0, False), (1, "duration", False, 6, False),
     (1, "duration", True, 0, False), (1, "duration", False, 0, True),
-    (2, "operator", False, 0, False),
+    (2, "operator", False, 0, False), (1, "probe", False, 0, False),
 ])
 def test_real_loopback_connect_observes_both_links_and_refuses_wrong_vehicle(tmp_path, monkeypatch, vehicle, ending, udp_reset, planner_delay, extra_client):
     # Substitute the two unavailable native executables only. Both ends of every
@@ -215,6 +215,18 @@ while True:
         return popen(argv, **kwargs)
     monkeypatch.setattr(session.subprocess, "Popen", launch)
     run = tmp_path / "flight"
+    if ending == "probe":
+        from skyfall import sitl_check
+        # The fixture is Python. Exercise the passive listener, recorder
+        # and shutdown without presenting this as a native runtime result.
+        monkeypatch.setattr(sitl_check, "inspect_candidate", lambda _: SimpleNamespace(version="fixture"))
+        result = sitl_check.check(sitl, run)
+        assert result["passed"], result
+        assert result["version"] == "fixture" and result["advancing_heartbeats"] >= 3
+        assert result["observed_span_s"] >= 1 and not result["mission_requested"]
+        assert json.loads((run / "sitl-check.json").read_bytes()) == result
+        assert not (run / "session/sitl/unexpected-controller-write").exists()
+        return
     config = dict(default_scenario(), sitl_executable=str(sitl), mission_planner_command=[str(planner)])
     if ending == "duration": config["duration_s"] = 5
     stop = threading.Event()

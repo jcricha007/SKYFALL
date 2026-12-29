@@ -161,6 +161,22 @@ def doctor(scenario):
     return checks
 
 
+def sitl_startup_error(code, log):
+    status = code & 0xffffffff
+    if status == 0xc0000135:
+        return "Windows could not load an ArduPlane DLL (0xC0000135). Use a complete matching SITL bundle."
+    if status == 0xc000007b:
+        return "Windows rejected the ArduPlane image (0xC000007B). Check the executable and DLL architecture."
+    try:
+        with log.open("rb") as stream:
+            header = stream.read(16384).lower()
+    except OSError:
+        header = b""
+    if b"ntcreatedirectoryobject" in header and b"0xc0000022" in header:
+        return "Windows denied Cygwin initialization (0xC0000022). This session cannot start ArduPlane."
+    return f"ArduPlane exited (code {code}). See sitl.log."
+
+
 def stop_process(proc, stop_file=None, on_action=None):
     on_action = on_action or (lambda method: None)
     if proc.poll() is not None: return
@@ -372,7 +388,7 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
             deadline = time.monotonic()+30
             while keeper is None:
                 if observe_exit("sitl", sitl, "startup") is not None:
-                    raise RuntimeError(f"ArduPlane exited (code {sitl.returncode}); see sitl.log")
+                    raise RuntimeError(sitl_startup_error(sitl.returncode, run / "sitl.log"))
                 if time.monotonic() > deadline: raise TimeoutError("SITL serial 5760 did not open")
                 if stop_event.wait(.2): return run
                 try: keeper = socket.create_connection(("127.0.0.1", 5760), timeout=.5)

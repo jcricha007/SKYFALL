@@ -89,6 +89,27 @@ launching the full stack. See [SITL connection](SITL_CONNECTION.md) and
 A successful connection alone does not demonstrate a completed mission or
 validate the aircraft model.
 
+### Record a bounded, disarmed connection check
+
+To check an explicitly trusted local simulation binary, set
+`SKYFALL_SITL` to its absolute path. Stop any other flight or viewer
+first. From the same PowerShell and installed build run
+
+```powershell
+$check = Join-Path $PWD (".runs\sitl-" + [guid]::NewGuid().ToString("N"))
+& $py -I -m skyfall.sitl_check --sitl $env:SKYFALL_SITL --output $check
+Get-Content -Raw (Join-Path $check "sitl-check.json")
+```
+
+The check launches the selected simulator and JSBSim. It sends no mission,
+mode change, arm request or control override. It requires at least three
+disarmed fixed-wing ArduPilot heartbeats with advancing JSBSim samples,
+checks the event journal and recording, then reports the result. A nonzero
+exit indicates failure. Startup errors such as missing adjacent libraries
+are recorded even if no flight session could be created. A passing result
+covers the controller connection only. Mission Planner and Unreal stay
+closed during this check.
+
 ## Check VALINOR
 
 Use [the bridge instructions](../integration/valinor/README.md) with the
@@ -98,3 +119,18 @@ documents, save acknowledgement, freeze, resume and exit. Check that a running
 flight keeps responding to polls and an unchanged flight leaves the stored
 aircraft untouched. Catalog registration and signed installation belong to
 the host release.
+
+To include a saved VALINOR project in the live Unreal check, point
+`SKYFALL_VALINOR_BRIDGE` at the staged `SkyfallBridge.exe`. Run this with
+the same `$py`, `$ue`, `$stl` and `$run` as above.
+
+```powershell
+& $py -I scripts\check_unreal_stream.py --valinor --unreal $ue --edf-stl $stl --output "$run\hosted"
+```
+
+The bridge writes a new scratch project through the VALINOR project library.
+The check reopens its aircraft in SKYFALL's hosted Tk editor and runs Engine
+smoke while polling the editor. It requires the saved document ID, revision,
+input digest and project snapshot to remain intact. The Unreal probe compares
+the actual recording from this run. The editor is driven in process, so this
+does not check launcher registration or a signed installation.

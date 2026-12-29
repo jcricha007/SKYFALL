@@ -60,6 +60,7 @@ class Editor:
 
     def activate(self, name, document, design, geometry):
         panel = self.panel
+        self.app.configuration.use_session_runtime()
         path = self.working / bundle.NATIVE
         if document is None:
             self.working.mkdir()

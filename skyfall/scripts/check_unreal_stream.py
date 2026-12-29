@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,7 +29,83 @@ def verify(points, poses):
             raise ValueError(f"Actor transform, time or phase differs at sample {n}")
 
 
-def check(engine, folder, *, edf_stl=None):
+def hosted_flight(folder):
+    """Use the installed VALINOR library and SKYFALL hosted Tk editor on a new project."""
+    import tkinter as tk
+    from skyfall import aircraft_project as aircraft, valinor_bundle as bundle
+    from skyfall.desktop import Workbench
+    from skyfall.scenario import default_scenario
+    from skyfall.valinor import transfer
+    from skyfall.valinor_live import Editor
+
+    exchange = folder / "exchange"
+    exchange.mkdir()
+    native = exchange / bundle.NATIVE
+    project = exchange / "check.valinor"
+    doc = aircraft.create("EDF validation", default_scenario())
+    aircraft.save(native, doc)
+    saved = transfer("create", aircraft_file=native, output=project)
+    restored = exchange / "restored"
+    selected = transfer("extract", source=project, expected=saved["snapshot"],
+                        document=saved["document"], output=restored)
+    payload = bundle.pack_native(restored / bundle.NATIVE, exchange / "input.redpoint")
+    if selected != payload or selected["aircraft_id"] != doc["id"]:
+        raise ValueError("The VALINOR round trip changed the baseline aircraft")
+
+    old_runs = os.environ.get("SKYFALL_RUNS")
+    root = tk.Tk()
+    root.withdraw()
+    app = None
+    try:
+        os.environ["SKYFALL_RUNS"] = str(folder / "flights")
+        app = Workbench(root, hosted=True)
+        editor = Editor(app, exchange, exchange)
+
+        def request(action, **fields):
+            msg = dict(id=editor.request + 1, action=action, **fields)
+            return editor.handle(msg, lambda fn, *args: fn(*args))
+
+        request("open", name=doc["name"], sha256=payload["sha256"])
+        root.withdraw()
+        if request("poll")["dirty"]:
+            raise ValueError("The restored aircraft has pending edits")
+        app.smoke()
+        deadline = time.monotonic() + 55
+        polls = 0
+        while app.task_active:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Hosted flight exceeded 55 seconds")
+            if request("poll") != dict(dirty=True, save=False, close=False):
+                raise ValueError("Unexpected update during hosted flight")
+            polls += 1
+            root.update()
+            time.sleep(.04)
+        if not polls or request("freeze")["dirty"] or not request("quit")["quit"]:
+            raise ValueError("Hosted editor did not return to the saved aircraft")
+        run = app.last_run
+        binding = json.loads((run / "scenario.json").read_bytes())["aircraft_project_binding"]
+        if (binding["project_id"] != doc["id"] or binding["inputs_sha256"] != aircraft.binding(doc)
+                or binding["unsaved_changes"] or binding["project_revision"] != doc["revision"]
+                or transfer("list", source=project)["snapshot"] != saved["snapshot"]):
+            raise ValueError("Project identity, inputs or saved project changed during flight")
+        return run, dict(snapshot=saved["snapshot"], aircraft_id=doc["id"], active_polls=polls,
+                         project_unchanged=True, signed_tile_tested=False)
+    finally:
+        if old_runs is None:
+            os.environ.pop("SKYFALL_RUNS", None)
+        else:
+            os.environ["SKYFALL_RUNS"] = old_runs
+        if app is not None:
+            app.request_stop()
+            if app.thread:
+                app.thread.join(timeout=10)
+            app._project_close_accepted = True
+            app.close()
+        else:
+            root.destroy()
+
+
+def check(engine, folder, *, edf_stl=None, valinor=False):
     editor = engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
     if not editor.is_file():
         raise FileNotFoundError(editor)
@@ -66,20 +143,26 @@ def check(engine, folder, *, edf_stl=None):
                 if proc.poll() is not None or time.monotonic() > deadline:
                     raise RuntimeError(f"Unreal did not open UDP 9003. See {folder / 'console.log'}")
                 time.sleep(.2)
-            subprocess.run([sys.executable, "-I", "-B", "-m", "skyfall", "smoke",
-                            "--output", str(folder / "flight")], check=True, timeout=55)
+            if valinor:
+                run, hosted = hosted_flight(folder)
+            else:
+                run = folder / "flight"
+                subprocess.run([sys.executable, "-I", "-B", "-m", "skyfall", "smoke",
+                                "--output", str(run)], check=True, timeout=55)
             if proc.wait(timeout=90):
                 raise RuntimeError(f"Unreal commandlet failed. See {folder / 'console.log'}")
         finally:
             if proc.poll() is None:
                 proc.terminate()
                 proc.wait(timeout=20)
-    if json.loads((folder / "flight/run.json").read_bytes())["state"] != "engine-smoke-completed":
+    if json.loads((run / "run.json").read_bytes())["state"] != "engine-smoke-completed":
         raise ValueError("JSBSim did not complete")
     report = json.loads((folder / "unreal.json").read_bytes())
     points = report.pop("points")
-    poses = [json.loads(line) for line in (folder / "flight/poses.jsonl").read_bytes().splitlines()]
+    poses = [json.loads(line) for line in (run / "poses.jsonl").read_bytes().splitlines()]
     verify(points, poses)
+    if valinor:
+        report.update(valinor=hosted, recording=run.relative_to(folder).as_posix())
     if edf_stl:
         engine_log = (folder / "engine.log").read_text(encoding="utf8", errors="replace")
         if "LogD3D11RHI:" not in engine_log or report.get("depth", {}).get("visible_pixels", 0) < 100:
@@ -95,5 +178,6 @@ if __name__ == "__main__":
     parser.add_argument("--unreal", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--edf-stl", type=Path, help="Render the baseline EDF with D3D11 and verify depth.")
+    parser.add_argument("--valinor", action="store_true", help="Run the saved project through SKYFALL's hosted editor")
     args = parser.parse_args()
-    check(args.unreal.resolve(), args.output.resolve(), edf_stl=args.edf_stl)
+    check(args.unreal.resolve(), args.output.resolve(), edf_stl=args.edf_stl, valinor=args.valinor)
