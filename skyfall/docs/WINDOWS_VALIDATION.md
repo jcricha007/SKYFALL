@@ -10,8 +10,11 @@ SKYFALL changes developed against it. All tests ran locally on Windows x64.
 | Installed wheel | Python 3.12 loaded SKYFALL 0.1.0 and JSBSim 1.3.3. Dependency and distribution checks passed. |
 | Live Unreal 5.9 | 251 of 251 poses agreed over 5.004 simulated seconds. The offscreen editor loaded 214,436 EDF triangles. In the final 128 by 128 depth capture 645 pixels returned to background after removing the aircraft. |
 | VALINOR | The staged bridge used the installed project library. It saved a new document, reopened it and preserved the project digest across 120 polls and eight freeze/resume cycles. Median idle poll time was about 40 ms before avoiding redundant model generation and 18–19 ms afterward. These are local observations for the default aircraft. |
-| Live ArduPlane | Incomplete. The loader lacked `cyggcc_s-seh-1.dll` and `cygstdc++-6.dll`. Cygwin initialization was also denied in a separate process check. No real heartbeat or mission was observed. |
-| Native viewer and launcher | The reference viewer project was unavailable and the C++ build stopped at the missing .NET Framework SDK. The installed VALINOR catalog lacked a SKYFALL entry. The signed tile and production flight remain unverified. |
+| VALINOR native profile | The staged editor opened a saved project, resolved the local ArduPlane executable and built viewer, and omitted Unreal from Connect SITL. Both file digests and the editor's clean state were preserved. |
+| Live ArduPlane | The executable identified itself as 4.7.4-beta1. A standard desktop session recorded three disarmed heartbeats and 125 JSBSim samples over 2.067 seconds. Both processes exited with code zero. The recording digest and flight event journal matched. |
+| Native Unreal viewer | Built the JSBSim 1.3.3 plugin dependencies and UE 5.9 C++ viewer. Offscreen D3D11 replay of the 125 poses reached 2.067 seconds at 960 by 540. The viewer recorded 338 active frames with an 8.18 ms p95 actor tick interval. This measures actor timing, not GPU presentation. |
+| Simultaneous disarmed run | ArduPlane, JSBSim and the native C++ viewer passed together on the desktop. Five advancing heartbeats and 490 poses spanned 8.10 simulated seconds. All six status sends succeeded. The viewer recorded 656 active frames at 1600 by 900, covering 7.92 seconds. Its p95 actor tick interval was 18.13 ms and maximum pose age was 28.70 ms. Both passed the configured limits of 33.34 ms and 250 ms. |
+| Shutdown and limits | The journal and recording digests checked out. The bridge and controller returned zero. The supervisor terminated the viewer at the end of the check, so graceful viewer shutdown was not tested. The managed process still denied Cygwin named-object creation. Mission execution, Mission Planner telemetry and a signed VALINOR tile remain unverified. The installed VALINOR development catalogs contained no SKYFALL entry. The aircraft remains estimated and unvalidated. |
 
 ## Reproduce the checks
 
@@ -71,6 +74,33 @@ if ($LASTEXITCODE) { throw "SITL staging failed" }
 $env:SKYFALL_SITL = Join-Path $dest 'ArduPlane.exe'
 ```
 
+### Offline alternative for the December 9 build
+
+If individual DLL downloads are unavailable, put the December 9, 2026
+`ArduPlane.elf` from the stable directory and these Cygwin archives into
+one folder. Use Windows tar with XZ and Zstandard support.
+
+| Cygwin archive | Runtime |
+| --- | --- |
+| [cygwin-3.6.12-1-x86_64.tar.xz](https://cygwin.osuosl.org/x86_64/release/cygwin/cygwin-3.6.12-1-x86_64.tar.xz) | Cygwin |
+| [libintl8-1.0-1-x86_64.tar.xz](https://cygwin.osuosl.org/x86_64/release/gettext/libintl8/libintl8-1.0-1-x86_64.tar.xz) | Internationalization |
+| [libiconv2-1.19-2-x86_64.tar.xz](https://cygwin.osuosl.org/x86_64/release/libiconv/libiconv2/libiconv2-1.19-2-x86_64.tar.xz) | Character conversion |
+| [libgcc1-14.4.0-1-x86_64.tar.zst](https://cygwin.osuosl.org/x86_64/release/gcc/libgcc1/libgcc1-14.4.0-1-x86_64.tar.zst) | GCC |
+| [libstdc++6-14.4.0-1-x86_64.tar.zst](https://cygwin.osuosl.org/x86_64/release/gcc/libstdc++6/libstdc++6-14.4.0-1-x86_64.tar.zst) | C++ |
+
+```powershell
+& $py -I scripts\stage_arduplane.py --packages $localFolder --output $dest
+if ($LASTEXITCODE) { throw "SITL staging failed" }
+$env:SKYFALL_SITL = Join-Path $dest 'ArduPlane.exe'
+```
+
+This mode pins the tested executable by SHA-256 and checks each package
+against its Cygwin SHA-512 digest before reading the expected DLL. It will
+reject a newer executable. For a different release, use the full matching
+bundle from the vendor. On a fresh installation, choose
+`.runtime\native-windows\sitl` as the new destination for automatic
+discovery. The staging command never overwrites an existing installation.
+
 Staging records local SHA-256 digests in `receipt.json` and checks the
 Windows headers, ArduPlane identity and known adjacent dependencies. It
 does not execute the files or authenticate their publisher. Review the source
@@ -109,6 +139,32 @@ exit indicates failure. Startup errors such as missing adjacent libraries
 are recorded even if no flight session could be created. A passing result
 covers the controller connection only. Mission Planner and Unreal stay
 closed during this check.
+
+### Test the controller and native viewer together
+
+After activating a trusted native build with `Configure-NativeFlight.ps1`,
+run the following in an ordinary Windows PowerShell session from `skyfall/`.
+Keep the other simulator windows closed. If Cygwin reports Windows error
+`0xC0000022` for `NtCreateDirectoryObject` in an isolated session, use a
+normal desktop session and leave the security settings unchanged.
+
+```powershell
+$check = Join-Path $PWD (".runs\combined-" + [guid]::NewGuid().ToString("N"))
+& $py -I -B -m skyfall.sitl_check --sitl .\.runtime\native-windows\sitl\ArduPlane.exe --viewer-root . --output $check
+Get-Content -Raw (Join-Path $check "sitl-check.json")
+```
+
+This check uses the configured viewer with D3D11 and the local probe shader
+cache. It requires disarmed heartbeats over at least eight simulated seconds,
+status packets sent without errors and at least one second of advancing
+rendered time. The separate `viewer.status` field evaluates the timing
+budget. A connection pass alone does not certify performance.
+
+The native viewer can open both UDP ports while still preparing shaders.
+Instrumented sessions and replay wait for a complete frame entry before
+streaming poses. This takes up to ten minutes by default. Set
+`SKYFALL_VIEWER_TIMEOUT_S` to 1–1200 seconds to adjust the startup limit.
+Stop remains available while waiting.
 
 ## Check VALINOR
 

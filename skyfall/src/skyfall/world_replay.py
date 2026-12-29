@@ -152,7 +152,7 @@ def replay_in_viewer(recording, runtime, output, *, stop_event=None, callback=No
             meta['process'] = {'pid': proc.pid, 'argv': command}
             if on_viewer:meta['presentation']=on_viewer(proc,stop,window_receipt)
             emit('Opening Unreal replay using the saved run environment')
-            if not wait_for_viewer(proc, stop):
+            if not wait_for_viewer(proc, stop, frame_log=run / "viewer-frames.csv"):
                 meta['state'] = 'stopped'
                 return run
             def monitor():

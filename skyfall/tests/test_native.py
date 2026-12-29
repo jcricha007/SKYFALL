@@ -60,6 +60,23 @@ def test_standalone_runtime_and_explicit_skyfall_paths_take_priority(installatio
     assert paths["sitl"] == env["SKYFALL_SITL"] and paths["stl"] == env["SKYFALL_STL"]
 
 
+def test_local_jsbsim_project_requires_built_plugin_and_precedes_legacy(installation):
+    root, external, env = installation
+    local = root / ".runtime/jsbsim/UnrealEngine"
+    shutil.copytree(external.parent, local)
+    result = native.discover(root, environ=env)
+    assert Path(result["paths"]["uproject"]) == local / external.name
+    assert not result["ready"]
+    assert "JSBSimForUnreal.sln" in " ".join(result["problems"])
+    plugin = local / "Plugins/JSBSimFlightDynamicsModel"
+    put(plugin / "JSBSimFlightDynamicsModel.uplugin")
+    for file in ("Lib/JSBSim.dll", "Lib/JSBSim.lib", "Include/FGFDMExec.h"):
+        put(plugin / "Source/ThirdParty/JSBSim" / file)
+    assert native.discover(root, environ=env)["ready"]
+    env["SKYFALL_UPROJECT"] = str(external)
+    assert native.discover(root, environ=env)["paths"]["uproject"] == str(external)
+
+
 def test_detect_per_user_unreal_and_report_ambiguous_choices(installation):
     root, _, env = installation
     home = root / "user"
@@ -325,6 +342,20 @@ def test_windows_restricted_viewer_table_still_requires_a_bound_port(monkeypatch
         port = listener.getsockname()[1]
         assert session._viewer_ports_ready(viewer, (port,))
     assert not session._viewer_ports_ready(viewer, (port,))
+
+
+def test_instrumented_viewer_waits_for_actor_ticks_before_sending_poses(tmp_path, monkeypatch):
+    proc = SimpleNamespace(poll=lambda: None)
+    stop = threading.Event()
+    monkeypatch.setattr(session, "_viewer_ports_ready", lambda *_: True)
+    log = tmp_path / "viewer-frames.csv"
+    assert session.wait_for_viewer(proc, stop, timeout=0, frame_log=log)
+    for incomplete in (b"frame,frame_s\n", b"frame,frame_s\n0,0."):
+        log.write_bytes(incomplete)
+        with pytest.raises(TimeoutError, match="actor frame"):
+            session.wait_for_viewer(proc, stop, timeout=0, frame_log=log)
+    log.write_bytes(b"frame,frame_s\n0,0.016\n")
+    assert session.wait_for_viewer(proc, stop, timeout=0, frame_log=log)
 
 
 def test_viewer_readiness_is_cancellable_and_requires_listener():

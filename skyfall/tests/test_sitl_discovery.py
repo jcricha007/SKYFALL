@@ -49,6 +49,21 @@ def test_version_beats_copy_date_and_timestamp_breaks_ties(tmp_path):
     assert [c.version for c in result.candidates] == ["4.10.0", "4.10.0", "4.6.9"]
 
 
+def test_nested_cygwin_imports_must_be_present_before_launch(tmp_path):
+    from skyfall.sitl_discovery import missing_runtime_files
+    exe = binary(tmp_path)
+    with exe.open("ab") as stream:
+        stream.write(b"cygstdc++-6.dll\0")
+    (tmp_path / "cygstdc++-6.dll").write_bytes(b"MZ CYGINTL-8.DLL\0cygwin1.dll\0")
+    (tmp_path / "cygintl-8.dll").write_bytes(b"MZ cygiconv-2.dll\0cygstdc++-6.dll\0")
+    # An unrelated library is not part of this executable's dependency graph.
+    (tmp_path / "cyggcc_s-seh-1.dll").write_bytes(b"MZ cygatomic-1.dll\0")
+    assert missing_runtime_files(exe) == ["cygiconv-2.dll"]
+    assert scan([tmp_path]).selected is None
+    (tmp_path / "cygiconv-2.dll").write_bytes(b"MZ cygwin1.dll\0")
+    assert scan([tmp_path]).selected.path == str(exe.resolve())
+
+
 def test_release_orders_dev_beta_rc_and_unknown(tmp_path):
     for index, version in enumerate(("4.7.0-dev", "4.7.0-beta2", "4.7.0-rc1", "4.7.0", "unknown")):
         binary(tmp_path / str(index), version)
@@ -157,3 +172,46 @@ def test_sitl_check_requires_disarmed_heartbeats_and_advancing_poses():
     evidence.pose(SimpleNamespace(t=1.5))
     evidence.observe("HEARTBEAT", heartbeat)
     assert evidence.complete and evidence.stop.is_set()
+
+
+@pytest.mark.parametrize("value", ["0", "1201", "nan", "2.5"])
+def test_invalid_native_viewer_timeout_is_rejected(monkeypatch, value):
+    from skyfall.session import wait_for_viewer
+    monkeypatch.setenv("SKYFALL_VIEWER_TIMEOUT_S", value)
+    with pytest.raises(ValueError, match="SKYFALL_VIEWER_TIMEOUT_S"):
+        wait_for_viewer(None, threading.Event())
+
+
+def test_combined_check_keeps_ground_station_closed_and_requires_moving_frames(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from skyfall import sitl_check, viewer_metrics
+    exe = binary(tmp_path)
+    monkeypatch.setattr(sitl_check, "inspect_candidate", lambda p: SimpleNamespace(version="test"))
+    monkeypatch.setattr(sitl_check, "viewer_command", lambda root: ["test-viewer"])
+    monkeypatch.setattr(sitl_check, "inspect_flight_events", lambda run: {"consistent": True})
+    monkeypatch.setattr(sitl_check, "recording_digest", lambda *args: "test")
+
+    def connect(scenario, run, *, on_pose, on_observation, stop_event, connect_only, **kwargs):
+        assert connect_only and not kwargs.get("fly_mission")
+        assert scenario["mission_planner_command"] == []
+        assert scenario["viewer_command"] == ["test-viewer"]
+        assert scenario["viewer_status"] and scenario["require_viewer"]
+        for t in range(9):
+            assert not stop_event.is_set()
+            on_pose(SimpleNamespace(t=t))
+            on_observation("HEARTBEAT", dict(base_mode=0, type=1, autopilot=3))
+        assert stop_event.is_set()
+        run.mkdir()
+        meta = dict(mode="sitl-connect", state="stopped", report=dict(samples=90),
+                    sitl_link=dict(ready=True, pose_received=True, heartbeats=9),
+                    viewer_status=dict(sent=80, send_errors=0),
+                    processes={k: dict(exit_code=0) for k in ("bridge", "viewer", "sitl")},
+                    sitl_sha256=sitl_check.hashlib.sha256(exe.read_bytes()).hexdigest())
+        (run / "run.json").write_text(json.dumps(meta))
+
+    monkeypatch.setattr(sitl_check, "run_session", connect)
+    for span in (0, 7):
+        monkeypatch.setattr(viewer_metrics, "summarize", lambda path: dict(rendered_span_s=span))
+        receipt = sitl_check.check(exe, tmp_path / str(span), viewer_root=tmp_path)
+        assert receipt["passed"] is bool(span) and not receipt["mission_requested"]
