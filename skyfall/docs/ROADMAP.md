@@ -1,6 +1,6 @@
 # SKYFALL roadmap
 
-## Standalone build plan · 28 December 2026
+## Standalone build plan · 29 December 2026
 
 This plan covers the flight simulator in `jcricha007/SKYFALL`. The audit
 started with main at `53fe06e` and the Windows runtime work in
@@ -8,15 +8,16 @@ started with main at `53fe06e` and the Windows runtime work in
 The older entries below describe earlier builds. Repeat release checks on
 the exact revision intended for distribution.
 
-**Release decision** — Keep the combined Windows release on hold pending
-the full simulation and host checks. The disarmed desktop run established
-simultaneous ArduPlane, JSBSim and Unreal operation. Its event journal
-shows a forced viewer exit. The viewer buffered 120 frames per write, so
-that run cannot establish whether it retained the last partial batch.
+**Release decision** — Keep the combined Windows release on hold. The
+29 December desktop campaign passed scheduled Stop and both EDF flight
+profiles. All three live viewer exits were graceful. Replay reached the
+end of the recording but required a termination request. The two flights
+and replay exceeded the 250 ms maximum pose age. Repeat the full campaign
+on the updated supervisor before closing the native integration check.
 
 | Order | Work | Evidence required to close |
 | --- | --- | --- |
-| 1 | Retain the end of each recording | Two native replays passed with zero viewer exits, matching process IDs, complete frame sequences and released ports. The new checks reject stale receipts and forced exits. Repeat with live SITL in step 2. |
+| 1 | Retain the end of each recording | Stop and both live flights preserved complete frame sequences. Separate full-length replays of both recordings passed timing, final frame verification and clean exit on the revised supervisor. |
 | 2 | Run the [Windows acceptance sequence](WINDOWS_VALIDATION.md#run-the-stock-edf-simulation-campaign) | Use one clean revision and an unchanged runtime for scheduled Stop, two fresh automatic SITL flights and replay. Keep lifecycle, mission profile and timing verdicts separate. All three must pass. |
 | 3 | Verify recovery and visuals | Interrupt a viewer, test a dropped simulator link, restart immediately and compare the saved aircraft with the live and replay views. Inspect camera alignment, weather and presentation timing separately. |
 | 4 | Qualify the [VALINOR workbench](../integration/valinor/README.md) | Test project reopen, failed-save recovery, edits during upload, freeze/resume and Stop from the hosted editor. Repeat through a registered host tile when available. Local runtime paths must stay outside the project. |

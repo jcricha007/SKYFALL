@@ -5,6 +5,28 @@ import sys
 import uuid
 
 
+def print_viewer_details(result):
+    for name, check in result['viewer_lifecycle']['sessions'].items():
+        if check['status'] != 'passed':
+            print(f"{name} shutdown {check.get('shutdown') or 'unconfirmed'}, {check['error']}")
+    for name, report in result['viewer_timing']['measurements'].items():
+        if 'error' in report:
+            print(f"{name} timing unavailable, {report['error']}")
+            continue
+        if not report['active_frames']:
+            print(f"{name} has no active frames")
+            continue
+        stale = report['pose_age_diagnostics']
+        gap = report.get('pose_delivery', {}).get('max_pose_send_gap_s')
+        delivery = f", longest send gap {gap * 1000:.1f} ms" if isinstance(gap, (float, int)) else ""
+        print(f"{name} timing {report['status']}, p95 tick {report['frame_ms']['p95']:.2f} ms, "
+              f"peak pose age {report['pose_age_s']['max'] * 1000:.1f} ms{delivery}")
+        if stale['over_budget_frames']:
+            print(f"  Over budget on {stale['before_final_pose']} frames before the last pose "
+                  f"and {stale['at_final_pose']} at the last pose. "
+                  f"Worst at {stale['worst_at_rendered_s']:.3f} simulated seconds.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true',
@@ -31,6 +53,7 @@ def main():
     for key in ('status', 'integration_status', 'mission_status', 'viewer_lifecycle', 'viewer_timing'):
         entry = result[key]
         print(key, entry['status'] if isinstance(entry, dict) else entry)
+    print_viewer_details(result)
     return 0 if result['status'] == 'passed' else 1
 
 

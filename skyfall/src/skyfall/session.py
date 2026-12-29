@@ -222,21 +222,14 @@ def stop_process(proc, stop_file=None, on_action=None):
         proc.wait(timeout=5)
 
 
-def stop_viewer(proc, command, output, on_action=None):
-    """Ask an instrumented game to finish its frame log, then reap only this child."""
-    from .viewer_metrics import supports_shutdown, verify_shutdown
+def request_viewer_stop(proc, command, output):
+    """Signal this run's viewer without waiting for teardown or blocking the bridge."""
+    from .viewer_metrics import supports_shutdown
     frames = Path(output) / "viewer-frames.csv"
     request = frames.with_suffix(".csv.stop")
     receipt = frames.with_suffix(".csv.closed")
     supported = supports_shutdown(command)
     metrics = [arg for arg in command if arg.lower().split("=", 1)[0] == "-redpointmetrics"]
-    actions = []
-
-    def record(method):
-        actions.append(method)
-        if on_action:
-            on_action(method)
-
     if (supported and proc.poll() is None and frames.is_file() and not frames.is_symlink()
             and metrics == ["-RedpointMetrics=" + str(frames.resolve())]
             and not receipt.exists() and not receipt.is_symlink()):
@@ -244,9 +237,38 @@ def stop_viewer(proc, command, output, on_action=None):
             # Never overwrite an existing request, including a dangling link.
             with request.open("x", encoding="ascii") as stream:
                 stream.write("stop\n")
-            record("stop-file")
+            return supported, True
+        except OSError:
+            pass
+    return supported, False
+
+
+def stop_viewer(proc, command, output, on_action=None, *, pending=None):
+    """Reap only the owned viewer. EndPlay and process exit are separate events."""
+    from .viewer_metrics import verify_shutdown
+    frames = Path(output) / "viewer-frames.csv"
+    supported, requested = (request_viewer_stop(proc, command, output) if pending is None else pending)
+    actions = ["stop-file"] if requested else []
+
+    def record(method):
+        actions.append(method)
+        if on_action:
+            on_action(method)
+
+    if requested:
+        if pending is None and on_action:
+            on_action("stop-file")
+        try:
             proc.wait(timeout=12)
-        except (OSError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            # Unreal can finish the frame log well before Windows unloads the
+            # editor. Grant extra time only after checking the actual receipt.
+            try:
+                verify_shutdown(frames, proc.pid)
+                proc.wait(timeout=18)
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass
+        except OSError:
             pass
     stop_process(proc, on_action=record)
     code = proc.poll()
@@ -585,6 +607,17 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
         raise
     finally:
         stop_event.set()
+        # End rendering while telemetry is still flowing. Waiting for bridge
+        # teardown first leaves the actor ticking on a stale final pose.
+        pending_viewer = None
+        for name, child in processes:
+            if name == "viewer":
+                try:
+                    pending_viewer = request_viewer_stop(child, meta["processes"][name]["argv"], run)
+                    if pending_viewer[1]:
+                        stop_requested(name, child, "stop-file")
+                except Exception as exc:
+                    cleanup_errors.append(f"Viewer stop request: {exc}")
         if mission_thread: mission_thread.join(timeout=2)
         if monitor:
             meta["sitl_link"] = {"endpoint": "tcp:127.0.0.1:5763", "source": monitor.source,
@@ -612,7 +645,8 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
                 def record_stop(method, n=name, p=proc):
                     stop_requested(n, p, method)
                 if name == "viewer":
-                    meta["viewer_shutdown"] = stop_viewer(proc, meta["processes"][name]["argv"], run, record_stop)
+                    meta["viewer_shutdown"] = stop_viewer(proc, meta["processes"][name]["argv"], run,
+                                                          record_stop, pending=pending_viewer)
                 else:
                     stop_process(proc, stop_file=run / "stop.request" if proc is bridge else None,
                                  on_action=record_stop)

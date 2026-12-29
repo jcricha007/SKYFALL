@@ -109,10 +109,16 @@ def _trial_evidence(run, kind, triggered_at, error, profile, scenario, sitl_hash
     except OSError as exc:
         checks.append(_check("ports_released", False, str(exc)))
     assessment = assess_run(run, profile) if kind == "flight" else None
+    try:
+        bridge = _object(run / "bridge-result.json")
+    except (OSError, ValueError):
+        bridge = {}
     summary = {
         "state": saved["state"], "error": error, "integration_passed": all(c["passed"] for c in checks),
         "checks": checks, "recording": saved["recording"],
         "viewer_shutdown": viewer_shutdown,
+        "pose_delivery": {k: bridge[k] for k in ("max_pose_send_gap_s", "gap_after_pose_t",
+                                                 "max_servo_gap_s", "max_servo_wait_s") if k in bridge},
         "mission_planner_link": meta.get("mission_planner_link"),
         "processes": {name: {k: process.get(k) for k in
                       ("pid", "exit_code", "exit_context", "stop_requests")}

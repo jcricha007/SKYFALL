@@ -5,7 +5,7 @@ import subprocess
 import pytest
 
 from skyfall.native_acceptance import viewer_lifecycle
-from skyfall.session import stop_viewer
+from skyfall.session import request_viewer_stop, stop_viewer
 from skyfall.viewer_metrics import instrument, supports_shutdown, verify_shutdown
 
 
@@ -58,6 +58,45 @@ def test_stop_flushes_partial_block_and_journals_only_request(tmp_path):
     assert result == dict(supported=True, status='graceful', frames=125, exit_code=0,
                           stop_requests=['stop-file'])
     assert journal == ['stop-file'] and not proc.terminated
+
+
+def test_stop_before_bridge_drain_handles_exit_before_reap(tmp_path):
+    frames(tmp_path, 120)
+    proc = Viewer(tmp_path)
+    cmd = command(tmp_path)
+    pending = request_viewer_stop(proc, cmd, tmp_path)
+    assert pending == (True, True) and proc.poll() is None
+    proc.wait(timeout=1)
+    journal = ['stop-file']
+    result = stop_viewer(proc, cmd, tmp_path, journal.append, pending=pending)
+    assert result['status'] == 'graceful' and result['frames'] == 125
+    assert result['stop_requests'] == journal == ['stop-file']
+
+
+@pytest.mark.parametrize('mode', ['slow', 'hung', 'wrong-pid', 'mutated'])
+def test_extra_wait_requires_verified_receipt_and_final_recheck(tmp_path, mode):
+    waits = []
+    log = frames(tmp_path, 120)
+
+    class SlowExit(Viewer):
+        def wait(self, timeout):
+            if self.terminated:
+                return self.code
+            waits.append(timeout)
+            if len(waits) == 1:
+                ack = dict(pid=self.pid + int(mode == 'wrong-pid'), frames=120)
+                log.with_suffix('.csv.closed').write_text(json.dumps(ack))
+                raise subprocess.TimeoutExpired('viewer', timeout)
+            if mode == 'hung':
+                raise subprocess.TimeoutExpired('viewer', timeout)
+            if mode == 'mutated':
+                frames(tmp_path, 121)
+            self.code = 0
+            return self.code
+
+    result = stop_viewer(SlowExit(tmp_path), command(tmp_path), tmp_path)
+    assert waits == ([12] if mode == 'wrong-pid' else [12, 18])
+    assert result['status'] == {'slow': 'graceful', 'mutated': 'unconfirmed'}.get(mode, 'forced')
 
 
 @pytest.mark.parametrize('mode', ['timeout', 'missing', 'legacy', 'stale', 'existing', 'ambiguous', 'other', 'early'])

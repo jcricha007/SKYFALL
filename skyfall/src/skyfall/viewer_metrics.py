@@ -103,8 +103,15 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25):
             return values[lo]+(values[hi]-values[lo])*(x-lo) if values else None
         return dict(median=q(.5),p95=q(.95),p99=q(.99),max=max(values,default=None))
     f=stats(frames);a=stats(age);span=rendered[-1]-rendered[0] if rendered else 0
+    # Describe a stale final pose separately, but enforce the same maximum
+    # against every active frame, including the tail of the recording.
+    stale = sum(value > pose_age_budget_s for value in age)
+    tail = sum(value > pose_age_budget_s and t == rendered[-1] for value, t in zip(age, rendered))
+    worst = rendered[age.index(a['max'])] if age else None
     return dict(kind='redpoint-viewer-metrics',sha256=hashlib.sha256(raw).hexdigest(),frames=count,active_frames=len(frames),
         frame_ms=f,pose_age_s=a,buffer_lag_s=stats(lag),resolutions=sorted(resolutions),cameras=sorted(cameras),
+        pose_age_diagnostics=dict(over_budget_frames=stale, at_final_pose=tail,
+                                  before_final_pose=stale-tail, worst_at_rendered_s=worst),
         rendered_span_s=span,
         budgets=dict(p95_frame_ms=p95_budget_ms,max_pose_age_s=pose_age_budget_s,min_active_frames=120,min_rendered_span_s=1.),
         status='inconclusive' if len(frames)<120 or span<1. else 'passed' if f['p95']<=p95_budget_ms and a['max']<=pose_age_budget_s else 'failed',

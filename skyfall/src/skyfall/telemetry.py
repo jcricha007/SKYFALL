@@ -100,19 +100,43 @@ def replay(path, speed=1., callback=None, stop_event=None, viewer_port=9003, *, 
     if expected_sha256 is not None and pin != expected_sha256:
         raise ValueError("Replay recording changed after preflight")
     contract=SessionContract('replay',dict(recording_sha256=pin,speed=speed));contract.transition('running')
+    last_send = last_t = gap_at_t = None
+    max_gap_s = 0.
     try:
+        # Decode a bounded native recording before starting the playback clock.
+        # Keep streaming large recordings and retain the final on-disk check.
+        if viewer_port and expected_sha256 is not None and Path(path).stat().st_size <= 8 * 1024 * 1024:
+            digest = hashlib.sha256()
+            poses = []
+            for pose in read_poses(path, digest=digest):
+                if stop_event.is_set():
+                    poses = []
+                    break
+                poses.append(pose)
+            if not stop_event.is_set() and digest.hexdigest() != pin:
+                raise ValueError("Replay recording changed during preparation")
+        else:
+            poses = read_poses(path)
         with DatagramSender() as sock:
             wall0 = time.perf_counter()
             t0 = None
-            for pose in read_poses(path):
+            for pose in poses:
                 if t0 is None: t0 = pose.t
                 wait = (pose.t-t0)/speed - (time.perf_counter()-wall0)
                 if stop_event.wait(max(0, wait)): break
                 contract.sample(pose,contract.epoch)
-                if viewer_port: sock.sendto(pose.encode(), ("127.0.0.1", viewer_port))
+                if viewer_port:
+                    sock.sendto(pose.encode(), ("127.0.0.1", viewer_port))
+                    now = time.perf_counter()
+                    if last_send is not None and now - last_send > max_gap_s:
+                        max_gap_s, gap_at_t = now - last_send, last_t
+                    last_send, last_t = now, pose.t
                 if callback: callback(pose)
         with Path(path).open('rb') as stream:
             if hashlib.file_digest(stream,'sha256').hexdigest()!=pin:raise ValueError('Replay recording changed during playback')
         contract.transition('stopped' if stop_event.is_set() else 'completed')
     except BaseException as exc:contract.transition('failed',error=str(exc));raise
-    return contract.snapshot()
+    result = contract.snapshot()
+    if viewer_port:
+        result.update(max_pose_send_gap_s=max_gap_s, gap_after_pose_t=gap_at_t)
+    return result

@@ -16,6 +16,21 @@ def test_frames_resolve_quantiles_and_stale_pose_failures(tmp_path):
     with pytest.raises(ValueError):summarize(path)
 
 
+def test_delay_diagnostics_distinguish_midstream_and_last_pose_without_waiver(tmp_path):
+    path = tmp_path / 'frames.csv'
+    path.write_text('frame,frame_s,pose_age_s,buffer_lag_s,rendered_t,camera,width,height\n' +
+                    ''.join(f'{i},0.016,{0.3 if i == 30 else 0.4 if i >= 118 else 0},0.05,'
+                            f'{min(i,117)/60},2,1600,900\n' for i in range(120)))
+    result = summarize(path)
+    assert result['status'] == 'failed' and result['pose_age_s']['max'] == .4
+    assert result['pose_age_diagnostics'] == dict(over_budget_frames=3, at_final_pose=2,
+                                                  before_final_pose=1, worst_at_rendered_s=117/60)
+    path.write_text(path.read_text().replace('30,0.016,0.3,', '30,0.016,0.0,'))
+    tail = summarize(path)
+    assert tail['pose_age_diagnostics']['before_final_pose'] == 0
+    assert tail['status'] == 'failed'
+
+
 def test_invalid_input_leaves_output_available_for_retry(tmp_path, capsys):
     from skyfall.viewer_metrics import main
 

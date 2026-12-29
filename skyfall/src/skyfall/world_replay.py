@@ -170,7 +170,10 @@ def replay_in_viewer(recording, runtime, output, *, stop_event=None, callback=No
             thread = threading.Thread(target=monitor, daemon=True)
             thread.start()
             meta['state'] = 'replaying'
-            replay(recording, callback=callback, stop_event=stop, expected_sha256=pin)
+            playback = replay(recording, callback=callback, stop_event=stop, expected_sha256=pin)
+            if playback:
+                meta['pose_delivery'] = {key: playback.get(key) for key in
+                                         ('sequence', 'max_pose_send_gap_s', 'gap_after_pose_t')}
             if error: raise RuntimeError(error[0])
             meta['state'] = 'stopped' if stop.is_set() else 'completed'
     except BaseException as exc:

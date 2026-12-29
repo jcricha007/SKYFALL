@@ -222,8 +222,10 @@ def test_combined_check_keeps_ground_station_closed_and_requires_moving_frames(t
 
     monkeypatch.setattr(sitl_check, "run_session", connect)
     for span in (0, 7):
-        monkeypatch.setattr(viewer_metrics, "summarize", lambda path: dict(rendered_span_s=span, frames=125))
+        monkeypatch.setattr(viewer_metrics, "summarize", lambda path: dict(
+            rendered_span_s=span, frames=125, resolutions=[(1600, 900)]))
         receipt = sitl_check.check(exe, tmp_path / str(span), viewer_root=tmp_path)
+        assert receipt == json.loads((tmp_path / str(span) / "sitl-check.json").read_bytes())
         assert receipt["passed"] is (bool(span) and shutdown in ("legacy", "graceful")), receipt
         assert not receipt["mission_requested"]
         if shutdown in ("forced", "missing", "count-mismatch"):

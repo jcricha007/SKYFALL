@@ -28,13 +28,14 @@ def viewer_lifecycle(output, campaign, replay):
                 raise ValueError('Frame count changed after shutdown')
             checks[folder.name] = dict(status='passed', frames=count)
         except (OSError, ValueError) as exc:
-            checks[folder.name] = dict(status='failed', error=str(exc))
+            checks[folder.name] = dict(status='failed', error=str(exc),
+                                       shutdown=outcome.get('status') if isinstance(outcome, dict) else None)
     passed = ([t['kind'] for t in trials] == ['stop', 'flight', 'flight'] and len(checks) == 4
               and all(entry['status'] == 'passed' for entry in checks.values()))
     return dict(status='passed' if passed else 'failed', sessions=checks)
 
 
-def viewer_timing(output, campaign):
+def viewer_timing(output, campaign, replay=None):
     # A scheduled Stop can end before the minimum active measurement span.
     paths = [output / 'campaign' / t['run'] for t in campaign['trials'] if t['kind'] == 'flight']
     reports = {}
@@ -43,6 +44,11 @@ def viewer_timing(output, campaign):
             reports[folder.name] = summarize(folder / 'viewer-frames.csv')
         except (OSError, ValueError) as exc:
             reports[folder.name] = dict(status='inconclusive', error=str(exc))
+    for trial in campaign['trials']:
+        if trial['kind'] == 'flight' and trial.get('pose_delivery'):
+            reports[Path(trial['run']).name]['pose_delivery'] = trial['pose_delivery']
+    if replay and replay.get('pose_delivery'):
+        reports['replay']['pose_delivery'] = replay['pose_delivery']
     statuses = {report['status'] for report in reports.values()}
     passed = len(paths) == 2 and len(reports) == 3 and statuses == {'passed'}
     return dict(status='passed' if passed else 'failed' if 'failed' in statuses else 'inconclusive',
@@ -166,7 +172,7 @@ def run(scenario,source,output,*,profile=None,stop_event=None):
                       and result['unchanged_source'] and result['unchanged_runtime'])
         result['integration_status'] = 'passed' if integrated else 'incomplete'
         result['mission_status']=campaign['flight_profile_status']
-        result['viewer_timing'] = viewer_timing(output, campaign)
+        result['viewer_timing'] = viewer_timing(output, campaign, result.get('replay'))
         if (result['integration_status'] == 'passed' and campaign['accepted']
                 and result['viewer_timing']['status'] == 'passed'):
             result['status'] = 'passed'

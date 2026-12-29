@@ -64,7 +64,9 @@ def probe_command(root, saved):
     # Leave the flight profile and its normal renderer untouched.
     cache = owned(root, root / ".runtime/UnrealProbeDDC")
     cache.mkdir(exist_ok=True)
-    return [*saved["viewer_command"], "-d3d11", "-NoAnalytics", "-nosound", "-NoSplash",
+    # Limit the validation viewer to 60 Hz. The local SITL and JSBSim pair
+    # must also service the lockstep control loop on this machine.
+    return [*saved["viewer_command"], "-ExecCmds=t.MaxFPS 60", "-d3d11", "-NoAnalytics", "-nosound", "-NoSplash",
             "-NoP4", "-NoLiveCoding", "-NoZenAutoLaunch", "-ddc=(InstalledEnginePak,Local)",
             f"-LocalDataCachePath={cache}"]
 
@@ -112,8 +114,10 @@ def check(executable, output, *, viewer_root=None):
             from .viewer_metrics import clean_shutdown, summarize, supports_shutdown
             status = meta["viewer_status"]
             shutdown = meta.get("viewer_shutdown", {"status": "unconfirmed"})
-            result.update(viewer_status=status, viewer=summarize(run / "viewer-frames.csv"),
-                          viewer_shutdown=shutdown)
+            viewer = summarize(run / "viewer-frames.csv")
+            # Keep the Python receipt identical to its JSON representation.
+            viewer["resolutions"] = [list(size) for size in viewer.get("resolutions", [])]
+            result.update(viewer_status=status, viewer=viewer, viewer_shutdown=shutdown)
             if (shutdown.get("supported") or supports_shutdown(scenario["viewer_command"])) and not (
                     clean_shutdown(shutdown, meta["processes"]["viewer"])
                     and shutdown["frames"] == result["viewer"]["frames"]):
