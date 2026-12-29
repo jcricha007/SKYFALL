@@ -157,6 +157,15 @@ class Editor:
         self.frozen = self.close = False
         self.focus()
 
+    def capture_failed(self, action, requested_save):
+        # Packing happens off the Tk thread. Keep a Save clicked either before
+        # capture or while packing, without retrying a failed Close automatically.
+        if requested_save:
+            self.save = True
+            self.app.status.set("VALINOR save pending. SKYFALL could not prepare the project update.")
+        if action == "freeze":
+            self.resume()
+
     def disconnected(self):
         if not self.ready:
             self.app._project_close_accepted = True
@@ -226,8 +235,7 @@ class Editor:
             elif action != "poll":
                 aircraft.verify_assets(doc, self.working)
         except Exception:
-            if action == "freeze":
-                ui(self.resume)
+            ui(self.capture_failed, action, reply["save"])
             raise
         return reply
 

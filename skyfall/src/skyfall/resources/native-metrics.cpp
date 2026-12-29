@@ -10,9 +10,34 @@ void AOxcartPlane::FlushRedpointMetrics()
     RedpointMetricsBuffer.Empty();
 }
 
+void AOxcartPlane::FinishSkyfallMetrics()
+{
+    FlushRedpointMetrics();
+    if (!bSkyfallStopRequested || RedpointMetricsPath.IsEmpty()) return;
+    const FString Receipt = FString::Printf(TEXT("{\"pid\":%u,\"frames\":%d}"),
+        FPlatformProcess::GetCurrentProcessId(), RedpointMetricsCount);
+    if (!FFileHelper::SaveStringToFile(Receipt, *(RedpointMetricsPath + TEXT(".closed")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_NoReplaceExisting))
+    {
+        UE_LOG(LogTemp, Error, TEXT("SKYFALL: could not record viewer shutdown"));
+    }
+}
+
 void AOxcartPlane::RecordRedpointFrame(float Dt)
 {
     PublishRedpointWindow();
+    // The supervisor owns a fresh metrics path for each viewer. Never accept
+    // exit commands over the pose or status sockets.
+    const double Now = FPlatformTime::Seconds();
+    if (!RedpointMetricsPath.IsEmpty() && !bSkyfallStopRequested && Now >= SkyfallNextStopCheck)
+    {
+        SkyfallNextStopCheck = Now + 0.1;
+        if (FPaths::FileExists(RedpointMetricsPath + TEXT(".stop")))
+        {
+            bSkyfallStopRequested = true;
+            FPlatformMisc::RequestExit(false);
+        }
+    }
     if (RedpointMetricsPath.IsEmpty() || RedpointMetricsCount >= 2000000) return;
     int32 Width = 0, Height = 0;
     if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->GetViewportSize(Width, Height);

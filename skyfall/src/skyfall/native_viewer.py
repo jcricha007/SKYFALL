@@ -68,7 +68,7 @@ def install_overlay(project):
             text = replace_once(text, '\tApplyCamera(Dt);', '\tApplyCamera(Dt);\n\tRecordRedpointFrame(Dt);')
             text = replace_once(text, '\t\tSetActorLocation(HomeCm + S.P);', '\t\tRedpointRenderedTime = S.T;\n\t\tSetActorLocation(HomeCm + S.P);')
             text = replace_once(text, '\t\t\tS.Q = FQuat::Slerp(Buffer[i].Q, Buffer[i + 1].Q, A);', '\t\t\tS.Q = FQuat::Slerp(Buffer[i].Q, Buffer[i + 1].Q, A);\n\t\t\tS.T = FMath::Lerp(Buffer[i].T, Buffer[i + 1].T, A);')
-            text = replace_once(text, '\tSuper::EndPlay(Reason);', '\tFlushRedpointMetrics();\n\tSuper::EndPlay(Reason);')
+            text = replace_once(text, '\tSuper::EndPlay(Reason);', '\tFinishSkyfallMetrics();\n\tSuper::EndPlay(Reason);')
             text = replace_once(text, '\tSuper::BeginPlay();', '''\tSuper::BeginPlay();
 \tFParse::Value(FCommandLine::Get(), TEXT("RedpointMetrics="), RedpointMetricsPath);
 \tFParse::Value(FCommandLine::Get(), TEXT("RedpointWindowReceipt="), RedpointWindowReceiptPath);
@@ -168,7 +168,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1})+'\n')
 
 
 def install_cesium_overlay(project):
@@ -220,4 +220,4 @@ def install_cesium_overlay(project):
     config.parent.mkdir(exist_ok=True)
     with config.open('a', encoding='utf-8') as stream:
         stream.write('\n[/Script/Engine.RendererSettings]\nr.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange=True\n')
-    (Path(project) / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'cesium_version': '2.31.0', 'fidelity_version': 1, 'vulcan_visual_version': 1, 'weather_visuals_version': 3, 'window_receipt_version': 1}) + '\n')
+    (Path(project) / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'cesium_version': '2.31.0', 'fidelity_version': 1, 'vulcan_visual_version': 1, 'weather_visuals_version': 3, 'window_receipt_version': 1, 'shutdown_version': 1}) + '\n')

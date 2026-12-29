@@ -222,6 +222,46 @@ def stop_process(proc, stop_file=None, on_action=None):
         proc.wait(timeout=5)
 
 
+def stop_viewer(proc, command, output, on_action=None):
+    """Ask an instrumented game to finish its frame log, then reap only this child."""
+    from .viewer_metrics import supports_shutdown, verify_shutdown
+    frames = Path(output) / "viewer-frames.csv"
+    request = frames.with_suffix(".csv.stop")
+    receipt = frames.with_suffix(".csv.closed")
+    supported = supports_shutdown(command)
+    metrics = [arg for arg in command if arg.lower().split("=", 1)[0] == "-redpointmetrics"]
+    actions = []
+
+    def record(method):
+        actions.append(method)
+        if on_action:
+            on_action(method)
+
+    if (supported and proc.poll() is None and frames.is_file() and not frames.is_symlink()
+            and metrics == ["-RedpointMetrics=" + str(frames.resolve())]
+            and not receipt.exists() and not receipt.is_symlink()):
+        try:
+            # Never overwrite an existing request, including a dangling link.
+            with request.open("x", encoding="ascii") as stream:
+                stream.write("stop\n")
+            record("stop-file")
+            proc.wait(timeout=12)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    stop_process(proc, on_action=record)
+    code = proc.poll()
+    outcome = dict(supported=supported, exit_code=code, stop_requests=actions,
+                   status="forced" if "terminate" in actions else "unconfirmed")
+    if not actions:
+        outcome["status"] = "early-exit"
+    elif actions == ["stop-file"] and code == 0:
+        try:
+            outcome.update(frames=verify_shutdown(frames, proc.pid), status="graceful")
+        except (OSError, ValueError) as exc:
+            outcome["error"] = str(exc)
+    return outcome
+
+
 def report(run_dir):
     run = Path(run_dir)
     count, max_alt, max_speed, phases, duration = 0, None, None, set(), 0
@@ -569,8 +609,13 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
             try: observe_exit(name, proc, "before-cleanup")
             except Exception as exc: cleanup_errors.append(f"Exit event for {name}: {exc}")
             try:
-                stop_process(proc, stop_file=run / "stop.request" if proc is bridge else None,
-                             on_action=lambda method, n=name, p=proc: stop_requested(n, p, method))
+                def record_stop(method, n=name, p=proc):
+                    stop_requested(n, p, method)
+                if name == "viewer":
+                    meta["viewer_shutdown"] = stop_viewer(proc, meta["processes"][name]["argv"], run, record_stop)
+                else:
+                    stop_process(proc, stop_file=run / "stop.request" if proc is bridge else None,
+                                 on_action=record_stop)
                 code = observe_exit(name, proc, "cleanup")
                 # A failure already observed in flight is the primary error.
                 # Keep its finalized journal complete if cleanup itself succeeded.

@@ -189,6 +189,16 @@ def test_owned_viewer_and_gcs_are_required_when_configured(native_trials, tmp_pa
     assert "mission-planner" in result["trials"][1]["processes"]
 
 
+def test_capable_viewer_terminated_during_stop_blocks_flights(native_trials, tmp_path):
+    scenario = native_trials[0]
+    (tmp_path / "redpoint-viewer.json").write_text('{"shutdown_version":1}')
+    scenario.update(require_viewer=True, viewer_command=[scenario["sitl_executable"], str(tmp_path / "v.uproject")])
+    result = run_fixture(native_trials, tmp_path)
+    assert not result["accepted"] and len(result["trials"]) == 1
+    failed = [c["id"] for c in result["trials"][0]["checks"] if not c["passed"]]
+    assert failed == ["viewer_shutdown"]
+
+
 @pytest.mark.parametrize("damage", ["missing", "failed", "exit", "poses"])
 def test_failed_bridge_or_unpinned_recording_cannot_pass_cleanup(native_trials, tmp_path, damage):
     controls = native_trials[4]

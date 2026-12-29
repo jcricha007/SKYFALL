@@ -9,7 +9,7 @@ import threading
 from .model import write_json
 from .inspection import _object, _decode_object
 from .scenario import validate_scenario
-from .session import ports_available, stop_process, wait_for_viewer
+from .session import ports_available, stop_viewer, wait_for_viewer
 from .telemetry import read_poses, recording_digest, replay
 from .world import scene_document, validate_viewer, viewer_command, WorldStatus
 
@@ -182,7 +182,7 @@ def replay_in_viewer(recording, runtime, output, *, stop_event=None, callback=No
         late_error = error[0] if error else None
         if proc:
             actions = []
-            stop_process(proc, on_action=actions.append)
+            meta["viewer_shutdown"] = stop_viewer(proc, command, run, on_action=actions.append)
             code = proc.poll()
             # A viewer can exit after the final background poll. An empty list
             # means it ended without our shutdown request, even if its code is 0.

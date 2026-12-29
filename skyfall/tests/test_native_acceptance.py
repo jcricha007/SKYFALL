@@ -124,3 +124,48 @@ def test_compiled_viewer_is_required_and_fingerprinted(tmp_path,monkeypatch):
     dll.write_bytes(b'new adapter');after=n.runtime_identity(scenario)
     assert not before['issues'] and not after['issues']
     assert before['files']['unreal-viewer-module']!=after['files']['unreal-viewer-module']
+
+
+def test_active_demo_pins_mesh_and_map_and_leaves_saved_profile_alone(tmp_path, monkeypatch):
+    from skyfall import native, sitl_discovery
+    monkeypatch.setattr(n.shutil, 'which', lambda _: None)
+    monkeypatch.setattr(sitl_discovery, 'inspect_candidate', lambda _: None)
+    workspace = tmp_path / '.runtime/n-test'
+    viewer = workspace / 'viewer'
+    project = viewer / 'UEReferenceApp.uproject'
+    binary = viewer / 'Binaries/Win64/UnrealEditor-UEReferenceApp.dll'
+    startup = viewer / 'Content/Levels/StartupLevel.umap'
+    stl = tmp_path / 'demo plane.stl'
+    editor = tmp_path / 'UnrealEditor.exe'
+    sitl = tmp_path / 'ArduPlane.exe'
+    for path in (binary, startup, project, stl, editor, sitl):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'original')
+    (viewer / 'redpoint-viewer.json').write_text('{"schema_version":1,"shutdown_version":1}')
+    cmd = [str(editor), str(project), '/Game/Levels/StartupLevel?game=Demo', '-game', '-OxcartStl=' + str(stl)]
+    scenario = dict(default_scenario(), sitl_executable=str(sitl), viewer_command=cmd, viewer_status=True,
+                    require_viewer=True, mission_planner_command=[str(tmp_path / 'planner.exe')])
+    setup = workspace / 'setup.json'
+    paths = dict(stl=str(stl), sitl=str(sitl))
+    setup.write_text(json.dumps(dict(paths=paths, project=str(project), scenario=scenario,
+                                     source_hashes={k: native.digest(v) for k,v in paths.items()})))
+    saved = native.activate(tmp_path, setup)
+    pin = saved.read_bytes()
+    demo = n.configured_demo(tmp_path)
+    assert demo['mission_planner_command'] == [] and demo['sitl_executable'] == str(sitl)
+    assert '-d3d11' in demo['viewer_command'] and saved.read_bytes() == pin
+    before = n.runtime_identity(demo)
+    startup.write_bytes(b'new map')
+    stl.write_bytes(b'new geometry')
+    after = n.runtime_identity(demo)
+    for role in ('unreal-aircraft-stl', 'unreal-startup-map'):
+        assert before['files'][role] != after['files'][role]
+    with pytest.raises(ValueError, match='unreal-aircraft-stl'):
+        n.configured_demo(tmp_path)
+    stl.write_bytes(b'original')
+    binary.write_bytes(b'other viewer')
+    with pytest.raises(ValueError, match='unreal-viewer-module'):
+        n.configured_demo(tmp_path)
+    for extra in (['-oxcartstl'], ['-OxcartStl=relative.stl'], ['-OxcartStl=' + str(stl)] * 2):
+        assert n.runtime_identity(dict(viewer_command=cmd[:-1] + extra))['issues']
+    assert saved.read_bytes() == pin

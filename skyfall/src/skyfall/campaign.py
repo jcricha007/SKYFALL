@@ -73,6 +73,7 @@ def _trial_evidence(run, kind, triggered_at, error, profile, scenario, sitl_hash
         required.add("mission-planner")
     children = events["processes"]
     shutdown = bridge_shutdown(run, events)
+    viewer_shutdown = meta.get("viewer_shutdown")
     checks = [
         _check("supervisor_returned", error is None, error),
         _check("expected_state", saved["state"] == expected_state,
@@ -88,6 +89,12 @@ def _trial_evidence(run, kind, triggered_at, error, profile, scenario, sitl_hash
         _check("same_model", meta.get("model_sha256") == model_hash),
         _check("same_sitl_binary", meta.get("sitl_sha256") == sitl_hash),
     ]
+    if "viewer" in required:
+        from .viewer_metrics import clean_shutdown, supports_shutdown
+        if supports_shutdown(scenario.get("viewer_command", [])) or (
+                isinstance(viewer_shutdown, dict) and viewer_shutdown.get("supported")):
+            checks.append(_check("viewer_shutdown", clean_shutdown(viewer_shutdown, children.get("viewer")),
+                                 viewer_shutdown))
     if kind == "stop":
         checks.append(_check("scheduled_stop_reached", triggered_at is not None, triggered_at))
     else:
@@ -105,8 +112,10 @@ def _trial_evidence(run, kind, triggered_at, error, profile, scenario, sitl_hash
     summary = {
         "state": saved["state"], "error": error, "integration_passed": all(c["passed"] for c in checks),
         "checks": checks, "recording": saved["recording"],
+        "viewer_shutdown": viewer_shutdown,
+        "mission_planner_link": meta.get("mission_planner_link"),
         "processes": {name: {k: process.get(k) for k in
-                      ("exit_code", "exit_context", "stop_requests")}
+                      ("pid", "exit_code", "exit_context", "stop_requests")}
                       for name, process in children.items()},
         "event_count": events["event_count"], "stop_trigger_sim_time_s": triggered_at,
         "cleanup_verified": events["consistent"] and ports_released,
@@ -212,7 +221,8 @@ def run_campaign(scenario, output, repeats=2, stop_after_s=5., profile=None,
             "A lifecycle pass and normal disarm do not establish flight performance or model validity.",
             "Saved-file hashes establish consistency, not authenticity.",
             "Repeated metric ranges have no added acceptance tolerance or determinism claim.",
-            "Viewer startup/exit is checked; rendering, cameras and GCS connection are not observed.",
+            "Viewer lifecycle is checked. Mission Planner link records the last socket observation only. "
+            "Rendering, cameras and GCS telemetry require separate checks.",
             "SITL executable identity does not pin external DLLs, Unreal assets or the host installation.",
         ],
     }
