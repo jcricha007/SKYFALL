@@ -80,7 +80,10 @@ def discover(root, *, sitl=None, uproject=None, unreal=None, mission_planner=Non
         if len(header) != 84 or not struct.unpack("<I", header[80:84])[0] or model.stat().st_size != 84 + 50 * struct.unpack("<I", header[80:84])[0]:
             problems.append("stl: expected a binary STL, not a Git LFS pointer or incomplete file")
 
-    project_value = uproject or env.get("SKYFALL_UPROJECT") or env.get("OXCART_UPROJECT")
+    project_value = uproject or env.get("SKYFALL_UPROJECT")
+    local_project = root / ".runtime/jsbsim/UnrealEngine/UEReferenceApp.uproject"
+    if not project_value:
+        project_value = local_project if local_project.is_file() else env.get("OXCART_UPROJECT")
     if not project_value:
         # Known checkout locations only. Never crawl the user's drives or choose
         # arbitrarily between different prepared viewer projects.
@@ -105,6 +108,13 @@ def discover(root, *, sitl=None, uproject=None, unreal=None, mission_planner=Non
             problems.append("uproject: select the existing JSBSim UEReferenceApp.uproject")
         for relative in ("Source/UEReferenceApp/UEReferenceApp.Build.cs", "Content/Levels/StartupLevel.umap"):
             if not (project.parent / relative).is_file(): problems.append(f"uproject: missing {relative}")
+        plugin = project.parent / "Plugins/JSBSimFlightDynamicsModel"
+        if project == local_project or (plugin / "Source/ThirdParty/JSBSim.Build.cs").is_file():
+            required = ("JSBSimFlightDynamicsModel.uplugin", "Source/ThirdParty/JSBSim/Lib/JSBSim.dll",
+                        "Source/ThirdParty/JSBSim/Lib/JSBSim.lib", "Source/ThirdParty/JSBSim/Include/FGFDMExec.h")
+            missing = [name for name in required if not (plugin / name).is_file()]
+            if missing:
+                problems.append("uproject: build JSBSimForUnreal.sln in Release x64. Missing " + ", ".join(missing))
 
     engine = Path(unreal).expanduser().resolve() if unreal else None
     if engine is None:

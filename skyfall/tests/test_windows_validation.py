@@ -1,5 +1,6 @@
 """Offline checks of the validators. These fixtures never start a simulator."""
 from io import BytesIO
+import hashlib
 import json
 from pathlib import Path
 import runpy
@@ -74,3 +75,36 @@ def test_incomplete_bundle_never_activates(tmp_path, invalid):
     with pytest.raises(ValueError):
         sitl["stage"](tmp_path / "sitl", read)
     assert not list(tmp_path.iterdir())
+
+
+def test_package_staging_rejects_mixed_release_or_corrupt_archive(tmp_path, monkeypatch):
+    environment = sitl["offline_bundle"].__globals__
+    assert set(sitl["PACKAGES"]) == set(sitl["FILES"][1:])
+    data = fixture("ArduPlane.elf").read()
+    (tmp_path / "ArduPlane.elf").write_bytes(data)
+    read = sitl["offline_bundle"](tmp_path)
+    with pytest.raises(ValueError, match="matching"):
+        read("ArduPlane.elf")
+    monkeypatch.setitem(environment, "PLANE_SHA256", hashlib.sha256(data).hexdigest())
+    archive, _ = sitl["PACKAGES"]["cygwin1.dll"]
+    (tmp_path / archive).write_bytes(b"corrupt")
+    monkeypatch.setattr(sitl["subprocess"], "run", lambda *a, **k: pytest.fail("unverified archive"))
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        sitl["stage"](tmp_path / "bundle", read)
+    assert not (tmp_path / "bundle").exists()
+
+
+def test_package_reader_passes_only_verified_bytes_and_named_member(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    archive = b"test archive"
+    package = ("fixture.tar.xz", hashlib.sha512(archive).hexdigest())
+    monkeypatch.setitem(sitl["PACKAGES"], "cygwin1.dll", package)
+    (tmp_path / package[0]).write_bytes(archive)
+
+    def extract(command, **kwargs):
+        assert command[1:] == ["-xOf", "-", "usr/bin/cygwin1.dll"]
+        assert kwargs["input"] == archive and kwargs["check"]
+        return SimpleNamespace(stdout=b"library")
+
+    monkeypatch.setattr(sitl["subprocess"], "run", extract)
+    assert sitl["read_package"](tmp_path, "cygwin1.dll").read() == b"library"

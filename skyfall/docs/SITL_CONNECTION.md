@@ -65,7 +65,9 @@ does not download, update, build, or start ArduPilot.
 
 Candidates must contain an ArduPlane identity and a compatible native binary
 header. Windows excludes Linux/WSL binaries and Cygwin builds missing their
-adjacent `cygwin1.dll` or known Cygwin support libraries named in the binary.
+adjacent `cygwin1.dll` or known support libraries referenced by the executable
+or by its other adjacent Cygwin DLLs. See [Windows validation](WINDOWS_VALIDATION.md)
+for verified package staging and the disarmed connection and viewer checks.
 Linux checks the host architecture and execute permission.
 This locator currently supports Windows and Linux; other platforms retain Browse.
 These file checks do not replace an actual SITL launch/heartbeat check.

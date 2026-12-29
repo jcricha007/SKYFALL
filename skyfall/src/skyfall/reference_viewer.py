@@ -92,7 +92,7 @@ class ViewerSession:
             self.proc=subprocess.Popen(self.command,cwd=self.output,stdout=self.log,stderr=subprocess.STDOUT)
             self.receipt['pid']=self.proc.pid
             if self.on_viewer:self.receipt['presentation']=self.on_viewer(self.proc,self.stop,window_receipt)
-            if not wait_for_viewer(self.proc,self.stop):
+            if not wait_for_viewer(self.proc,self.stop,frame_log=self.output/'viewer-frames.csv'):
                 if self.stop.is_set(): raise InterruptedError('Viewer startup stopped')
                 raise RuntimeError('Reference viewer did not become ready')
             self.sender=DatagramSender()

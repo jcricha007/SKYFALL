@@ -20,27 +20,38 @@ CYGWIN_LIBRARIES = ("cygwin1.dll", "cyggcc_s-seh-1.dll", "cygstdc++-6.dll",
                     "cygintl-8.dll", "cygiconv-2.dll", "cygatomic-1.dll")
 
 
-def missing_runtime_files(path):
-    """Check names embedded by the Windows SITL build without loading its DLLs."""
-    path = Path(path)
+def _cygwin_references(path):
+    """Read known DLL name strings without loading or executing a Windows image."""
     if path.stat().st_size > MAX_BINARY_BYTES:
         raise ValueError("Executable exceeded inspection limit")
-    remaining = {name for name in CYGWIN_LIBRARIES if not (path.parent / name).is_file()}
-    if not remaining:
-        return []
     with path.open("rb") as stream:
         if stream.read(2) != b"MZ":
-            return []
-        missing = set()
+            return set()
+        references = set()
         tail = b""
         for _ in range(MAX_BINARY_BYTES // 65536):
             data = stream.read(65536)
             if not data:
                 break
             block = tail + data.lower()
-            missing.update(name for name in remaining if name.encode() + b"\0" in block)
+            references.update(name for name in CYGWIN_LIBRARIES if name.encode() + b"\0" in block)
             tail = block[-32:]
-        return sorted(missing)
+        return references
+
+
+def missing_runtime_files(path):
+    """Follow adjacent Cygwin imports, including libstdc++'s iconv and intl dependencies."""
+    path = Path(path)
+    present = {name for name in CYGWIN_LIBRARIES if (path.parent / name).is_file()}
+    if len(present) == len(CYGWIN_LIBRARIES):
+        return []
+    needed = set()
+    pending = [path]
+    while pending:
+        new = _cygwin_references(pending.pop()) - needed
+        needed.update(new)
+        pending.extend(path.parent / name for name in new & present)
+    return sorted(needed - present)
 
 
 @dataclass(frozen=True)

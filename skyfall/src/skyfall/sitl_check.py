@@ -8,7 +8,7 @@ import threading
 
 from .flight_events import inspect_flight_events
 from .model import write_json
-from .scenario import default_scenario
+from .scenario import default_scenario, load_scenario
 from .session import run_session
 from .sitl_discovery import inspect_candidate
 from .telemetry import recording_digest
@@ -17,8 +17,9 @@ from .telemetry import recording_digest
 class Evidence:
     """Require new simulation time between heartbeats on the same controller link."""
 
-    def __init__(self):
+    def __init__(self, min_span_s=1):
         self.stop = threading.Event()
+        self.min_span_s = min_span_s
         self.start = self.latest = self.previous = None
         self.advancing = 0
         self.complete = False
@@ -41,13 +42,30 @@ class Evidence:
             return
         self.previous = latest
         self.advancing += 1
-        if self.advancing >= 3 and latest - self.start >= 1:
+        if self.advancing >= 3 and latest - self.start >= self.min_span_s:
             self.complete = True
             self.stop.set()
 
 
-def check(executable, output):
-    """Run in a new output directory with no mission, viewer or ground station."""
+def viewer_command(root):
+    """Read only the viewer from an explicitly selected, activated local setup."""
+    from .native import owned
+    root = Path(root).resolve(strict=True)
+    pointer = json.loads(owned(root, root / ".runtime/native.json").read_bytes())
+    saved = load_scenario(owned(root, pointer["scenario"]))
+    if not saved.get("require_viewer") or not saved.get("viewer_status") or not saved.get("viewer_command"):
+        raise ValueError("Configure a native viewer with pose and status support first")
+    # Share the validated editor probe's shader cache for this bounded check.
+    # Leave the flight profile and its normal renderer untouched.
+    cache = owned(root, root / ".runtime/UnrealProbeDDC")
+    cache.mkdir(exist_ok=True)
+    return [*saved["viewer_command"], "-d3d11", "-NoAnalytics", "-nosound", "-NoSplash",
+            "-NoP4", "-NoLiveCoding", "-NoZenAutoLaunch", "-ddc=(InstalledEnginePak,Local)",
+            f"-LocalDataCachePath={cache}"]
+
+
+def check(executable, output, *, viewer_root=None):
+    """Run in a new output directory without a mission or ground station."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     result = dict(schema_version=1, passed=False, check="sitl-connect", mission_requested=False)
@@ -60,7 +78,11 @@ def check(executable, output):
         scenario = dict(default_scenario(), sitl_executable=str(exe), duration_s=30,
                         speedup=1, flight_mode="mission", mission_planner_command=[],
                         viewer_command=[], require_viewer=False, viewer_status=False)
-        evidence = Evidence()
+        expected = {"bridge", "sitl"}
+        if viewer_root is not None:
+            scenario.update(viewer_command=viewer_command(viewer_root), require_viewer=True, viewer_status=True)
+            expected.add("viewer")
+        evidence = Evidence(min_span_s=8 if viewer_root is not None else 1)
         run = output / "session"
         run_session(scenario, run, connect_only=True, stop_event=evidence.stop,
                     on_observation=evidence.observe, on_pose=evidence.pose,
@@ -73,7 +95,7 @@ def check(executable, output):
                 or result["heartbeats"] < 3 or result["samples"] < 3):
             raise RuntimeError("No sustained disarmed ArduPlane and JSBSim connection")
         if (meta["mode"] != "sitl-connect" or meta["state"] != "stopped" or "mission" in meta
-                or meta.get("cleanup_errors") or set(meta["processes"]) != {"bridge", "sitl"}
+                or meta.get("cleanup_errors") or set(meta["processes"]) != expected
                 or any(p["exit_code"] is None for p in meta["processes"].values())
                 or meta["sitl_sha256"] != result["sitl_sha256"]):
             raise RuntimeError("Unexpected session, executable or process cleanup")
@@ -81,6 +103,12 @@ def check(executable, output):
             raise RuntimeError("Inconsistent flight event journal")
         result["poses_sha256"] = recording_digest(run / "poses.jsonl", meta)
         result["observed_span_s"] = evidence.previous - evidence.start
+        if viewer_root is not None:
+            from .viewer_metrics import summarize
+            status = meta["viewer_status"]
+            result.update(viewer_status=status, viewer=summarize(run / "viewer-frames.csv"))
+            if status["send_errors"] or not status["sent"] or result["viewer"]["rendered_span_s"] < 1:
+                raise RuntimeError("Missing status stream or advancing Unreal frames")
         result["passed"] = True
     except Exception as exc:
         result["error"] = str(exc)
@@ -92,9 +120,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sitl", required=True, type=Path, help="Trusted local ArduPlane SITL executable")
     parser.add_argument("--output", required=True, type=Path, help="Fresh local folder")
+    parser.add_argument("--viewer-root", type=Path, help="Also start the viewer from this trusted SKYFALL runtime root")
     args = parser.parse_args()
     try:
-        receipt = check(args.sitl, args.output)
+        receipt = check(args.sitl, args.output, viewer_root=args.viewer_root)
     except OSError as exc:
         parser.error(str(exc))
     print(json.dumps(receipt, indent=2))

@@ -111,18 +111,39 @@ def _viewer_ports_ready(proc, ports):
     return True
 
 
-def wait_for_viewer(proc, stop_event, timeout=120, viewer_status=False):
-    """Wait for native pose/context listeners (not rendering validation)."""
+def wait_for_viewer(proc, stop_event, timeout=None, viewer_status=False, *, frame_log=None):
+    """Wait for the listeners and, for instrumented viewers, the first actor ticks."""
+    if timeout is None:
+        try:
+            timeout = int(os.environ.get("SKYFALL_VIEWER_TIMEOUT_S", "600" if frame_log else "120"))
+        except ValueError:
+            timeout = 0
+        if not 1 <= timeout <= 1200:
+            raise ValueError("SKYFALL_VIEWER_TIMEOUT_S must be a whole number from 1 to 1200")
     end = time.monotonic() + timeout
     ports_text = "9003 and 9006" if viewer_status else "9003"
     if sys.platform == 'win32' and getattr(proc, 'pid', None) and timeout > 0:
         # Leave startup clear of bind probes even when Windows denies table access.
         stop_event.wait(min(.25, timeout))
     while not stop_event.is_set():
-        if proc.poll() is not None: raise RuntimeError(f"Unreal exited before opening UDP {ports_text}; see viewer.log and the copied project's Saved/Logs")
+        if proc.poll() is not None: raise RuntimeError(f"Unreal exited before readiness on UDP {ports_text}; see viewer.log and the copied project's Saved/Logs")
         if _viewer_ports_ready(proc, (9003, 9006) if viewer_status else (9003,)):
-            return True
-        if time.monotonic() >= end: raise TimeoutError(f"Unreal did not open UDP {ports_text} within its startup timeout")
+            # The native overlay writes the header before binding its ports.
+            # Cold shader compilation can still stall the first frame for minutes.
+            # Older, uninstrumented viewers never create a metrics file.
+            if frame_log is None or not frame_log.is_file():
+                return True
+            try:
+                with frame_log.open("rb") as stream:
+                    stream.readline(512)
+                    if stream.readline(512).endswith(b"\n"):
+                        return True
+            except PermissionError:
+                pass  # A Windows writer can hold an exclusive handle during a flush.
+            if time.monotonic() >= end:
+                raise TimeoutError("Unreal opened its listeners but did not record an actor frame before timeout")
+        elif time.monotonic() >= end:
+            raise TimeoutError(f"Unreal did not open UDP {ports_text} within its startup timeout")
         stop_event.wait(.1)
     return False
 
@@ -361,7 +382,8 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
                 command.append(f"-RedpointSession={viewer_context.session_id}")
             viewer = spawn("viewer", command, run)
             event("Waiting for the native Unreal viewer to open UDP " + ("9003 and 9006" if context_enabled else "9003"))
-            if not wait_for_viewer(viewer, stop_event, viewer_status=context_enabled): return run
+            if not wait_for_viewer(viewer, stop_event, viewer_status=context_enabled,
+                                   frame_log=run / "viewer-frames.csv"): return run
             event("Unreal pose listener is ready")
         # The bridge already sends a copy to Unreal. Never echo it a second time.
         recorder = Recorder(run, pose_received, viewer_port=None)
@@ -406,6 +428,9 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
                   else "Local SITL process is ready.")
             if scenario.get("viewer_command") and viewer is None:
                 viewer = spawn("viewer", scenario["viewer_command"], run)
+            def observed(kind, fields):
+                if viewer_context: viewer_context.observe(kind, fields)
+                if on_observation: on_observation(kind, fields)
             if fly_mission:
                 from .mission import fly
                 director = None
@@ -417,9 +442,6 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
                     if viewer_context: viewer_context.uploaded()
                 def mission():
                     try:
-                        def observed(kind, fields):
-                            if viewer_context: viewer_context.observe(kind, fields)
-                            if on_observation: on_observation(kind, fields)
                         observation = {"on_observation": observed} if viewer_context or on_observation else {}
                         if director: observation["director"] = director
                         def record_event(kind, data):
@@ -438,7 +460,7 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
                 mission_thread.start()
             elif connect_only:
                 from .sitl_link import SitlMonitor
-                monitor = SitlMonitor(stop_event, journal.record, on_observation)
+                monitor = SitlMonitor(stop_event, journal.record, observed if viewer_context else on_observation)
                 event("Waiting for ArduPlane heartbeat and JSBSim telemetry")
             else: gcs_ready.set()
         meta["state"] = "running"

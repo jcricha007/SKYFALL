@@ -29,7 +29,8 @@ environment settings and the following default paths.
 - `$env:SKYFALL_SITL` or `.runtime/native-windows/sitl/ArduPlane.exe` with its adjacent Cygwin runtime.
 - `$env:SKYFALL_STL` or `.runtime/native-windows/assets/edf_demo_assembly.stl` in binary STL format.
 - `$env:SKYFALL_UPROJECT`, the already prepared JSBSim `UEReferenceApp.uproject`.
-  If unset, it checks a small list of conventional JSBSim checkout locations.
+  An explicit option or SKYFALL setting takes precedence. Next comes
+  `.runtime/jsbsim/UnrealEngine/UEReferenceApp.uproject` in this checkout.
 - Unreal under `Program Files/Epic Games` or the user's `Epic Games` folder, preferring the project's engine
   association. Multiple unmatched engines require an explicit selection.
 - Mission Planner under Program Files or Program Files (x86).
@@ -51,7 +52,7 @@ Use actual installed paths. An explicit `-Stl` is also supported. Other models
 need separate CG/mesh registration; selecting a different STL does not change
 the flight dynamics. All Cygwin DLLs required by the native executable must be
 present. Discovery checks for known adjacent Cygwin libraries referenced by
-the executable. Follow [Windows validation](WINDOWS_VALIDATION.md) to stage a
+the executable and its adjacent libraries. Follow [Windows validation](WINDOWS_VALIDATION.md) to stage a
 complete Windows bundle and test the connection before starting a flight.
 
 The scripts use the current checkout's `src` via a temporary process environment,
@@ -67,6 +68,31 @@ so setup cannot silently use an older installed SKYFALL adapter. The existing
     if ($LASTEXITCODE) { throw 'Installation failed.' }
 }
 ```
+
+### Prepare the reference project from JSBSim 1.3.3
+
+Use a fresh `.runtime/jsbsim` folder for the
+[upstream source](https://github.com/JSBSim-Team/jsbsim/tree/v1.3.3).
+From a Visual Studio 2022 Developer PowerShell with MSVC v143, a Windows SDK
+and the .NET Framework 4.8 SDK installed, run the following from `skyfall/`.
+If you already have a prepared viewer, skip this step.
+
+```powershell
+git clone --depth 1 --branch v1.3.3 https://github.com/JSBSim-Team/jsbsim.git .runtime\jsbsim
+if ($LASTEXITCODE) { throw "Cannot clone JSBSim into a fresh directory" }
+$revision = git -C .runtime\jsbsim rev-parse HEAD
+if ($revision -ne "66f7fafc07fe13e7ede9db20873030fed2881713") { throw "Unexpected JSBSim revision" }
+MSBuild.exe .runtime\jsbsim\JSBSimForUnreal.sln /p:Configuration=1_Release /p:Platform=x64 /m:1
+if ($LASTEXITCODE) { throw "JSBSim dependency build failed" }
+.\scripts\Configure-NativeFlight.ps1 -Check
+```
+
+This solution calls its release configuration `1_Release`. Its post-build
+step stages the DLL, import library, headers and model files inside the plugin.
+If compiler error C1902 occurs during this step, try `$env:_CL_ = '/Z7'`
+in a fresh Developer PowerShell for this build only. That places debug
+information in the object files. Close that shell before building the viewer.
+The SKYFALL adapter prepares a separate copy for UE 5.9.
 
 ## 2. Copy and build the existing viewer
 
