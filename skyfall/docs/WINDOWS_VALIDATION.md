@@ -14,7 +14,10 @@ SKYFALL changes developed against it. All tests ran locally on Windows x64.
 | Live ArduPlane | The executable identified itself as 4.7.4-beta1. A standard desktop session recorded three disarmed heartbeats and 125 JSBSim samples over 2.067 seconds. Both processes exited with code zero. The recording digest and flight event journal matched. |
 | Native Unreal viewer | Built the JSBSim 1.3.3 plugin dependencies and UE 5.9 C++ viewer. Offscreen D3D11 replay of the 125 poses reached 2.067 seconds at 960 by 540. The viewer recorded 338 active frames with an 8.18 ms p95 actor tick interval. This measures actor timing, not GPU presentation. |
 | Simultaneous disarmed run | ArduPlane, JSBSim and the native C++ viewer passed together on the desktop. Five advancing heartbeats and 490 poses spanned 8.10 simulated seconds. All six status sends succeeded. The viewer recorded 656 active frames at 1600 by 900, covering 7.92 seconds. Its p95 actor tick interval was 18.13 ms and maximum pose age was 28.70 ms. Both passed the configured limits of 33.34 ms and 250 ms. |
-| Shutdown and limits | The journal and recording digests checked out. The bridge and controller returned zero. The supervisor terminated the viewer at the end of the check, so graceful viewer shutdown was not tested. The managed process still denied Cygwin named-object creation. Mission execution, Mission Planner telemetry and a signed VALINOR tile remain unverified. The installed VALINOR development catalogs contained no SKYFALL entry. The aircraft remains estimated and unvalidated. |
+| Combined run shutdown | The journal and recording digests checked out. The bridge and controller returned zero. The old viewer was terminated with exit code one. |
+| Rebuilt viewer and restart | Two offscreen D3D11 replays of the same 490 poses at 1600 by 900 retained 1,298 and 1,294 frames. Both reported the matching PID, exited with code zero and released the ports. The final partial batches held 98 and 94 frames. The p95 actor tick intervals were 8.43 and 8.48 ms. Peak pose ages were 133.63 and 55.64 ms. The 19 listed runtime files matched before and after each replay. |
+| VALINOR retest | The staged editor resolved the rebuilt viewer, kept local commands out of the aircraft and reopened the same project without changing its digest. A new and a reopened document completed 120 polls and eight freeze/resume cycles. Injected packing and verification failures preserved an explicit Save request. |
+| Scope | Replay used the real Unreal viewer and the earlier desktop recording. The managed process denied Cygwin named-object creation. The full simulated campaign, Mission Planner telemetry and a signed VALINOR tile remain unverified. The installed VALINOR development catalogs contained no SKYFALL entry. The aircraft remains estimated and unvalidated. |
 
 ## Reproduce the checks
 
@@ -165,6 +168,51 @@ Instrumented sessions and replay wait for a complete frame entry before
 streaming poses. This takes up to ten minutes by default. Set
 `SKYFALL_VIEWER_TIMEOUT_S` to 1–1200 seconds to adjust the startup limit.
 Stop remains available while waiting.
+
+## Run the stock EDF simulation campaign
+
+Run from `skyfall/` in a clean git checkout. Use the local Python
+environment and the trusted active native setup. If the viewer predates
+shutdown receipts, rebuild it with
+`.\scripts\Configure-NativeFlight.ps1 -ReuseConfigured` first.
+The first command checks the runtime without launching a simulation.
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py -I -B .\scripts\check_simulated_missions.py
+if ($LASTEXITCODE) { throw "Simulation preflight failed" }
+```
+
+Close other simulator sessions before starting the campaign. This command
+executes simulated missions on the local ArduPlane process and leaves
+Mission Planner closed. It uses the stock EDF profile, the activated mesh
+and the D3D11 viewer settings from the combined check. It leaves saved
+projects and the active scenario unchanged.
+
+```powershell
+& $py -I -B .\scripts\check_simulated_missions.py --run
+```
+
+The script loads this checkout's source and prints the path to a new
+`.runs/acceptance-*/acceptance.json`. It verifies the configured SITL,
+viewer DLL and mesh against their activation hashes. During the campaign,
+it also checks the startup map, DLLs and other listed runtime files for
+changes. A scheduled Stop comes first, followed by two fresh simulated
+flights and a replay of the first flight. A lifecycle failure stops the
+sequence. Check the recorded failure before retrying in a new directory.
+
+| Report field | Required result |
+| --- | --- |
+| `viewer_lifecycle` | Four graceful exits with the correct PID and complete frame count. Any forced exit or missing receipt fails this check. |
+| `integration_status` | Consistent event journals, completed replay, released campaign ports and unchanged source and runtime inputs. |
+| `mission_status` | Both flights meet the existing profile checks, including the ordered route gates. |
+| `viewer_timing` | Both flights and replay meet the actor timing and pose-age budgets. The short Stop trial is excluded from timing. |
+
+The viewer checks a per-run stop file every 100 ms. It flushes the final
+frame batch in EndPlay and records the PID and count in
+`viewer-frames.csv.closed`. The supervisor waits up to 12 seconds before
+falling back to process termination. Older viewer builds remain usable
+for ordinary sessions. Full acceptance requires the updated overlay.
 
 ## Check VALINOR
 
