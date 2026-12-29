@@ -47,6 +47,7 @@ The installed host also needs the tool registered in its signed catalog.
 | Guide | Scope |
 | --- | --- |
 | [Flight manual](skyfall/README.md) | Setup, controllers, native runtimes, recording and review |
+| [Windows validation](skyfall/docs/WINDOWS_VALIDATION.md) | Check JSBSim, Unreal, ArduPlane and the VALINOR bridge separately |
 | [HELIX aircraft](skyfall/docs/LINKED_AIRFRAME.md) | Import geometry and check engineering inputs |
 | [VALINOR integration](skyfall/integration/valinor/README.md) | Project exchange and the live workbench |
 | [Migration and compatibility](skyfall/docs/SKYFALL_MIGRATION.md) | File formats, producer interfaces and legacy data |

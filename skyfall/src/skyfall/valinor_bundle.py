@@ -20,14 +20,18 @@ ASSET_LIMIT = 256 << 20
 NATIVE = "aircraft.skyfall.json"
 
 
+def check_portable_commands(scenario):
+    if any(scenario.get(k) for k in ("sitl_executable", "viewer_command", "mission_planner_command",
+                                     "require_viewer", "viewer_status")):
+        raise ValueError("Remove local SITL, viewer and planner commands from all scenarios before transfer.")
+
+
 def validate(document):
     doc = aircraft.validate(document)
     # A transferred file never gets to select a local executable or its arguments.
     scenarios = doc["scenarios"].values() if doc["schema_version"] == 2 else [doc["scenario"]]
     for s in scenarios:
-        if any(s.get(k) for k in ("sitl_executable", "viewer_command", "mission_planner_command",
-                                  "require_viewer", "viewer_status")):
-            raise ValueError("Remove local SITL, viewer and planner commands from all scenarios before transfer.")
+        check_portable_commands(s)
         bundle = s.get("engineering_inputs", {}).get("bundle")
         if bundle and bundle["configuration_id"] != aircraft.configuration_id(doc):
             raise ValueError("Review engineering inputs against the current design before transfer.")

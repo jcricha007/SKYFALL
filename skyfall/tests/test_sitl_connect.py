@@ -48,6 +48,54 @@ def test_connect_uses_active_installation_without_altering_native_flight(tmp_pat
         connect_scenario(original, tmp_path)
 
 
+def test_staged_launch_ignores_exchange_and_sibling_executables(tmp_path, monkeypatch):
+    from skyfall.sitl_link import local_sitl_scenario
+    profile = tmp_path / "skyfall"
+    profile.mkdir()
+    for name in ("software/Simulation/sitl", ".runtime/native-windows/sitl"):
+        folder = tmp_path / name
+        folder.mkdir(parents=True)
+        (folder / "ArduPlane.exe").touch()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SKYFALL_RUNTIME_ROOT", str(profile))
+    monkeypatch.delenv("SKYFALL_SITL", raising=False)
+    with pytest.raises(ValueError, match="Locate ArduPlane"):
+        local_sitl_scenario(default_scenario())
+
+
+def test_staged_launch_uses_local_runtime_only_on_a_copy(tmp_path, monkeypatch):
+    from skyfall.sitl_link import local_sitl_scenario
+    from skyfall.valinor_bundle import validate
+    from skyfall import aircraft_project
+    runtime = tmp_path / ".runtime/active"
+    runtime.mkdir(parents=True)
+    exe = runtime / "ArduPlane.exe"
+    exe.touch()
+    scenario = default_scenario()
+    original = json.dumps(scenario)
+    active = dict(scenario, sitl_executable=str(exe), viewer_command=["editor", "project"],
+                  viewer_status=True, require_viewer=True, mission_planner_command=[], duration_s=123)
+    path = runtime / "scenario.json"
+    path.write_text(json.dumps(active))
+    (runtime.parent / "native.json").write_text(json.dumps({"scenario": str(path)}))
+    monkeypatch.setenv("SKYFALL_RUNTIME_ROOT", str(tmp_path))
+    monkeypatch.delenv("SKYFALL_SITL", raising=False)
+    launched = local_sitl_scenario(scenario)
+    assert launched["viewer_command"] == active["viewer_command"]
+    assert launched["sitl_executable"] == str(exe) and launched["require_viewer"]
+    assert launched["duration_s"] == scenario["duration_s"]
+    assert not connect_scenario(scenario)["viewer_command"]
+    assert json.dumps(scenario) == original
+    validate(aircraft_project.create("Portable", scenario))
+    other = runtime / "another.exe"
+    other.touch()
+    monkeypatch.setenv("SKYFALL_SITL", str(other))
+    assert local_sitl_scenario(scenario)["sitl_executable"] == str(other)
+    monkeypatch.setenv("SKYFALL_RUNTIME_ROOT", "relative")
+    with pytest.raises(ValueError, match="absolute"):
+        local_sitl_scenario(scenario)
+
+
 def test_profile_targets_only_local_sitl_and_preserves_explicit_commands(tmp_path):
     exe = tmp_path / "a path with spaces/MissionPlanner.exe"
     for custom in ([str(exe), "-config", "mine.xml"], ["my-ground-station"]):
@@ -62,7 +110,7 @@ def test_profile_targets_only_local_sitl_and_preserves_explicit_commands(tmp_pat
 @pytest.mark.parametrize("vehicle,ending,udp_reset,planner_delay,extra_client", [
     (1, "operator", False, 0, False), (1, "duration", False, 6, False),
     (1, "duration", True, 0, False), (1, "duration", False, 0, True),
-    (2, "operator", False, 0, False),
+    (2, "operator", False, 0, False), (1, "probe", False, 0, False),
 ])
 def test_real_loopback_connect_observes_both_links_and_refuses_wrong_vehicle(tmp_path, monkeypatch, vehicle, ending, udp_reset, planner_delay, extra_client):
     # Substitute the two unavailable native executables only. Both ends of every
@@ -167,6 +215,18 @@ while True:
         return popen(argv, **kwargs)
     monkeypatch.setattr(session.subprocess, "Popen", launch)
     run = tmp_path / "flight"
+    if ending == "probe":
+        from skyfall import sitl_check
+        # The fixture is Python. Exercise the passive listener, recorder
+        # and shutdown without presenting this as a native runtime result.
+        monkeypatch.setattr(sitl_check, "inspect_candidate", lambda _: SimpleNamespace(version="fixture"))
+        result = sitl_check.check(sitl, run)
+        assert result["passed"], result
+        assert result["version"] == "fixture" and result["advancing_heartbeats"] >= 3
+        assert result["observed_span_s"] >= 1 and not result["mission_requested"]
+        assert json.loads((run / "sitl-check.json").read_bytes()) == result
+        assert not (run / "session/sitl/unexpected-controller-write").exists()
+        return
     config = dict(default_scenario(), sitl_executable=str(sitl), mission_planner_command=[str(planner)])
     if ending == "duration": config["duration_s"] = 5
     stop = threading.Event()

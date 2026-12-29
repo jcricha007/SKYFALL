@@ -112,6 +112,7 @@ class ScenarioEditor(ttk.Frame):
         self._scenario_revision = 0
         self._sitl_search = None
         self._sitl_timer = None
+        self.session_runtime = False
         self.loading = False
         self.dirty = False
         self.serialized = ""
@@ -173,9 +174,10 @@ class ScenarioEditor(ttk.Frame):
                       if choices else ttk.Entry(parent, textvariable=variable, width=20))
             widget.grid(row=row, column=1, sticky="ew", pady=5)
             self.field_widgets[key] = widget
-            variable.trace_add("write", self.changed)
             if key == "sitl":
                 variable.trace_add("write", self._invalidate_sitl_search)
+            else:
+                variable.trace_add("write", self.changed)
             return widget
 
         environment.columnconfigure(1, weight=1)
@@ -247,8 +249,9 @@ class ScenarioEditor(ttk.Frame):
         self.sitl_status = tk.StringVar(self, value="Locate selects the newest compatible installed ArduPlane build.")
         ttk.Label(weather, textvariable=self.sitl_status, style="Muted.TLabel", wraplength=350).grid(
             row=6, column=0, columnspan=2, sticky="w", pady=6)
-        ttk.Label(weather, text="Open your configured native scenario to retain Unreal and Mission Planner paths. Advanced JSON contains the full runtime commands and model overrides.",
-                  style="Muted.TLabel", wraplength=350).grid(row=7, column=0, columnspan=2, sticky="w", pady=8)
+        self.runtime_hint = ttk.Label(weather, style="Muted.TLabel", wraplength=350,
+            text="Open your configured native scenario to retain Unreal and Mission Planner paths. Advanced JSON contains the full runtime commands and model overrides.")
+        self.runtime_hint.grid(row=7, column=0, columnspan=2, sticky="w", pady=8)
         ttk.Button(body, text="Apply flight configuration", style="Accent.TButton", command=self.apply).grid(row=2, column=0, columnspan=2, sticky="e", padx=8, pady=10)
         ttk.Label(advanced, text="Edit the full scenario, then load JSON into the controls. Conflicting form/JSON edits are reported before flight.",
                   style="Muted.TLabel", padding=10).pack(anchor="w")
@@ -271,9 +274,30 @@ class ScenarioEditor(ttk.Frame):
         else: text = "Uses an AUTO launch to 110 m and a holding orbit. Pilot/show controls are on Flight. Allow at least 900 s for the full demo."
         self.mode_note.configure(text=text)
 
+    def use_session_runtime(self):
+        """Keep the local binary selection outside VALINOR aircraft and revisions."""
+        self.session_runtime = True
+        self.vars["sitl"].set("")
+        self.runtime_hint.configure(text="ArduPlane selection applies only to this session. Clear the field to use the local installation. VALINOR saves no executable paths.")
+
+    def for_launch(self, scenario):
+        if not self.session_runtime:
+            return scenario
+        from .valinor_bundle import check_portable_commands
+        check_portable_commands(scenario)
+        selected = self.vars["sitl"].get().strip()
+        if selected and (not Path(selected).is_absolute() or selected.startswith(("\\\\", "//"))):
+            raise ValueError("Choose an absolute local ArduPlane path for this session.")
+        return dict(scenario, sitl_executable=selected)
+
     def set(self, scenario):
+        if self.session_runtime:
+            from .valinor_bundle import check_portable_commands
+            check_portable_commands(scenario)
         self._scenario_revision += 1
         values, points = form_values(validate_scenario(scenario))
+        if self.session_runtime:
+            values.pop("sitl")
         self.initial_values = dict(values)
         self.loading = True
         try:
@@ -294,14 +318,25 @@ class ScenarioEditor(ttk.Frame):
                 self.field_widgets[key].configure(state="readonly" if scenario.get("aircraft_definition") else "normal")
         finally: self.loading = False
 
+    def matches_saved(self, scenario):
+        """Conservative idle check. Any form or raw JSON edit requires a full read."""
+        return (not self.dirty and self.editor.get("1.0", "end").strip() == self.serialized.strip()
+                and self.serialized == json.dumps(scenario, indent=2))
+
     def get(self):
         raw = self.editor.get("1.0", "end").strip()
         scenario = validate_scenario(json.loads(raw))
+        if self.session_runtime:
+            from .valinor_bundle import check_portable_commands
+            check_portable_commands(scenario)
         if self.dirty:
             if raw != self.serialized.strip():
                 raise ValueError("Both the form and JSON have edits. Load JSON into controls to use the JSON, or undo its edits before applying the form.")
             points = [[float(x) for x in self.waypoints.item(row, "values")] for row in self.waypoints.get_children()]
-            scenario = apply_values(scenario, {key: value.get() for key, value in self.vars.items()}, points)
+            values = {key: value.get() for key, value in self.vars.items()}
+            if self.session_runtime:
+                values["sitl"] = ""
+            scenario = apply_values(scenario, values, points)
         resolve(scenario)
         return scenario
 
@@ -370,6 +405,8 @@ class ScenarioEditor(ttk.Frame):
 
     def _invalidate_sitl_search(self, *_):
         self._scenario_revision += 1
+        if not self.session_runtime:
+            self.changed()
 
     def _poll_sitl_search(self):
         self._sitl_timer = None

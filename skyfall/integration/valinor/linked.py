@@ -10,6 +10,10 @@ if not (source / "skyfall/valinor_live.py").is_file():
 sys.path.insert(0, str(source))
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PYTHONPATH"] = str(source)
+# VALINOR's working directory is an exchange folder. Only a local operator
+# setting or the trusted tool package may supply runtime commands.
+if not os.environ.get("SKYFALL_RUNTIME_ROOT"):
+    os.environ["SKYFALL_RUNTIME_ROOT"] = str(here / "skyfall")
 
 if sys.argv[1:] == ["--workbench"]:
     from skyfall.valinor_live import run

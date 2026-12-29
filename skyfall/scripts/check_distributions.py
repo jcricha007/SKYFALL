@@ -19,6 +19,9 @@ HELPERS = (
     "scripts/Test-HelixFlightOwnership.ps1",
     "scripts/flight-ownership-checks.json",
     "scripts/check_mavforge_offline.py",
+    "scripts/check_unreal_stream.py",
+    "scripts/unreal_pose_probe.py",
+    "scripts/stage_arduplane.py",
 )
 
 

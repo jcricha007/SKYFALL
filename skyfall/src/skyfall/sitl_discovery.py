@@ -16,6 +16,31 @@ VERSION = re.compile(rb"ArduPlane\s+V?(\d+)\.(\d+)\.(\d+)(?:[-.]?(dev|beta|rc)(\
 SKIP = {".git", ".venv", "venv", "node_modules", "__pycache__", "site-packages",
         "content", "intermediate", "saved", "deriveddatacache", "logs", ".runs", "runs"}
 MAX_BINARY_BYTES = 128 * 1024 * 1024
+CYGWIN_LIBRARIES = ("cygwin1.dll", "cyggcc_s-seh-1.dll", "cygstdc++-6.dll",
+                    "cygintl-8.dll", "cygiconv-2.dll", "cygatomic-1.dll")
+
+
+def missing_runtime_files(path):
+    """Check names embedded by the Windows SITL build without loading its DLLs."""
+    path = Path(path)
+    if path.stat().st_size > MAX_BINARY_BYTES:
+        raise ValueError("Executable exceeded inspection limit")
+    remaining = {name for name in CYGWIN_LIBRARIES if not (path.parent / name).is_file()}
+    if not remaining:
+        return []
+    with path.open("rb") as stream:
+        if stream.read(2) != b"MZ":
+            return []
+        missing = set()
+        tail = b""
+        for _ in range(MAX_BINARY_BYTES // 65536):
+            data = stream.read(65536)
+            if not data:
+                break
+            block = tail + data.lower()
+            missing.update(name for name in remaining if name.encode() + b"\0" in block)
+            tail = block[-32:]
+        return sorted(missing)
 
 
 @dataclass(frozen=True)
@@ -45,6 +70,16 @@ def search_roots(current="", *, environ=None, home=None, cwd=None):
     for name in ("SKYFALL_SITL", "ARDUPILOT_HOME", "ARDUPILOT_ROOT", "SITL_EXECUTABLE"):
         if env.get(name):
             roots.append(Path(env[name]).expanduser())
+    if profile := env.get("SKYFALL_RUNTIME_ROOT"):
+        # The VALINOR working directory is a project exchange directory.
+        # Never crawl it, its parents or relative PATH entries for executables.
+        runtime = Path(profile) / ".runtime"
+        roots += [runtime / "native-windows/sitl", runtime]
+        for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            if env.get(key):
+                roots.append(Path(env[key]) / "Mission Planner/sitl")
+        return list(dict.fromkeys(p for p in roots if p.is_absolute()
+                                  and not str(p).startswith(("\\\\", "//"))))
     # PATH is checked directly, never crawled recursively.
     for value in env.get("PATH", "").split(os.pathsep):
         if value:
@@ -126,6 +161,8 @@ def inspect_candidate(path, *, target=None, machine=None, stop=None):
         raise ValueError("No ArduPlane identity in binary")
     if target == "win32" and cygwin and not (path.parent / "cygwin1.dll").is_file():
         raise ValueError("Missing adjacent cygwin1.dll")
+    if target == "win32" and cygwin and (missing := missing_runtime_files(path)):
+        raise ValueError("Missing adjacent " + ", ".join(missing))
     after = path.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError("Executable changed during search")
@@ -173,7 +210,7 @@ def discover(current="", *, roots=None, stop=None, target=None, machine=None,
                             incomplete = True
                             break
                         name = child.name.casefold()
-                        if name not in SKIP and not name.startswith(("unreal-", "jsbsim-", "cesium-")):
+                        if name not in SKIP and not name.startswith(("unreal-", "unrealprobeddc", "jsbsim-", "cesium-")):
                             stack.append((Path(child.path), depth + 1))
         except OSError:
             continue

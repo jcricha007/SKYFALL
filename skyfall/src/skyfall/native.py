@@ -68,6 +68,10 @@ def discover(root, *, sitl=None, uproject=None, unreal=None, mission_planner=Non
             if stream.read(2) != b"MZ": problems.append("sitl: expected the existing native Windows executable, not a Linux/WSL binary")
         if not (exe.parent / "cygwin1.dll").is_file():
             problems.append("sitl: cygwin1.dll is missing beside ArduPlane.exe; reuse the complete existing SITL installation")
+        else:
+            from .sitl_discovery import missing_runtime_files
+            if missing := missing_runtime_files(exe):
+                problems.append("sitl: missing beside ArduPlane.exe: " + ", ".join(missing))
 
     model = file("stl", stl or env.get("SKYFALL_STL") or local_input("assets/edf_demo_assembly.stl"))
     if model:
@@ -104,8 +108,11 @@ def discover(root, *, sitl=None, uproject=None, unreal=None, mission_planner=Non
 
     engine = Path(unreal).expanduser().resolve() if unreal else None
     if engine is None:
-        epic = Path(env.get("ProgramFiles", "C:/Program Files")) / "Epic Games"
-        found = sorted(p.resolve() for p in epic.glob("UE_*") if (p / "Engine/Binaries/Win64/UnrealEditor.exe").is_file())
+        bases = [Path(env.get("ProgramFiles", "C:/Program Files")) / "Epic Games"]
+        if env.get("USERPROFILE"):
+            bases.append(Path(env["USERPROFILE"]) / "Epic Games")
+        found = sorted({p.resolve() for epic in bases for p in epic.glob("UE_*")
+                        if (p / "Engine/Binaries/Win64/UnrealEditor.exe").is_file()})
         candidates["unreal"] = [str(p) for p in found]
         matches = [p for p in found if p.name == f"UE_{config.get('EngineAssociation', '')}"]
         if len(matches) == 1: engine = matches[0]
