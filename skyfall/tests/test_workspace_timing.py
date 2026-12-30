@@ -37,3 +37,19 @@ def test_workspace_windows_do_not_hide_stale_samples_or_mix_clocks(tmp_path):
     for bounds in [[0,241], [1,1], [True,2], [-1,4]]:
         with pytest.raises(ValueError):
             summarize(csv, frame_range=bounds)
+
+def test_mesh_receipt_is_not_a_frame_receipt(tmp_path):
+    from skyfall.workspace_viewer import frame_cursor, rendering_after
+    path = tmp_path/"frames.csv"
+    def packet(start,dt=.017,stamp=-1):
+        return "".join(f"{i},{dt},-1,-1,{stamp},0,760,445\n" for i in range(start,start+8))
+    assert not rendering_after(path,frame_cursor(path))
+    path.write_text(packet(0))
+    mark = frame_cursor(path)
+    assert not rendering_after(path,mark)
+    path.write_text(packet(0)+packet(8,.4))
+    assert not rendering_after(path,mark)
+    path.write_text(packet(0)+packet(8,stamp=5))
+    assert not rendering_after(path,mark)
+    path.write_text(packet(0)+packet(8))
+    assert rendering_after(path,mark)
