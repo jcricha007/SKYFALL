@@ -110,3 +110,54 @@ def test_invalid_calibration(field,value):
     m["plant"][field] = value
     with pytest.raises(ValueError):
         r.RotorFlight(m,h.GOVERNED)
+
+
+@pytest.mark.parametrize("rate", [200, 333, 400, 1000])
+def test_loopback_servo_clock_and_duplicate_frames(tmp_path,rate):
+    """Exercise the real UDP parser and response path with a synthetic local peer."""
+    import socket
+    import struct
+    from io import StringIO
+
+    observed = []
+    stop = threading.Event()
+    panel = SimpleNamespace(observe=lambda k,v:observed.append(k))
+    peer = HelicopterObserver(tmp_path,stop,panel,None,lambda line:None,tmp_path,feedback=True)
+    peer.receipts = StringIO()
+    peer.proc = SimpleNamespace(poll=lambda:None)
+    peer._poll = lambda:peer._observe("HEARTBEAT",dict(type=4,autopilot=3))
+    states = []
+    duration = .1
+    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as client, socket.socket(
+            socket.AF_INET,socket.SOCK_DGRAM) as server:
+        for sock in (server,client):
+            sock.bind(("127.0.0.1",0))
+            sock.settimeout(.5)
+        peer.sock = server
+        addr = server.getsockname()
+        def send(i):
+            pwm = [1700,1400,1400]+[1500]*13
+            client.sendto(struct.pack("<HHI16H",18458,rate,i,*pwm),addr)
+        # Queue one packet per exchange on the same thread. Frame zero is
+        # retransmitted once. Its reply must be byte-identical.
+        send(0)
+        original = peer.update
+        def update(flight):
+            last = client.recv(4096)
+            states.append(json.loads(last))
+            if peer.frame == 0:
+                send(0)
+            send(peer.frame+1)
+            original(flight)
+            if peer.frame == 1:
+                assert client.recv(4096)==last
+        peer.update = update
+        poses = []
+        r.simulate(model(),h.FEEDBACK,duration,tmp_path,stop,poses.append,realtime=False,link=peer)
+        states.append(json.loads(client.recv(4096)))
+    assert observed and len(states)==round(duration*rate)+1
+    assert len(peer.receipts.getvalue().splitlines())>=len(states)-1
+    assert all(b["timestamp"]-a["timestamp"]==pytest.approx(1/rate)
+               and b["position"]!=a["position"] for a,b in zip(states,states[1:]))
+    assert poses[-1].t==pytest.approx(round(duration*rate)/rate)
+    assert json.loads((tmp_path/"run.json").read_bytes())["integration_hz"]==rate

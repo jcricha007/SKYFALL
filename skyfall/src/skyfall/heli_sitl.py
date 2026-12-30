@@ -39,6 +39,7 @@ class HelicopterObserver:
         self.stack = ExitStack()
         self.frame = self.peer = self.rate = self.link = self.last = None
         self.timestamp = 0.
+        self.next_observation = 0.
         self.heartbeats = 0
 
     def __enter__(self):
@@ -172,8 +173,9 @@ class HelicopterObserver:
     def update(self, flight):
         while self.timestamp < self.origin + flight.time - 1e-8 and not self.stop.is_set():
             self._exchange(flight)
-        if self.frame is not None and round(flight.time*200)%10 == 0:
+        if self.frame is not None and flight.time >= self.next_observation:
             self._poll()
+            self.next_observation = flight.time + .05
 
     def __exit__(self, *args):
         self.stack.close()
