@@ -87,7 +87,9 @@ class Editor:
         self.focus()
 
     def busy(self):
-        return self.app.task_active or any(window.busy() for window in self.app.engineering_windows)
+        desk = getattr(self.app,"workspace",None)
+        return (self.app.task_active or bool(desk and desk.working) or
+                any(window.busy() for window in self.app.engineering_windows))
 
     def snapshot(self, *, skip_unchanged=False):
         if self.busy():
@@ -250,7 +252,7 @@ def run():
     root = tk.Tk()
     root.withdraw()
     app = Workbench(root, hosted=True)
-    app.flight_workspace().auto_samples = True
+    app.flight_workspace(start_viewer=False)
     events = queue.Queue()
     with TemporaryDirectory(prefix="skyfall-workbench-") as scratch:
         editor = Editor(app, Path.cwd(), scratch)

@@ -11,6 +11,7 @@ RESOURCES = (
     "skyfall/resources/workspace.cpp",
     "skyfall/resources/articulation.cpp",
     "skyfall/studies.py",
+    "skyfall/flight_assets.py",
     "skyfall/heli_dynamics.py",
     "skyfall/flight_workspace.py",
     "skyfall/rotary.py",
