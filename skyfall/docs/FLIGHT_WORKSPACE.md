@@ -37,6 +37,58 @@ already captured local snapshot. Reload the file to select the new revision.
 The workbench rechecks the frozen case, display bytes and CG on deployment.
 An interrupted viewer stops the flight. Use **Restart Unreal** to reconnect.
 
+## Fly with a TX16S
+
+**Freeflight** sends four local controls directly to JSBSim. It uses
+the selected fixed-wing aircraft and the embedded Unreal viewer. There is
+no transmitter output, mission upload, ArduPlane or Mission Planner session.
+The starting point is trimmed flight in still air 100 m above home. The
+Vulcan preset starts at 50 m/s. The HARDHOME frame stays at the field.
+
+1. On the TX16S, use a separate simulator model with internal and external
+   RF off. Assign four independent, unmixed outputs to channels 1–4 in any
+   order. Connect the USB data port with a data cable. Choose **USB Joystick
+   (HID)**. [EdgeTX Classic mode](https://manual.edgetx.org/color-radios/model-settings/model-setup/usb-joystick)
+   sends the model outputs as Windows joystick axes. Check `joy.cpl` if the
+   controller is missing or a stick does not move a separate axis.
+2. In **Flight setup**, choose **Fixed wing**, load Vulcan or your own model
+   and review any missing inputs and EDF estimates. Select **Freeflight**
+   in the header. Choose **USB radio**, then **Scan**. Select the radio if
+   more than one controller appears. The raw bars show Windows axis travel.
+3. Choose **Calibrate**. Hold each requested position while pressing
+   **Capture**. Start with steering centered and throttle low. With throttle
+   still low, move roll right then left, pitch back then forward, and yaw
+   right then left. Center the other controls between movements. Finish
+   with steering centered and throttle high. Check all four directions on
+   the display. Use **Save profile** to keep a new JSON file. **Load profile**
+   checks the slot and available axes. Recheck travel whenever you change
+   models, USB ports or controllers. Windows driver slots do not identify a
+   unique transmitter.
+4. Choose a response and duration. **Gentle**, **Normal** and **Full** limit
+   steering inputs to 25%, 55% and 100% respectively with a softer center.
+   Pitch is relative to trim. Throttle stays absolute. Accept any applicable
+   estimates and select **Build case**. Wait for Unreal, center steering and
+   match the dashed throttle target within five percentage points. It is
+   about 55% for the sample Vulcan. Select **Start flight**.
+5. **Pause** freezes simulation time. Loss of window focus, a disconnected
+   radio or a gap of over 350 ms in input updates also pauses the flight.
+   Reconnect the same radio and **Scan** if needed, center steering and
+   match the last throttle. Only **Resume** restores control. **Stop** also
+   works while paused. Ground contact ends the flight at the home plane.
+   Sustained large inputs can exceed the model's supported range. SKYFALL
+   stops with the specific model limit instead of extrapolating past it.
+
+**Keyboard** is an explicit alternative. The left and right arrows roll,
+up raises the nose, down lowers it, A and D yaw, and W and S change power.
+Keyboard starts at the trim target. Esc pauses while the panel has focus.
+Returning from a camera click requires **Resume** for keyboard control.
+
+**Replay last flight** plays the saved motion with pilot input disabled.
+**Open recording** shows the run folder. `controls.jsonl` records normalized
+stick values and applied commands at the pose timestamps (50 Hz). Physics
+runs at 250 Hz. `run.json` records the input type, response and pause count.
+The local model uses estimated data. No radio or aircraft is controlled.
+
 ## Install the HARDHOME frame
 
 Use **Fixed wing** and **Flight tools > Load HARDHOME launcher** after

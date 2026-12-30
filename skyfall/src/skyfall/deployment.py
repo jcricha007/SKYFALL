@@ -5,7 +5,7 @@ from contextlib import ExitStack
 from pathlib import Path
 import shutil
 
-from .flight_case import FIXED, MISSION, TRIM, FEEDBACK
+from .flight_case import FIXED, MISSION, TRIM, FREEFLIGHT, FEEDBACK
 from .model import write_json
 from .rotary import simulate
 from .session import run_session
@@ -13,8 +13,13 @@ from .sitl_link import local_sitl_scenario
 from .workspace_viewer import native_profile
 
 
-def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli=None):
+def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli=None, pilot=None):
     data = case.verify()
+    manual = data["profile"] == FREEFLIGHT
+    if manual != (pilot is not None) or (manual and (data["kind"] != FIXED or planner or heli)):
+        raise ValueError("Freeflight requires a local pilot and a fixed-wing Freeflight case.")
+    if manual and pilot.read() is None:
+        raise ValueError("Input paused before launch. Check controls and start again.")
     from .workspace_scene import geographic
     if geographic(data.get("scenario")):
         raise ValueError("Geographic missions require a matching Cesium viewer.")
@@ -46,10 +51,11 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
 
         try:
             if data["kind"] == FIXED:
-                if data["profile"] == TRIM:
+                if manual or data["profile"] == TRIM:
                     from .fixed_screen import fly
-                    emit(f"JSBSim trim at {data['trim']['speed_mps']:g} m/s, 100 m above home. No autopilot is connected.")
-                    return fly(data["scenario"], data["trim"], run, stop, receive_live)
+                    mode = f"Freeflight · {pilot.source}" if manual else "JSBSim trim"
+                    emit(f"{mode} at {data['trim']['speed_mps']:g} m/s, 100 m above home. No autopilot is connected.")
+                    return fly(data["scenario"], data["trim"], run, stop, receive_live, pilot=pilot)
                 # The native bridge owns the FDM. The desktop forwards the recorded
                 # pose to the private workspace listener without launching a second UE.
                 scenario = local_sitl_scenario(data["scenario"])
@@ -92,7 +98,7 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
 def save_workspace(run, case, data, viewer, generation, interval):
     shutil.copyfile(case.directory / "case.json", run / "flight-case.json")
     from .visual_identity import sha256
-    recordings = {name:sha256(run / name) for name in ("poses.jsonl", "rotor-loads.jsonl")
+    recordings = {name:sha256(run / name) for name in ("poses.jsonl", "rotor-loads.jsonl", "controls.jsonl")
                   if (run / name).is_file()}
     write_json(run / "workspace.json", dict(
         recordings=recordings,

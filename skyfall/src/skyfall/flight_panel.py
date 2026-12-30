@@ -91,7 +91,8 @@ class ArduPilotPanel(ttk.Frame):
         self.planner = self.handle = self.api = self.parent_hwnd = None
         top = ttk.Frame(self)
         top.pack(fill="x", pady=(0, 6))
-        ttk.Label(top, text="ArduPilot", font=(FONT, 13, "bold")).pack(side="left")
+        self.heading = ttk.Label(top, text="ArduPilot", font=(FONT, 13, "bold"))
+        self.heading.pack(side="left")
         ttk.Label(top, textvariable=self.link, style="Muted.TLabel").pack(side="left", padx=15)
         self.tabs = ttk.Button(top, text="Mission Planner", command=self.toggle)
         self.tabs.pack(side="right")
@@ -114,9 +115,11 @@ class ArduPilotPanel(ttk.Frame):
 
     def reset(self, vehicle):
         self.vehicle = vehicle
+        self.heading.configure(text="Instruments" if vehicle == "Freeflight" else "ArduPilot")
         self.seen = None
         self.mode = "Waiting for heartbeat"
         self.message.set("Simulated attitude and motion only. No autopilot connected." if vehicle == "Physics"
+                         else "Direct JSBSim controls. No autopilot connected." if vehicle == "Freeflight"
                          else "Recorded poses only. No live autopilot connection." if vehicle == "Replay"
                          else "Helicopter observer only. Servo outputs have no control authority." if vehicle == "ArduHeli"
                          else "Simulation telemetry appears here on deployment.")
@@ -169,7 +172,7 @@ class ArduPilotPanel(ttk.Frame):
             if kind == "planner":
                 self.planner = fields
                 self.dock_deadline = time.monotonic()+60
-            elif self.vehicle == "Replay":
+            elif self.vehicle in ("Replay", "Freeflight"):
                 continue
             elif kind == "HEARTBEAT":
                 from pymavlink import mavutil
@@ -199,8 +202,12 @@ class ArduPilotPanel(ttk.Frame):
                 except (OSError, RuntimeError) as exc:
                     self.clear_host()
                     self.message.set("Using flight instruments. " + str(exc))
-        if not active:
+        if not active and self.vehicle == "Freeflight":
+            state = "Session ended" if pose else "Standby"
+        elif not active:
             state = "Offline" if self.seen is None else "Session ended"
+        elif self.vehicle == "Freeflight":
+            state = "Manual controls"
         elif self.vehicle == "Replay":
             state = "Saved recording"
         elif self.seen is None:
