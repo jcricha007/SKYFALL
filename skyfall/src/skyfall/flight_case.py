@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
 from . import aircraft_definition, aircraft_project, helix_exchange, helix_properties, rotary
+from .heli_dynamics import FEEDBACK, GOVERNED, SCHEMA, validate_plant
 from .airframe_link import load_pair
 from .engineering_inputs import compile_inputs
 from .flight_cad import dragonfly_cad, dragonfly_handoff, helix_cad, pin, read_mesh, validate_mesh
@@ -21,7 +22,7 @@ MISSION = "ArduPlane mission"
 CHECK = "SITL connection"
 TRIM = "JSBSim trim flight"
 FIXED_PROFILES = (TRIM, MISSION, CHECK)
-ROTOR_PROFILES = (rotary.ASSISTED, rotary.CLIMB, rotary.RELEASE)
+ROTOR_PROFILES = (rotary.ASSISTED, rotary.CLIMB, rotary.RELEASE, GOVERNED, FEEDBACK)
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,10 @@ class Draft:
             raise ValueError("Expected a producer JSON object.")
         result = deepcopy(self)
         if self.kind == ROTARY:
-            if data.get("format") in ("dragonfly.mass-report/1", "dragonfly.mass-report/2"):
+            if data.get("schema") == SCHEMA:
+                rotary.validate(result.rotor)
+                result.rotor["plant"] = validate_plant(data, result.rotor)
+            elif data.get("format") in ("dragonfly.mass-report/1", "dragonfly.mass-report/2"):
                 if data.get("complete") is not True or data["assigned"] != data["count"]:
                     raise ValueError("Incomplete DRAGONFLY mass ledger. A subtotal cannot replace total mass.")
                 if result.rotor.get("inertia_frd_kg_m2") is not None:
@@ -209,7 +213,15 @@ class Draft:
                 add(role.title()+" ESC", drive.get("esc") or "Not supplied", origin,
                     "Reference" if drive.get("esc") else "Advisory")
             add("Air density · kg/m³", m.get("map_density_kg_m3"), maps)
-            add("Drive limits", "Not modeled", "SKYFALL", "Advisory")
+            plant = m.get("plant")
+            if plant:
+                validate_plant(plant, m)
+                add("Drive limits", "Governed profiles", plant["source"], "Estimated")
+                for role in ("main", "tail"):
+                    add(role.title()+" axial maps", len(plant[role].get("axial", []))+1,
+                        "Axial velocity" if "axial" in plant[role] else "Hover only", "Advisory")
+            else:
+                add("Drive limits", "Not modeled", "SKYFALL", "Advisory")
             return rows
         d = aircraft_definition.capture(self.scenario)
         mass = d["mass"]
@@ -420,6 +432,8 @@ def build(draft, directory, profile, duration, *, allow_estimates=False, observe
     else:
         scenario = None
         number(duration, "Duration", .1, 300)
+        if profile == FEEDBACK and not observe_heli:
+            raise ValueError("ArduHeli servo feedback requires a live SITL session.")
         rotary.RotorFlight(draft.rotor, profile)
     data = dict(schema="skyfall-flight-case/1", aircraft=draft.name, kind=draft.kind,
                 mesh_sha256=pin(validate_mesh(draft.mesh)), cg_mm=draft.selection()[1],
