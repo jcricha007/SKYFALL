@@ -1,6 +1,7 @@
 """Tk-only presentation for the desktop's bounded read-only pose feed."""
 import json
 import time
+from .branding import NAVY, ACCENT, TEXT
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
@@ -42,7 +43,7 @@ class LiveCockpit:
             panel.columnconfigure(index%3, weight=1)
             value = tk.StringVar(value='UNAVAILABLE'); self.readouts[label] = value
             ttk.Label(box, textvariable=value, font=('Consolas', 12), wraplength=270).pack(padx=8, pady=8)
-        self.indicators = tk.Canvas(self.window, height=100, bg='#182332', highlightthickness=0)
+        self.indicators = tk.Canvas(self.window, height=100, bg=NAVY, highlightthickness=0)
         self.indicators.pack(fill='x', padx=12)
         self.nav_text = tk.StringVar(value='NAV / ADF / GPS: UNAVAILABLE')
         ttk.Label(self.window, textvariable=self.nav_text, font=('Consolas', 11), wraplength=870).pack(fill='x', padx=12, pady=8)
@@ -100,9 +101,9 @@ class LiveCockpit:
                 self.indicators.create_line(x+tick*dot_spacing, 48, x+tick*dot_spacing, 56, fill='gray')
             if valid and value is not None:
                 px = x+value*dot_spacing
-                self.indicators.create_line(px, 32, px, 74, fill='#65e8c2', width=3)
+                self.indicators.create_line(px, 32, px, 74, fill=ACCENT, width=3)
             else:
-                self.indicators.create_text(x, 82, text='FLAG / UNAVAILABLE', fill='#f2be66')
+                self.indicators.create_text(x, 82, text='FLAG / UNAVAILABLE', fill=TEXT)
         self.nav_text.set(
             f"NAV {nav.get('ident') or '—'} {'VALID' if nav['valid'] else 'FLAG'} "
             f"{nav.get('to_from') or ''} · DME {fmt(nav['dme_nm'], ' NM')}"+

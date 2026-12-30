@@ -9,6 +9,7 @@ import threading
 import time
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
+from .branding import ACCENT, SKY, GROUND, GRID
 from .cli import run_path
 from .inspection import inspect_run
 from .assessment import assess_run, load_profile
@@ -21,7 +22,7 @@ from .telemetry import replay
 from .flight_modes import MODES, MANEUVERS, PilotCommands
 from .scenario_ui import ScenarioEditor
 from .reference_flight_ui import CONFIGURED_AIRCRAFT, AIRCRAFT_LABELS, ReferenceFlightSetup
-from .theme import BG, PANEL, INSET, TEXT, MUTED, RED, TEAL, LINE, FONT, apply_theme, text_area
+from .theme import BG, PANEL, INSET, TEXT, MUTED, LINE, FONT, apply_theme, text_area
 
 EMPTY_METRICS = "SIM   — s       AIRSPEED   — m/s       HEIGHT / HOME   — m       PHASE   —"
 HISTORY_LIMIT = 5000
@@ -79,15 +80,25 @@ class Workbench:
         self.throttle = tk.DoubleVar(root, value=.55)
         self.control_status = tk.StringVar(root, value="Manual input inactive")
         self.buttons = []
-        shell = self.shell = ttk.Frame(root); shell.pack(fill="both", expand=True)
+        # Keep every editor inside its scrolling canvas. A root-level child
+        # placed inside a descendant can be obscured by the later viewer split.
+        self.shell = ttk.Frame(root)
+        self.shell.pack(fill="both", expand=True)
+        self.editor_canvas = tk.Canvas(self.shell, bg=BG, bd=0, highlightthickness=0)
+        self.editor_canvas.pack(fill="both", expand=True)
+        shell = self.editor_body = ttk.Frame(self.editor_canvas)
+        shell.pack(fill="both", expand=True)
         self.workspace = None
-        rail = ttk.Frame(shell, width=190); rail.pack(side="left", fill="y")
+        from tkinter.font import Font
+        nav_width = Font(root=root, font=(FONT, 10, "bold")).measure("Airframe & Geometry") + 54
+        rail = ttk.Frame(shell, width=max(190, nav_width))
+        rail.pack(side="left", fill="y")
         rail.pack_propagate(False)
         from .branding import LOGO_BACKGROUND, window_logo
         self.brand_image = window_logo(root, 96, 96)
         tk.Label(rail, image=self.brand_image, text="SKYFALL", bg=LOGO_BACKGROUND, fg=TEXT,
                  font=(FONT, 16, "bold"), bd=0, pady=10).pack(fill="x", pady=(0, 12))
-        ttk.Label(rail, text="SIMULATION WORKSPACE", style="Muted.TLabel", font=(FONT, 8)).pack(anchor="w", padx=22, pady=(0, 24))
+        ttk.Label(rail, text="WORKSPACE", style="Muted.TLabel", font=(FONT, 8, "bold")).pack(anchor="w", padx=22, pady=(0, 18))
         self.pages, self.nav_buttons = {}, {}
         for key, label in (("airframe", "Airframe & Geometry"), ("sources", "Input status"),
                            ("flight", "Flight"), ("aircraft", "Aircraft"), ("cockpit", "Cockpit"),
@@ -97,7 +108,7 @@ class Workbench:
         ttk.Frame(rail).pack(fill="both", expand=True)
         ttk.Separator(rail).pack(fill="x", padx=20, pady=14)
         ttk.Label(rail, text="MODEL STATUS", style="Muted.TLabel", font=(FONT, 8)).pack(anchor="w", padx=22)
-        tk.Label(rail, text="Estimated /\nunvalidated", bg=BG, fg="#e7b676", font=(FONT, 9), justify="left", pady=8).pack(anchor="w", padx=22)
+        tk.Label(rail, text="Estimated /\nunvalidated", bg=BG, fg=ACCENT, font=(FONT, 9), justify="left", pady=8).pack(anchor="w", padx=22)
         ttk.Label(rail, text="HELIX design testing\nReference aircraft", style="Muted.TLabel", padding=(22, 6, 0, 24)).pack(anchor="w")
         ttk.Separator(shell, orient="vertical").pack(side="left", fill="y")
         main = ttk.Frame(shell, padding=(22, 14)); main.pack(side="left", fill="both", expand=True)
@@ -108,7 +119,7 @@ class Workbench:
         ttk.Label(header, textvariable=self.page_description, style="Muted.TLabel").pack(anchor="w", pady=(5, 0))
         context = ttk.Frame(main, style="Card.TFrame", padding=(14, 10)); context.pack(fill="x", pady=(0, 14))
         ttk.Label(context, textvariable=self.current_name, style="Card.TLabel").pack(side="left")
-        tk.Label(context, textvariable=self.status, bg=PANEL, fg=TEAL, font=(FONT, 10, "bold")).pack(side="right")
+        tk.Label(context, textvariable=self.status, bg=PANEL, fg=ACCENT, font=(FONT, 10, "bold")).pack(side="right")
         host = ttk.Frame(main); host.pack(fill="both", expand=True)
         for key in self.nav_buttons:
             self.pages[key] = ttk.Frame(host)
@@ -513,11 +524,16 @@ class Workbench:
         self.last_pose_wall = 0
         self.draw(None)
         self.status.set("STARTING")
-        self.mav_status.set("AUTOPILOT  /  WAITING FOR OBSERVED STATE")
-        self.director_text.set("Session starting. Events and results are recorded in Run review.")
+        playing = pose_source == "recording-replay"
+        if playing:
+            self.mav_status.set("AUTOPILOT  /  REPLAY  /  NO LIVE LINK")
+            self.director_text.set("Playing recorded poses. Open Run review for the original session events.")
+        else:
+            self.mav_status.set("AUTOPILOT  /  WAITING FOR OBSERVED STATE")
+            self.director_text.set("Session starting. Events and results are recorded in Run review.")
         self.last_heartbeat_wall = 0
         self.gcs_status.set("Mission Planner · idle")
-        self.world_status.set("Environment · starting")
+        self.world_status.set("Environment · replay" if playing else "Environment · starting")
         self.aircraft_combo.configure(state="disabled")
         self.mode_combo.configure(state="disabled")
         for b in self.buttons: b.configure(state="disabled")
@@ -877,7 +893,10 @@ class Workbench:
             self.log_event("\n".join(logs), latest=logs[-1])
         if poses:
             if self.task_active and not self.user_stop_requested:
-                self.status.set(self.live_reference.flight_status() if self.pose_source == "cayley-reference" else "LIVE")
+                if self.pose_source == "cayley-reference":
+                    self.status.set(self.live_reference.flight_status())
+                else:
+                    self.status.set("REPLAY" if self.pose_source == "recording-replay" else "LIVE")
             self.draw(self.display_pose)
         elif self.task_active and not self.user_stop_requested and self.last_pose_wall and time.monotonic()-self.last_pose_wall>1:
             self.status.set("REFERENCE PAUSED" if self.live_reference.owned and self.live_reference.paused else "TELEMETRY STALE")
@@ -895,11 +914,11 @@ class Workbench:
         for canvas in (self.attitude,self.map,self.chart): canvas.delete("all")
         w,h=max(100,self.attitude.winfo_width()),max(100,self.attitude.winfo_height())
         cx,cy=w/2,h/2
-        self.attitude.create_rectangle(0,0,w,h,fill="#203e54",outline="",tags="attitude-sky")
+        self.attitude.create_rectangle(0,0,w,h,fill=SKY,outline="",tags="attitude-sky")
         if p:
             slope=math.tan(max(-1.2,min(1.2,p.roll)))
             offset=p.pitch*90
-            self.attitude.create_polygon(0,cy+offset-cx*slope,w,cy+offset+cx*slope,w,h,0,h,fill="#594b38",outline="")
+            self.attitude.create_polygon(0,cy+offset-cx*slope,w,cy+offset+cx*slope,w,h,0,h,fill=GROUND,outline="")
             self.attitude.create_line(0,cy+offset-cx*slope,w,cy+offset+cx*slope,fill=TEXT,width=2)
             self.attitude.create_text(cx,h-24,text=f"ROLL {math.degrees(p.roll):+.1f}°   PITCH {math.degrees(p.pitch):+.1f}°",fill=TEXT,font=("Consolas",11))
             self.metrics.set(f"SIM {p.t:7.1f} s    AIRSPEED {p.airspeed:6.1f} m/s    HEIGHT/HOME {-p.down:7.1f} m    {PHASES[p.phase]}")
@@ -907,27 +926,31 @@ class Workbench:
             self.metrics.set(EMPTY_METRICS)
         for variable, value in zip(self.metric_values, (f"{p.t:.1f} s", f"{p.airspeed:.1f} m/s", f"{-p.down:.1f} m", ("REFERENCE" if self.pose_source == "cayley-reference" else PHASES[p.phase])) if p else ("—", "—", "—", "READY")):
             variable.set(value)
-        self.attitude.create_line(cx-50,cy,cx-15,cy,cx,cy+9,cx+15,cy,cx+50,cy,fill=RED,width=3)
+        marker = (cx-50, cy, cx-15, cy, cx, cy+9, cx+15, cy, cx+50, cy)
+        self.attitude.create_line(*marker, fill=BG, width=7)
+        self.attitude.create_line(*marker, fill=TEXT, width=3)
         self.attitude.create_text(16,18,text="ATTITUDE / schematic",anchor="w",fill=MUTED)
         mw,mh=max(100,self.map.winfo_width()),max(100,self.map.winfo_height())
-        for x in range(0,mw,50): self.map.create_line(x,0,x,mh,fill="#26343f")
-        for y in range(0,mh,50): self.map.create_line(0,y,mw,y,fill="#26343f")
+        for x in range(0,mw,50): self.map.create_line(x,0,x,mh,fill=GRID)
+        for y in range(0,mh,50): self.map.create_line(0,y,mw,y,fill=GRID)
         self.map.create_text(16,18,text="GROUND TRACK  /  NORTH ↑",anchor="w",fill=MUTED)
         if self.track:
             extent=max(100,max(max(abs(e),abs(n)) for e,n in self.track))*1.2
             scale=min(mw,mh)*.42/extent
             coords=[value for e,n in self.track for value in (mw/2+e*scale,mh/2-n*scale)]
-            if len(coords)>2: self.map.create_line(*coords,fill=TEAL,width=2,tags="ground-track")
-            x,y=coords[-2:]; self.map.create_oval(x-5,y-5,x+5,y+5,fill=RED,outline="")
+            if len(coords)>2: self.map.create_line(*coords,fill=ACCENT,width=2,tags="ground-track")
+            x,y=coords[-2:]; self.map.create_oval(x-5,y-5,x+5,y+5,fill=TEXT,outline=BG,width=2)
             self.map.create_text(mw-15,mh-15,text=f"±{extent:.0f} m",anchor="e",fill=MUTED)
         cw,ch=max(200,self.chart.winfo_width()),max(120,self.chart.winfo_height())
         self.chart.create_text(16,18,text="TIME HISTORY  /  HEIGHT/HOME (m) · AIRSPEED (m/s) — independent scales",anchor="w",fill=MUTED)
-        for idx,color,label in [(1,TEAL,"HOME"),(2,RED,"V")]:
+        for idx,color,label in [(1,ACCENT,"HOME"),(2,TEXT,"V")]:
             if len(self.samples)<2: continue
             low=min(0,min(row[idx] for row in self.samples)); high=max(1,max(row[idx] for row in self.samples))
             t0,t1=self.samples[0][0],self.samples[-1][0]
             points=[value for row in self.samples for value in (55+(row[0]-t0)/max(.01,t1-t0)*(cw-100),ch-35-(row[idx]-low)/max(1,high-low)*(ch-80))]
-            self.chart.create_line(*points,fill=color,width=2,tags="history-series")
+            self.chart.create_line(*points,fill=color,width=2,dash=(6, 4) if idx == 2 else (),tags="history-series")
+            self.chart.create_line(cw-183,35+idx*20,cw-153,35+idx*20,fill=color,width=2,
+                                   dash=(6, 4) if idx == 2 else ())
             self.chart.create_text(cw-20,35+idx*20,text=f"{label} [{low:.0f}, {high:.0f}]",anchor="e",fill=color)
         if self.samples:
             self.chart.create_text(55,ch-15,text=f"{self.samples[0][0]:.1f} s",fill=MUTED)

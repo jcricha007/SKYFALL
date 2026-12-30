@@ -1,4 +1,5 @@
 """A bounded-height native controls column; wheel bindings stay scoped to it."""
+from .branding import BACKGROUND
 import tkinter as tk
 from tkinter import ttk
 
@@ -6,7 +7,7 @@ from tkinter import ttk
 class ScrollPanel(ttk.Frame):
     def __init__(self,parent,*,width=300):
         super().__init__(parent)
-        self.canvas=tk.Canvas(self,width=width,height=200,highlightthickness=0,background='#15191f')
+        self.canvas=tk.Canvas(self,width=width,height=200,highlightthickness=0,background=BACKGROUND)
         bar=ttk.Scrollbar(self,orient='vertical',command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=bar.set);bar.pack(side='right',fill='y');self.canvas.pack(side='left',fill='both',expand=True)
         self.body=ttk.Frame(self.canvas);self.window=self.canvas.create_window(0,0,anchor='nw',window=self.body)

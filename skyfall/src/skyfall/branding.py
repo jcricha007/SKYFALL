@@ -1,14 +1,23 @@
 """Standalone SKYFALL artwork, loaded only from the installed package."""
 from pathlib import Path
 
-BACKGROUND = '#141619'
-PANEL = '#202328'
-INSET = '#191c20'
-TEXT = '#eceff2'
-MUTED = '#b8bec6'
-ACCENT = '#5fd3da'
-SELECTED = '#414c5a'
-BORDER = '#555555'
+# Shared desktop colors. Keep the data-only palette usable without importing Tk.
+BACKGROUND = "#090B0F"
+PANEL = "#1B2028"
+INSET = "#10141B"
+TEXT = "#F7F9FC"
+MUTED = "#B5BDCA"
+ACCENT = "#CADAF0"
+SELECTED = "#243F66"
+BORDER = "#394454"
+NAVY = "#132740"
+ACTION = "#204778"
+ACTION_HOVER = "#2E5888"
+HOVER = "#303946"
+DISABLED = "#8B96A6"
+GRID = "#242D3A"
+SKY = "#19375B"
+GROUND = "#4E5662"
 LOGO = Path(__file__).parent / 'resources' / 'branding' / 'skyfall.png'
 LOGO_SIZE = (192, 190)
 LOGO_BACKGROUND = '#01070a'

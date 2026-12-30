@@ -1,5 +1,6 @@
 """Summarize the data actually applied to the configured native aircraft."""
 import json
+from .branding import ACCENT, MUTED, NAVY, TEXT
 import tkinter as tk
 from tkinter import ttk
 
@@ -110,9 +111,10 @@ class InputStatus(ttk.Frame):
         for name, width in zip(columns, (162, 154, 122, 332)):
             self.table.heading(name, text=name, anchor='w')
             self.table.column(name, width=width, anchor='w')
-        for state, color in [('Estimated', '#e7b676'), ('Outdated', '#ff817b'),
-                             ('Calculated', '#90d3c8'), ('Manual', '#a7c8fa')]:
+        for state, color in [('Estimated', MUTED), ('Outdated', TEXT),
+                             ('Calculated', ACCENT), ('Manual', TEXT)]:
             self.table.tag_configure(state, foreground=color)
+        self.table.tag_configure("Outdated", background=NAVY)
 
     def refresh(self):
         app = self.app

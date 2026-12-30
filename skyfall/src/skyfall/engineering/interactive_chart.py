@@ -62,7 +62,7 @@ class ChartSeries:
     y: tuple[float, ...] = ()
     value: float = 0.0
     upper: float = 0.0
-    color: str = "#1f77b4"
+    color: str = "#486990"
     fill: str | None = None
     width: float = 2.0
     dash: str = ""
@@ -158,7 +158,7 @@ def _to_hex(color: Any) -> str:
     try:
         return to_hex(color)
     except (ValueError, TypeError):
-        return "#1f77b4"
+        return "#486990"
 
 
 def _coordinate_space(artist: Any, axes: Any) -> str | None:
@@ -403,12 +403,12 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 <style>
   :root {
     --bg: #ffffff; --panel: #f4f6f9; --ink: #14181f; --muted: #5b6673;
-    --line: #d3d9e2; --grid: #e6eaf0; --accent: #1f4e79; --pin: #b31b1b;
+    --line: #d3d9e2; --grid: #e6eaf0; --accent: #1f4e79; --pin: #192F4B;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0f1319; --panel: #161b22; --ink: #e6edf3; --muted: #97a3b1;
-      --line: #2b3240; --grid: #1d232d; --accent: #58a6ff; --pin: #ff7b72;
+      --line: #2b3240; --grid: #1d232d; --accent: #B5C9E3; --pin: #FFFFFF;
     }
   }
   * { box-sizing: border-box; }

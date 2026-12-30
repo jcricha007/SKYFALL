@@ -1,4 +1,5 @@
 """Live reference controls in the native workbench, with focus-loss release."""
+from .branding import INSET
 import tkinter as tk
 import importlib.util
 from tkinter import ttk,messagebox
@@ -18,7 +19,7 @@ class LivePanel(ttk.LabelFrame):
         speed=ttk.Combobox(self,textvariable=self.time_scale,values=['0.25','0.5','1','2','4'],state='readonly',width=8)
         ttk.Label(self,text='Simulation speed (live reference only)').pack(anchor='w');speed.pack(fill='x')
         speed.bind('<<ComboboxSelected>>',lambda _:self.inputs.speed(float(self.time_scale.get())))
-        self.pad=tk.Canvas(self,height=65,width=250,takefocus=True,background='#15191f',highlightthickness=1)
+        self.pad=tk.Canvas(self,height=65,width=250,takefocus=True,background=INSET,highlightthickness=1)
         self.pad.pack(fill='x'); self.pad.create_text(125,32,text='Click to control\nArrows: pitch/roll · Q/E: yaw · Esc: release',fill='white',width=235)
         self.pad.bind('<Button-1>',lambda e:self.pad.focus_set())
         self.pad.bind('<KeyPress>',self.key); self.pad.bind('<KeyRelease>',self.key)

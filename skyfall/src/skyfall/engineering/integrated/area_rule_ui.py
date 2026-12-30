@@ -61,7 +61,7 @@ class AreaRuleWindow:
             self.window,
             textvariable=self.summary,
             padding=(10, 0, 10, 5),
-            foreground="#444444",
+            foreground="#B5BDCA",
         ).pack(fill="x")
         self.figure = Figure(figsize=(8.8, 6.0), dpi=100, constrained_layout=True)
         self.area_axes = self.figure.add_subplot(211)
@@ -114,7 +114,7 @@ class AreaRuleWindow:
                 self.area_axes.plot(
                     distribution.normalized_position,
                     distribution.total_area_m2,
-                    color="#9ecae1",
+                    color="#C1CAD6",
                     linewidth=0.8,
                     alpha=0.70,
                 )
@@ -122,14 +122,14 @@ class AreaRuleWindow:
         self.area_axes.plot(
             governing.normalized_position,
             governing.total_area_m2,
-            color="#1f77b4",
+            color="#24476B",
             linewidth=2.0,
             label="Governing distribution",
         )
         self.area_axes.plot(
             governing.normalized_position,
             governing.target_area_m2,
-            color="#d62728",
+            color="#171B22",
             linestyle="--",
             linewidth=1.7,
             label="Equal-volume Sears–Haack target",
@@ -148,7 +148,7 @@ class AreaRuleWindow:
         self.residual_axes.plot(
             governing.normalized_position,
             residual,
-            color="#9467bd",
+            color="#263E60",
             linewidth=1.5,
         )
         self.residual_axes.fill_between(
@@ -156,7 +156,7 @@ class AreaRuleWindow:
             residual,
             0.0,
             where=[value >= 0.0 for value in residual],
-            color="#ef8a62",
+            color="#536077",
             alpha=0.35,
             label="Remove area",
         )
@@ -165,7 +165,7 @@ class AreaRuleWindow:
             residual,
             0.0,
             where=[value < 0.0 for value in residual],
-            color="#67a9cf",
+            color="#95ACCB",
             alpha=0.35,
             label="Add area",
         )

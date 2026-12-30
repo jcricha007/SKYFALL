@@ -1,12 +1,12 @@
-"""Shared SKYFALL desktop palette and native ttk components."""
+"""Native desktop styles shared by SKYFALL and its embedded tools."""
 import tkinter as tk
 import sys
 from tkinter import font as tkfont
 from tkinter import ttk
 
-BG, PANEL, INSET = "#101010", "#202020", "#161616"
-TEXT, MUTED, RED, TEAL = "#eeeeee", "#b7b7b7", "#ff6b66", "#d1d1d1"
-LINE = "#404040"
+from .branding import (BACKGROUND as BG, PANEL, INSET, TEXT, MUTED, ACCENT, SELECTED,
+                       BORDER as LINE, NAVY, ACTION, ACTION_HOVER, HOVER, DISABLED)
+
 FONT = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
 
 
@@ -15,59 +15,78 @@ def apply_theme(root):
     tkfont.nametofont("TkDefaultFont", root=root).configure(family=FONT, size=10)
     style = ttk.Style(root)
     style.theme_use("clam")
-    style.configure(".", font=(FONT, 10), background=BG, foreground=TEXT)
+    style.configure(".", font=(FONT, 10), background=BG, foreground=TEXT, bordercolor=LINE,
+                    lightcolor=LINE, darkcolor=LINE, focuscolor=ACCENT, troughcolor=INSET,
+                    selectbackground=SELECTED, selectforeground=TEXT)
     style.configure("TFrame", background=BG)
     style.configure("Card.TFrame", background=PANEL)
+    style.configure("Header.TFrame", background=NAVY)
     style.configure("TLabel", background=BG, foreground=TEXT)
     style.configure("Muted.TLabel", foreground=MUTED)
     style.configure("Card.TLabel", background=PANEL)
     style.configure("CardMuted.TLabel", background=PANEL, foreground=MUTED)
-    style.configure("Title.TLabel", font=(FONT, 23, "bold"))
+    style.configure("Header.TLabel", background=NAVY, foreground=TEXT)
+    style.configure("HeaderMuted.TLabel", background=NAVY, foreground=ACCENT)
+    style.configure("Title.TLabel", font=(FONT, 21, "bold"))
     style.configure("Section.TLabel", font=(FONT, 12, "bold"))
-    style.configure("TButton", background=PANEL, foreground=TEXT, padding=(13, 9), borderwidth=0)
-    style.map("TButton", background=[("active", "#363636"), ("disabled", INSET)],
-              foreground=[("disabled", "#979797")])
-    style.configure("Accent.TButton", background=RED, foreground="#101010", font=(FONT, 10, "bold"))
-    style.map("Accent.TButton", background=[("active", "#ff9994"), ("disabled", "#4e3939")])
-    style.configure("Nav.TButton", anchor="w", padding=(18, 14), background=BG)
-    style.configure("Selected.Nav.TButton", background="#472323", foreground=TEAL)
-    style.configure("TEntry", fieldbackground=INSET, foreground=TEXT, insertcolor=TEXT,
-                    bordercolor=LINE, lightcolor=LINE, darkcolor=LINE, padding=7)
-    style.configure("TCombobox", fieldbackground=INSET, foreground=TEXT, background=PANEL, padding=6,
-                    arrowcolor=MUTED, bordercolor=LINE)
-    style.map("TCombobox", fieldbackground=[("readonly", INSET)], foreground=[("readonly", TEXT)])
-    style.configure("TSpinbox", fieldbackground=INSET, foreground=TEXT, arrowsize=14)
+    style.configure("Step.TLabel", foreground=ACCENT, font=(FONT, 10, "bold"))
+    for name in ("TButton", "TMenubutton"):
+        style.configure(name, background=PANEL, foreground=TEXT, padding=(13, 9),
+                        borderwidth=0, arrowcolor=TEXT)
+        style.map(name, background=[("disabled", INSET), ("pressed", SELECTED), ("active", HOVER)],
+                  foreground=[("disabled", DISABLED)], focuscolor=[("focus", ACCENT)])
+    for name in ("Accent.TButton", "Selected.Nav.TButton"):
+        style.configure(name, background=ACTION, foreground=TEXT, font=(FONT, 10, "bold"))
+        style.map(name, background=[("disabled", PANEL), ("pressed", NAVY), ("active", ACTION_HOVER)],
+                  foreground=[("disabled", DISABLED)])
+    style.configure("Nav.TButton", anchor="w", padding=(12, 12), background=BG)
+    style.configure("Header.TButton", background=SELECTED, padding=(13, 8))
+    style.configure("Header.TMenubutton", background=SELECTED, padding=(12, 8))
+    for name in ("TEntry", "TCombobox", "TSpinbox"):
+        style.configure(name, fieldbackground=INSET, foreground=TEXT, insertcolor=TEXT,
+                        background=PANEL, padding=6, arrowsize=14, arrowcolor=MUTED)
+        style.map(name, fieldbackground=[("disabled", BG), ("readonly", INSET)],
+                  foreground=[("disabled", DISABLED), ("readonly", TEXT)],
+                  bordercolor=[("focus", ACCENT), ("active", MUTED)],
+                  background=[("active", HOVER)], arrowcolor=[("active", TEXT)])
     style.configure("TNotebook", background=BG, borderwidth=0)
-    style.configure("TNotebook.Tab", background=PANEL, foreground=MUTED, padding=(16, 9))
-    style.map("TNotebook.Tab", background=[("selected", "#472323")], foreground=[("selected", TEXT)])
+    style.configure("TNotebook.Tab", background=PANEL, foreground=MUTED, padding=(13, 9))
+    style.map("TNotebook.Tab", background=[("selected", SELECTED), ("active", HOVER)],
+              foreground=[("selected", TEXT), ("active", TEXT)])
     style.configure("TLabelframe", background=BG, bordercolor=LINE)
-    style.configure("TLabelframe.Label", foreground=TEAL, background=BG)
+    style.configure("TLabelframe.Label", foreground=ACCENT, background=BG)
     style.configure("Treeview", background=INSET, fieldbackground=INSET, foreground=TEXT,
-                    rowheight=32, borderwidth=0)
-    style.map("Treeview", background=[("selected", "#642c2c")], foreground=[("selected", TEXT)])
-    style.configure("Treeview.Heading", background=PANEL, foreground=MUTED, padding=8)
-    style.configure("TCheckbutton", background=BG, foreground=TEXT)
-    style.map("TCheckbutton", background=[("active", BG)])
-    style.configure("TRadiobutton", background=BG, foreground=TEXT)
+                    rowheight=30, borderwidth=0)
+    style.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", TEXT)])
+    style.configure("Treeview.Heading", background=NAVY, foreground=TEXT, padding=8,
+                    font=(FONT, 9, "bold"))
+    style.map("Treeview.Heading", background=[("active", SELECTED)])
+    for name in ("TCheckbutton", "TRadiobutton"):
+        style.configure(name, background=BG, foreground=TEXT, indicatorbackground=INSET,
+                        indicatorforeground=TEXT, indicatormargin=(0, 2, 7, 2))
+        style.map(name, background=[("active", BG)], foreground=[("disabled", DISABLED)],
+                  indicatorbackground=[("disabled", PANEL), ("selected", ACTION), ("active", HOVER)])
     style.configure("TSeparator", background=LINE)
-    style.configure("Vertical.TScrollbar", background=PANEL, troughcolor=INSET,
-                    bordercolor=BG, lightcolor=LINE, darkcolor=LINE, arrowcolor=MUTED, arrowsize=12)
-    style.configure("Horizontal.TScrollbar", background=PANEL, troughcolor=INSET,
-                    bordercolor=BG, lightcolor=LINE, darkcolor=LINE, arrowcolor=MUTED, arrowsize=12)
-    style.configure("Horizontal.TScale", background=BG, troughcolor=INSET, bordercolor=LINE,
-                    lightcolor=TEAL, darkcolor=TEAL)
-    root.option_add("*TCombobox*Listbox.background", INSET)
-    root.option_add("*TCombobox*Listbox.foreground", TEXT)
-    root.option_add("*Text.background", INSET)
-    root.option_add("*Text.foreground", TEXT)
-    root.option_add("*Text.insertBackground", TEAL)
-    root.option_add("*Text.selectBackground", "#642c2c")
+    for orientation in ("Vertical", "Horizontal"):
+        style.configure(orientation+".TScrollbar", background=PANEL, troughcolor=INSET,
+                        bordercolor=BG, arrowcolor=MUTED, arrowsize=12)
+        style.map(orientation+".TScrollbar", background=[("active", HOVER), ("pressed", SELECTED)])
+        style.configure(orientation+".TScale", background=HOVER, troughcolor=INSET)
+        style.configure(orientation+".TProgressbar", background=ACTION_HOVER, troughcolor=INSET)
+    for widget in ("Text", "Listbox", "Menu"):
+        for option, color in (("background", INSET), ("foreground", TEXT), ("selectBackground", SELECTED),
+                              ("selectForeground", TEXT), ("activeBackground", SELECTED),
+                              ("activeForeground", TEXT), ("disabledForeground", DISABLED)):
+            root.option_add(f"*{widget}.{option}", color)
+    root.option_add("*Text.insertBackground", TEXT)
+    root.option_add("*Canvas.background", INSET)
+    root.option_add("*Toplevel.background", BG)
     return style
 
 
 def text_area(parent, **kwargs):
-    options = dict(bg=INSET, fg=TEXT, insertbackground=TEAL,
-                   selectbackground="#642c2c", highlightthickness=1,
-                   highlightbackground=LINE, relief="flat", padx=14, pady=12)
+    options = dict(bg=INSET, fg=TEXT, insertbackground=TEXT, selectforeground=TEXT,
+                   selectbackground=SELECTED, highlightthickness=1,
+                   highlightbackground=LINE, highlightcolor=ACCENT, relief="flat", padx=14, pady=12)
     options.update(kwargs)
     return tk.Text(parent, **options)

@@ -415,15 +415,15 @@ def draw_plot(config: dict[str, Any], axes: Any) -> None:
     cl_design = design_lift_coefficient_limit(
         cl_max, float(aircraft["stall_speed_margin_percent"])
     )
-    axes.axhline(cl_max, color="#b31b1b", linestyle="--", label=f"C_L,max = {cl_max:.2f}")
+    axes.axhline(cl_max, color="#17253C", linestyle="--", label=f"C_L,max = {cl_max:.2f}")
     axes.axhline(
         cl_design,
-        color="#2a7f2a",
+        color="#506B8B",
         linestyle=":",
         linewidth=2,
         label=f"Design limit = {cl_design:.2f}",
     )
-    axes.axhspan(0.0, cl_design, color="#2a7f2a", alpha=0.08)
+    axes.axhspan(0.0, cl_design, color="#506B8B", alpha=0.08)
     axes.set_title("Required aircraft lift coefficient versus total wing area")
     axes.set_xlabel("Total wing area, S [m²]")
     axes.set_ylabel("Required aircraft lift coefficient, C_L")
