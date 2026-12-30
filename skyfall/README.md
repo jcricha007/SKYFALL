@@ -1,5 +1,10 @@
 # SKYFALL
 
+Open the [flight workspace](docs/FLIGHT_WORKSPACE.md) to fly a fixed-wing
+aircraft or a conventional helicopter. The Windows desktop keeps Unreal and
+the ArduPilot pane on screen as you load CAD, check parameters and build a case.
+Open **Advanced tools** for the original workbench and recording tools.
+
 For the standalone repository, start with [VALINOR and aircraft exchange](integration/valinor/README.md).
 For a HELIX aircraft, see [Inspect and fly a linked HELIX design](docs/LINKED_AIRFRAME.md).
 

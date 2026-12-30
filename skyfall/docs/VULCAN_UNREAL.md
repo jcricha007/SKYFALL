@@ -1,6 +1,8 @@
 # Vulcan Rev 001 in Unreal
 
-This is a **visual aircraft substitution**, not a new flight model. The native
+For the new desktop **Vulcan** preset with the Rev 001 design parameters, see
+[Flight workspace](FLIGHT_WORKSPACE.md). The legacy command on this page
+performs a **visual aircraft substitution**. The native
 HUD labels Vulcan visual-only. Mass, inertia, aero, propulsion, autopilot,
 mission and collision physics remain unchanged. An EDF flight with this mesh
 is not a Vulcan performance test.

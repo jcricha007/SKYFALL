@@ -182,20 +182,20 @@ def doctor(scenario):
     return checks
 
 
-def sitl_startup_error(code, log):
+def sitl_startup_error(code, log, vehicle="ArduPlane"):
     status = code & 0xffffffff
     if status == 0xc0000135:
-        return "Windows could not load an ArduPlane DLL (0xC0000135). Use a complete matching SITL bundle."
+        return f"Windows could not load an {vehicle} DLL (0xC0000135). Use a complete matching SITL bundle."
     if status == 0xc000007b:
-        return "Windows rejected the ArduPlane image (0xC000007B). Check the executable and DLL architecture."
+        return f"Windows rejected the {vehicle} image (0xC000007B). Check the executable and DLL architecture."
     try:
         with log.open("rb") as stream:
             header = stream.read(16384).lower()
     except OSError:
         header = b""
     if b"ntcreatedirectoryobject" in header and b"0xc0000022" in header:
-        return "Windows denied Cygwin initialization (0xC0000022). This session cannot start ArduPlane."
-    return f"ArduPlane exited (code {code}). See sitl.log."
+        return f"Windows denied Cygwin initialization (0xC0000022). This session cannot start {vehicle}."
+    return f"{vehicle} exited (code {code}). See {log.name}."
 
 
 def stop_process(proc, stop_file=None, on_action=None):
@@ -303,7 +303,8 @@ def report(run_dir):
 
 
 def run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=None, on_pose=None, emit=None,
-                pilot_commands=None, on_observation=None, on_director_event=None, connect_only=False, on_viewer=None):
+                pilot_commands=None, on_observation=None, on_director_event=None, connect_only=False, on_viewer=None,
+                on_planner=None, workspace_relay=False):
     from .session_contract import SessionContract
     output_existed=Path(run_dir).exists()
     contract=SessionContract('engine-smoke' if smoke else 'native',dict(scenario=scenario))
@@ -313,7 +314,7 @@ def run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=No
         if on_pose:on_pose(pose)
     try:
         result=_run_session(scenario,run_dir,smoke,fly_mission,stop_event,receive,emit,
-                            pilot_commands,on_observation,on_director_event,connect_only,on_viewer)
+                            pilot_commands,on_observation,on_director_event,connect_only,on_viewer,on_planner,workspace_relay)
         meta=json.loads((Path(run_dir)/'run.json').read_text())
         contract.transition('failed' if meta['state']=='failed' else 'stopped' if meta['state']=='stopped' else 'completed')
         return result
@@ -325,7 +326,8 @@ def run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=No
 
 
 def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=None, on_pose=None, emit=None,
-                pilot_commands=None, on_observation=None, on_director_event=None, connect_only=False, on_viewer=None):
+                pilot_commands=None, on_observation=None, on_director_event=None, connect_only=False, on_viewer=None,
+                on_planner=None, workspace_relay=False):
     if connect_only and (smoke or fly_mission):
         raise ValueError('Connect SITL runs independently of smoke and mission control')
     stop_event = stop_event or threading.Event()
@@ -450,7 +452,9 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
         # The bridge already sends a copy to Unreal. Never echo it a second time.
         recorder = Recorder(run, pose_received, viewer_port=None)
         recorder.start()
-        command = [sys.executable, "-m", "skyfall.worker", str(run), "--viewer-port", "9003"]
+        command = [sys.executable, "-m", "skyfall.worker", str(run)]
+        if not workspace_relay:
+            command.extend(["--viewer-port", "9003"])
         if smoke: command += ["--smoke"]
         bridge = spawn("bridge", command, run)
         deadline = time.monotonic()+20
@@ -560,6 +564,8 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
                     planner = spawn("mission-planner", argv, str(Path(argv[0]).parent))
                     if automatic:
                         planner_link = PlannerLink(planner, sitl)
+                        if on_planner:
+                            on_planner(planner)
                     event("Mission Planner auto-connect requested on TCP 127.0.0.1:5762." if automatic
                           else "Started configured ground station. Local SITL endpoint: TCP 127.0.0.1:5762.")
                 else:

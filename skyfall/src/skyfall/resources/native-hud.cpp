@@ -63,6 +63,9 @@ void AOxcartHUD::DrawHUD()
             FMath::Fmod(FMath::RadiansToDegrees(Plane->Pkt[6]) + 360.f, 360.f)), 26*S, 151*S, Ink, 0.9f);
     }
 
+    // In the persistent viewer the lower pane owns vehicle-specific MAVLink.
+    if (FParse::Param(FCommandLine::Get(), TEXT("SkyfallWorkspace"))) return;
+
     // Top-right: source-filtered ArduPlane observations, never inferred from
     // the trajectory, caption words, or a viewer key.
     const float Right = W - 350*S;

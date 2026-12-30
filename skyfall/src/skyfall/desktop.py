@@ -79,7 +79,8 @@ class Workbench:
         self.throttle = tk.DoubleVar(root, value=.55)
         self.control_status = tk.StringVar(root, value="Manual input inactive")
         self.buttons = []
-        shell = ttk.Frame(root); shell.pack(fill="both", expand=True)
+        shell = self.shell = ttk.Frame(root); shell.pack(fill="both", expand=True)
+        self.workspace = None
         rail = ttk.Frame(shell, width=190); rail.pack(side="left", fill="y")
         rail.pack_propagate(False)
         from .branding import LOGO_BACKGROUND, window_logo
@@ -293,6 +294,13 @@ class Workbench:
         self.show_page("airframe" if hosted else "flight")
         self.draw(None)
 
+    def flight_workspace(self, *, start_viewer=True):
+        from .flight_workspace import FlightWorkspace
+        if self.workspace is None:
+            self.workspace = FlightWorkspace(self, self.shell, start_viewer=start_viewer)
+            self.embed_viewer.set(True)
+        return self.workspace
+
     def show_page(self, page):
         if page not in self.pages: raise ValueError("Unknown SKYFALL workspace")
         if self.current_page: self.pages[self.current_page].pack_forget()
@@ -486,6 +494,8 @@ class Workbench:
             "cayley-reference": "Cayley · computed reference playback · TAS · actuator positions unavailable",
             "native-session-requested": "JSBSim · native session · estimated / unvalidated",
             "engine-smoke": "Engine integration check",
+            "rotary-session": "Rotary wing · rigid-body screening · estimated / unvalidated",
+            "fixed-trim": "JSBSim · trim flight · estimated / unvalidated",
             "recording-replay": "Saved recording playback",
         }
         self.flight_source.set(source_labels.get(pose_source, "Run review"))
@@ -935,7 +945,8 @@ class Workbench:
         self.request_stop()
         for window in self.engineering_windows:
             if not window.closing: window.close()
-        if (self.thread and self.thread.is_alive()) or any(not w.closed for w in self.engineering_windows):
+        pending_workspace = self.workspace is not None and not self.workspace.close()
+        if pending_workspace or (self.thread and self.thread.is_alive()) or any(not w.closed for w in self.engineering_windows):
             self.status.set("STOPPING")
             self.root.after(150,self.close)
         else:
@@ -960,6 +971,12 @@ def main(scenario_path=None, workspace=None, page="flight"):
         workbench.open_engineering()
         workbench.engineering.load(workspace)
     else: workbench.show_page(page)
+    desk = workbench.flight_workspace()
+    desk.auto_samples = True
+    if workspace or page != "flight" or scenario_path:
+        desk.toggle_tools()
+    else:
+        desk.sample(automatic=True)
     root.mainloop()
 
 

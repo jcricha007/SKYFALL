@@ -1,0 +1,171 @@
+"""One owned Unreal process per open flight workspace. No physics authority."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import queue
+import socket
+import subprocess
+import threading
+import time
+
+from .cli import run_path
+from .native import owned
+from .scenario import load_scenario
+from .session import _viewer_ports_ready, stop_viewer
+from .sitl_link import project_root
+from .viewer_dock import prepare_command
+from .viewer_metrics import instrument
+from .world import viewer_environment
+
+
+def native_profile(root=None):
+    root = Path(root or project_root()).resolve()
+    path = owned(root, root / ".runtime/native.json")
+    if not path.is_file():
+        raise ValueError("Run scripts/Configure-NativeFlight.ps1 to configure Unreal, then restart the viewer.")
+    pointer = json.loads(path.read_bytes())
+    return load_scenario(owned(root, pointer["scenario"]))
+
+
+def viewer_command(profile, directory, port):
+    command = list(profile["viewer_command"])
+    if len(command) < 2:
+        raise ValueError("Configure the native Unreal viewer first.")
+    capability = Path(command[1]).parent / "redpoint-viewer.json"
+    if json.loads(capability.read_bytes()).get("workspace_version") != 1:
+        raise ValueError("Rebuild the native viewer for in-place aircraft changes.")
+    # Use only the local profile. No viewer options from a CAD file or imported case.
+    command = [arg for arg in command if not arg.lower().startswith(
+        ("-oxcartstl=", "-oxcartscale=", "-redpoint", "-skyfall", "-resx=", "-resy="))]
+    cache = owned(project_root(), project_root() / ".runtime/UnrealProbeDDC")
+    cache.mkdir(parents=True, exist_ok=True)
+    command.extend(("-SkyfallWorkspace", f"-SkyfallPosePort={port}", "-ResX=1100",
+                    "-NoZenAutoLaunch", "-ddc=(InstalledEnginePak,Local)", "-NoAnalytics",
+                    f"-LocalDataCachePath={cache}", "-NoP4", "-ExecCmds=t.MaxFPS 60",
+                    "-d3d11", "-NoCrashDialog", f"-abslog={directory / 'unreal.log'}",
+                    "-ResY=650", "-NoSplash", "-NoSound", "-NoLoadingScreen",
+                    "-unattended", "-ini:Engine:[/Script/Engine.UserInterfaceSettings]:bAllowHighDpiWhenUnattended=True",
+                    "-NoScreenMessages", "-NoLiveCoding"))
+    return prepare_command(instrument(command, directory), directory)
+
+
+def request_mesh(directory, generation, selection):
+    """Publish immutable mesh bytes before the small atomic load request."""
+    base = directory / "viewer-frames.csv"
+    message = dict(id=generation, show=selection is not None)
+    if selection is not None:
+        binary, cg, rotary = selection
+        message.update(zip(("x", "y", "z"), cg, strict=True))
+        message["rotary"] = rotary
+        with base.with_suffix(f".csv.{generation}.stl").open("xb") as stream:
+            stream.write(binary)
+    temp = base.with_suffix(".csv.tmp")
+    temp.write_text(json.dumps(message, allow_nan=False), encoding="ascii")
+    os.replace(temp, base.with_suffix(".csv.load"))
+
+
+class WorkspaceViewer:
+    def __init__(self, dock):
+        self.dock = dock
+        self.stop = threading.Event()
+        self.updates = queue.SimpleQueue()
+        self.thread = None
+        self.selection = None
+        self.generation = 1
+        self.ack = -1
+        self.process = None
+        self.port = None
+        self.running = False
+
+    def start(self):
+        if self.thread and self.thread.is_alive():
+            return
+        self.stop.clear()
+        self.ack = -1
+        self.thread = threading.Thread(target=self._supervise, name="skyfall-unreal", daemon=True)
+        self.thread.start()
+
+    def select(self, selection):
+        self.selection = selection
+        self.generation += 1
+        if self.running:
+            self.updates.put("Loading aircraft…" if selection else "Clearing aircraft…")
+
+    @property
+    def ready(self):
+        return (self.running and self.process is not None and self.process.poll() is None
+                and self.ack == self.generation and not self.stop.is_set())
+
+    def sender(self):
+        if not self.ready:
+            raise RuntimeError("Wait for Unreal to confirm the current aircraft.")
+        channel = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        channel.connect(("127.0.0.1", self.port))
+        return channel
+
+    def _supervise(self):
+        try:
+            self._run()
+        except Exception as exc:
+            self.updates.put(f"Unreal unavailable · {exc}")
+        finally:
+            self.running = False
+            self.ack = -1
+
+    def _run(self):
+        profile = native_profile()
+        directory = run_path()
+        directory = directory.with_name("viewport-" + directory.name)
+        directory.mkdir(parents=True)
+        self.directory = directory
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            self.port = probe.getsockname()[1]
+        command, receipt = viewer_command(profile, directory, self.port)
+        self.updates.put("Starting Unreal…")
+        with (directory / "viewer.log").open("xb") as log:
+            self.process = subprocess.Popen(command, cwd=directory, env=viewer_environment(),
+                                            stdout=log, stderr=subprocess.STDOUT)
+            try:
+                self.dock.attach(self.process, self.stop, receipt)
+                deadline = time.monotonic() + 30
+                while not _viewer_ports_ready(self.process, (self.port,)):
+                    if self.stop.wait(.1):
+                        return
+                    if self.process.poll() is not None or time.monotonic() > deadline:
+                        raise RuntimeError("Pose listener did not start.")
+                self.running = True
+                sent = -1
+                reply = directory / "viewer-frames.csv.loaded"
+                while not self.stop.wait(.05):
+                    if self.process.poll() is not None:
+                        raise RuntimeError("Viewer exited. Select Restart Unreal.")
+                    if sent != self.generation:
+                        sent = self.generation
+                        request_mesh(directory, sent, self.selection)
+                        deadline = time.monotonic() + 45
+                    if self.ack == sent:
+                        continue
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("No aircraft receipt. Check the viewer build.")
+                    try:
+                        response = reply.read_text(encoding="ascii").split()
+                    except (FileNotFoundError, PermissionError):
+                        continue
+                    if len(response) != 2 or response[0] != str(sent):
+                        continue
+                    if response[1] != "1":
+                        raise RuntimeError("Unreal rejected the display mesh.")
+                    # Unreal has already consumed the private copy.
+                    (directory / f"viewer-frames.csv.{sent}.stl").unlink(missing_ok=True)
+                    self.ack = sent
+                    self.updates.put("Unreal Engine   ·   C / 1–4  Camera     H  HUD")
+            finally:
+                self.running = False
+                self.shutdown = stop_viewer(self.process, command, directory)
+
+    def close(self):
+        self.stop.set()
+        return self.thread is None or not self.thread.is_alive()

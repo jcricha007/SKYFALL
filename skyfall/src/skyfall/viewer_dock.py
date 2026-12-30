@@ -107,13 +107,15 @@ class Windows:
 
 class ViewerDock(ttk.Frame):
     """Tk owns embedding; worker threads exchange bounded requests only."""
-    def __init__(self,parent,*,api=None):
+    def __init__(self,parent,*,api=None,persistent=False):
         super().__init__(parent);self.api=api;self.requests=queue.Queue(maxsize=1)
+        self.persistent = persistent
         self.pending=None;self.current=None;self.closed=threading.Event();self.timer=None
         self.status=tk.StringVar(self,value='Embedded reference viewer')
         toolbar=ttk.Frame(self);toolbar.pack(fill='x')
         ttk.Label(toolbar,textvariable=self.status).pack(side='left')
-        ttk.Button(toolbar,text='Show instruments',command=self.grid_remove).pack(side='right')
+        if not persistent:
+            ttk.Button(toolbar,text='Show instruments',command=self.grid_remove).pack(side='right')
         self.surface=tk.Frame(self,background='#11151b');self.surface.pack(fill='both',expand=True)
         self.surface.bind('<Configure>',self.resize,add='+');self.bind('<Destroy>',self.destroyed,add='+')
         self.timer=self.after(30,self.poll)
@@ -121,7 +123,7 @@ class ViewerDock(ttk.Frame):
     def attach(self,process,stop,receipt):
         """Worker call. Success means verified window parenting, not rendered poses."""
         if self.closed.is_set() or stop.is_set():raise InterruptedError('Viewer hosting cancelled')
-        request=dict(process=process,stop=stop,receipt=receipt,done=threading.Event(),cancel=threading.Event(),deadline=time.monotonic()+120)
+        request=dict(process=process,stop=stop,receipt=receipt,done=threading.Event(),cancel=threading.Event(),deadline=time.monotonic()+(600 if self.persistent else 120))
         try:self.requests.put_nowait(request)
         except queue.Full:raise RuntimeError('Another viewer attachment is pending')
         while not request['done'].wait(.05):
@@ -134,7 +136,8 @@ class ViewerDock(ttk.Frame):
         self.timer=None
         try:
             if self.current is not None and self.current['process'].poll() is not None:
-                self.current=None;self.status.set('Viewer session ended');self.grid_remove()
+                self.current=None;self.status.set('Viewer session ended')
+                if not self.persistent:self.grid_remove()
             if self.pending is None:
                 try:self.pending=self.requests.get_nowait()
                 except queue.Empty:pass
@@ -148,7 +151,8 @@ class ViewerDock(ttk.Frame):
                     if self.api is None:self.api=Windows()
                     handle=self.api.reported_window(request['receipt'],request['process'])
                     if handle is not None:
-                        self.grid(row=0,column=0,sticky='nsew',padx=(0,14));self.tkraise();self.update_idletasks()
+                        if not self.persistent:self.grid(row=0,column=0,sticky='nsew',padx=(0,14))
+                        self.tkraise();self.update_idletasks()
                         previous=self.api.attach(handle,self.surface.winfo_id(),request['process'])
                         self.current={**request,'handle':handle,'previous':previous}
                         if not self.api.resize(handle,self.surface.winfo_id(),request['process']):

@@ -18,8 +18,11 @@ def local(path):
     if str(path).startswith(('\\\\','//')) or (os.name=='nt' and any(':' in p for p in path.parts[1:])):
         raise ValueError('Local ordinary paths required')
     for part in (path,*path.parents):
-        if not part.exists() and not part.is_symlink(): continue
-        info=part.lstat()
+        # Inspect each component once without following it, including dangling links.
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            continue
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
             raise ValueError('Links and reparse points are not admitted')
     return path
@@ -29,9 +32,11 @@ def read(path,limit=1024**2):
     path=local(path);before=path.stat()
     if not stat.S_ISREG(before.st_mode) or before.st_nlink!=1 or before.st_size>limit:
         raise ValueError('Regular single-link bounded file required')
-    with path.open('rb') as stream:raw=stream.read(limit+1)
+    # Output files often hold only a few bytes. Avoid reserving the full
+    # inventory limit for each one during both receipt verification passes.
+    with path.open('rb') as stream:raw=stream.read(before.st_size+1)
     after=path.stat()
-    if len(raw)>limit or (before.st_dev,before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns):
+    if len(raw)!=before.st_size or (before.st_dev,before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns):
         raise ValueError('Source changed or exceeded bound')
     return raw
 

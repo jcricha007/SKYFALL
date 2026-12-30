@@ -1,0 +1,50 @@
+// Session-local mailbox. Geometry is always our sibling file, never a path in a message.
+void AOxcartPlane::PollWorkspace()
+{
+    if (!bSkyfallWorkspace || RedpointMetricsPath.IsEmpty()) return;
+    const double Now = FPlatformTime::Seconds();
+    if (Now < WorkspaceNextCheck) return;
+    WorkspaceNextCheck = Now + 0.10;
+    const FString Request = RedpointMetricsPath + TEXT(".load");
+    if (!FPaths::FileExists(Request)) return;
+    FString Json;
+    if (IFileManager::Get().FileSize(*Request) > 1024 ||
+        !FFileHelper::LoadFileToString(Json, *Request)) return;
+    TSharedPtr<FJsonObject> Data;
+    const auto Reader = TJsonReaderFactory<>::Create(Json);
+    int32 Id = 0;
+    if (!FJsonSerializer::Deserialize(Reader, Data) || !Data.IsValid() ||
+        !Data->TryGetNumberField(TEXT("id"), Id) || Id <= WorkspaceGeneration) return;
+    WorkspaceGeneration = Id;
+    Buffer.Reset();
+    ClockOffset = 1.e9;
+    LastPacketTime = -100.;
+    RedpointRenderedTime = -1.;
+    bLive = bEverLive = false;
+    Body->ClearAllMeshSections();
+    Ramp->SetVisibility(false);
+    bool Show = false, Rotary = false;
+    double X = 0., Y = 0., Z = 0.;
+    bool Ok = Data->TryGetBoolField(TEXT("show"), Show);
+    if (Show)
+    {
+        StlPath = RedpointMetricsPath + FString::Printf(TEXT(".%d.stl"), Id);
+        Ok = Data->TryGetNumberField(TEXT("x"), X) && Data->TryGetNumberField(TEXT("y"), Y)
+            && Data->TryGetNumberField(TEXT("z"), Z) && Data->TryGetBoolField(TEXT("rotary"), Rotary)
+            && FMath::IsFinite(X) && FMath::IsFinite(Y) && FMath::IsFinite(Z);
+        CgStlMm = FVector(X, Y, Z);
+        const int64 Size = IFileManager::Get().FileSize(*StlPath);
+        Ok = Ok && Size >= 134 && Size <= 50000084 && BuildMeshFromStl();
+        Ramp->SetVisibility(Ok && !Rotary);
+    }
+    const FBox Bounds = Body->Bounds.GetBox();
+    WorkspaceDistance = Ok && Show ? FMath::Clamp(Bounds.GetExtent().Size() * 2.5, 60., 30000.) : 300.;
+    const double Height = Ok && Show ? FMath::Max(5., GetActorLocation().Z - Bounds.Min.Z + 5.) : 20.;
+    SetActorLocation(HomeCm + FVector(0., 0., Height + (Rotary ? 0. : RampBaseHeightCm)));
+    Rot = FRotator(0., 90., 0.).Quaternion();
+    CamPos = FVector::ZeroVector;
+    FwdSmooth = Rot.GetForwardVector();
+    const FString Reply = FString::Printf(TEXT("%d %d"), Id, int32(Ok));
+    FFileHelper::SaveStringToFile(Reply, *(RedpointMetricsPath + TEXT(".loaded")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+}
