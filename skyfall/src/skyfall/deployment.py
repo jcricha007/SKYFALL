@@ -15,6 +15,9 @@ from .workspace_viewer import native_profile
 
 def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli=None):
     data = case.verify()
+    from .workspace_scene import geographic
+    if geographic(data.get("scenario")):
+        raise ValueError("Geographic missions require a matching Cesium viewer.")
     if bool(heli) != data["observe_heli"]:
         raise ValueError("ArduHeli selection changed. Rebuild the simulation case.")
     if not viewer.ready:
@@ -24,6 +27,8 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
     if (not selection or pin(selection[0]) != data["mesh_sha256"]
             or list(selection[1]) != data["cg_mm"] or selection[2] != (data["kind"] != FIXED)):
         raise ValueError("The viewport is showing another aircraft. Rebuild the case.")
+    if data.get("parts") != getattr(viewer, "parts", None):
+        raise RuntimeError("Visual part mapping changed. Rebuild the case.")
     run = Path(run)
     if run.exists():
         raise FileExistsError("Choose a new flight recording directory.")
@@ -63,8 +68,13 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
                                                               feedback=data["profile"] == FEEDBACK))
             else:
                 emit("Rotary physics only. No autopilot is connected.")
+            from .articulation import RotorAngles
+            angles = RotorAngles(data["rotary"])
+            def rotors(t, rpm):
+                if data.get("parts") and viewer.parts_supported:
+                    channel.send(angles.packet(generation, t, rpm))
             return simulate(data["rotary"], data["profile"], data["duration_s"], run, stop,
-                            receive_live, link=link)
+                            receive_live, link=link, on_rotors=rotors)
         except Exception as exc:
             if run.is_dir() and not (run / "run.json").exists():
                 write_json(run / "run.json", dict(schema_version=1, mode=data["profile"],
@@ -81,7 +91,11 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
 
 def save_workspace(run, case, data, viewer, generation, interval):
     shutil.copyfile(case.directory / "case.json", run / "flight-case.json")
+    from .visual_identity import sha256
+    recordings = {name:sha256(run / name) for name in ("poses.jsonl", "rotor-loads.jsonl")
+                  if (run / name).is_file()}
     write_json(run / "workspace.json", dict(
+        recordings=recordings,
         schema_version=1, case_sha256=case.digest, mesh_sha256=data["mesh_sha256"],
         case_directory=str(case.directory), viewport_directory=str(viewer.directory),
         generation=generation, viewer_pid=viewer.process.pid, frames=interval))

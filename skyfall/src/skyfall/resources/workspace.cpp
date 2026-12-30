@@ -23,6 +23,10 @@ void AOxcartPlane::PollWorkspace()
     LastPacketTime = -100.;
     RedpointRenderedTime = -1.;
     bLive = bEverLive = false;
+    ClearSkyfallParts();
+    bSkyfallRig = bSkyfallFree = bSkyfallGearDown = false;
+    SkyfallGear = 0.;
+    Data->TryGetBoolField(TEXT("articulated"), bSkyfallRig);
     Body->ClearAllMeshSections();
     Ramp->SetVisibility(false);
     bool Show = false, Rotary = false;
@@ -65,6 +69,7 @@ void AOxcartPlane::FinishWorkspaceFlight()
     if (!FFileHelper::SaveStringToFile(Result, *(RedpointMetricsPath + TEXT(".finished")),
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return;
     WorkspaceFirstFrame = -1;
+    RotorFrames.Reset();
     WorkspaceEnd = 0;
     Buffer.Reset();
     ClockOffset = 1.e9;
