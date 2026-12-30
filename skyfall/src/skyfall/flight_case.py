@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
+from . import heli_calibration
 from . import articulation, aircraft_definition, aircraft_project, helix_exchange, helix_properties, rotary
 from .heli_dynamics import FEEDBACK, GOVERNED, SCHEMA, validate_plant
 from .airframe_link import load_pair
@@ -110,7 +111,11 @@ class Draft:
                 raise ValueError("Load CAD before adding a visual part mapping.")
             result.parts = articulation.checked(data, self.mesh, self.kind == ROTARY)
         elif self.kind == ROTARY:
-            if data.get("schema") == SCHEMA:
+            if data.get("schema") == heli_calibration.SCHEMA:
+                if not self.mesh or self.rotor.get("stl_sha256") != pin(self.mesh):
+                    raise ValueError("Load the corresponding rotary CAD and model first.")
+                result.rotor = heli_calibration.apply(self.rotor, data)
+            elif data.get("schema") == SCHEMA:
                 rotary.validate(result.rotor)
                 result.rotor["plant"] = validate_plant(data, result.rotor)
             elif data.get("format") in ("dragonfly.mass-report/1", "dragonfly.mass-report/2"):
@@ -201,10 +206,17 @@ class Draft:
             geometry = "Rotor model" if generic else "KATANA"
             maps = "Rotor model" if generic else "VORTEX"
             state = "Estimated" if m.get("status") == "estimated-unvalidated" else "Imported"
-            add("Mass · kg", m.get("mass_kg"), origin, state)
-            add("CG · mm", m.get("cg_mm"), origin, state)
+            mass_source, mass_state = origin, state
+            if "mass_calibration" in m:
+                rotary.validate(m)
+                record = m["mass_calibration"]["record"]
+                mass_source = record["source"]
+                mass_state = "Unvalidated" if record["basis"] == "measured" else "Estimated"
+                add("Mass basis", record["basis"], mass_source, "Unvalidated")
+            add("Mass · kg", m.get("mass_kg"), mass_source, mass_state)
+            add("CG · mm", m.get("cg_mm"), mass_source, mass_state)
             tensor = m.get("inertia_frd_kg_m2")
-            add("Ixx, Iyy, Izz · kg m²", [tensor[i][i] for i in range(3)] if tensor else None, origin, state)
+            add("Ixx, Iyy, Izz · kg m²", [tensor[i][i] for i in range(3)] if tensor else None, mass_source, mass_state)
             for role in ("main", "tail"):
                 r = m.get("rotors", {}).get(role, {})
                 add(role.title()+" shaft · mm", r.get("shaft_mm"), geometry)

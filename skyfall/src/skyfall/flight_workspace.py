@@ -82,6 +82,7 @@ class FlightWorkspace:
         self.flight_tools.add_command(label="Replay last flight", command=self.replay)
         self.flight_tools.add_command(label="Apply Mission setup weather and site", command=self.apply_scene)
         self.flight_tools.add_separator()
+        self.flight_tools.add_command(label="Check helicopter balance", command=self.hover_balance)
         self.flight_tools.add_command(label="Run response study", command=self.study)
         self.flight_tools.add_command(label="Cancel study", command=self.study_stop.set)
         self.flight_tools.add_separator()
@@ -505,6 +506,23 @@ class FlightWorkspace:
 
     def restore_from_project(self):
         self.project_job(False)
+
+    def hover_balance(self):
+        if self.working or self.app.task_active or not self.require_current_link():
+            return
+        if not self.built or self.draft.kind != ROTARY:
+            self.notice.set("Build a rotary case before checking balance.")
+            return
+        from . import heli_balance
+        case, folder, previous = self.built, run_path(), self.run
+
+        def finished(result):
+            self.study_folder = folder
+            self.run = previous
+            self.notice.set(heli_balance.headline(result) + " Double-click for report.")
+            self.app.log_event(f"Helicopter balance report in {folder}")
+
+        self.submit("Checking helicopter balance.", lambda: heli_balance.run(case, folder), finished)
 
     def study(self):
         if self.working or self.app.task_active or not self.require_current_link():

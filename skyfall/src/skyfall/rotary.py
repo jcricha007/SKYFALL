@@ -101,6 +101,9 @@ def validate(model, *, partial=False):
             vector(rotor.get("shaft_mm"), "Shaft location")
         if not partial or "cells" in rotor:
             RotorMap.parse(rotor.get("cells"))
+    if "mass_calibration" in model:
+        from .heli_calibration import verify
+        verify(model)
     return inertia
 
 

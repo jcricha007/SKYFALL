@@ -49,3 +49,42 @@ journal and `rotor-loads.jsonl` alongside the pose log.
 All results are screening estimates. The signed shaft directions, measured
 pack and motor limits, swash geometry, rotor maps and independent flight
 evidence must be checked for the selected revision.
+
+## Check balance before testing a controller
+
+Build a rotary case and use **Flight tools > Check helicopter balance**.
+Double-click the status message for the output folder. From the source tree,
+run `python scripts/hover_study.py path/to/case.json new-folder` or supply
+the original DRAGONFLY ZIP. The command takes optional `--main-rpm` and
+`--tail-rpm` values inside the supplied maps. The default uses each
+highest map row to test available authority. Those speeds carry no
+hardware qualification.
+
+Read `summary.md` and `balance.json` together. Free release uses the
+middle RPM rows at highest pitch. The second calculation holds level,
+balances weight and cancels tail thrust with lateral tilt. Tail thrust
+equals main shaft torque divided by the fore-aft hub spacing. The solver
+checks map coverage and keeps the remaining roll and pitch moments.
+A blocked solution returns CLI status 2 and retains the release results.
+A completed calculation can still have large residuals. A virtual CG
+indicates the zero-moment reference at this load only. No geometry, mass
+or simulator settings are changed.
+
+### Replace a full mass set
+
+1. Keep the unmodified aircraft. Copy `mass-worksheet.json` from the
+   balance report to a new file. Preserve the model hash. Supply a short
+   source reference and set `basis` to `estimated` or `measured`.
+2. Supply total installed mass in kg, CG in structural mm (aft, right, up)
+   and the full signed inertia tensor about that CG in body axes (forward,
+   right, down) in kg m^2. Use the same configuration for all three.
+3. Use **Add inputs** on the original aircraft or pass `--mass file.json`
+   with the source handoff. Check the mass rows and build a fresh case.
+   The prior properties are retained for audit. Reopen the original
+   aircraft to replace or remove this calibration.
+4. Export fresh drive settings after a mass change. The worksheet uses
+   the map radius if supplied. Verify it against the installation. Limits
+   and response times still need a separate source.
+
+The declared basis does not establish accuracy. SKYFALL keeps the
+estimated-unvalidated label and the original DRAGONFLY export stays intact.

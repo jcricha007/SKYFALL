@@ -12,12 +12,16 @@ from skyfall.rotary import validate
 
 def template(model):
     validate(model)
-    def drive():
-        return dict.fromkeys(("rpm", "pitch_deg", "radius_m", "inertia_kgm2", "efficiency",
+    def drive(role):
+        data = dict.fromkeys(("rpm", "pitch_deg", "radius_m", "inertia_kgm2", "efficiency",
                               "max_torque_Nm", "max_A", "governor_tau_s", "spin"))
+        radius = model["rotors"][role].get("vortex_radius_m")
+        if type(radius) in (int, float) and 0 < radius <= 1e6:
+            data["radius_m"] = radius
+        return data
     return dict(schema=SCHEMA, model_sha256=model_id(model), source="", channels=[],
                 cyclic_limit_deg=None, swash_azimuth_deg=None, servo_tau_s=None, flap_tau_s=None,
-                inflow_tau_s=None, main=drive(), tail=drive(), wake_loss=None, ground_gain=None,
+                inflow_tau_s=None, main=drive("main"), tail=drive("tail"), wake_loss=None, ground_gain=None,
                 drag_area_m2=None, pack=dict.fromkeys(("open_V", "resistance_ohm", "capacity_Ah",
                                                        "cutoff_V", "max_A")))
 
