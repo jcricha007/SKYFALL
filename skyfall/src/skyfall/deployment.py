@@ -5,7 +5,7 @@ from contextlib import ExitStack
 from pathlib import Path
 import shutil
 
-from .flight_case import FIXED, MISSION, TRIM
+from .flight_case import FIXED, MISSION, TRIM, FEEDBACK
 from .model import write_json
 from .rotary import simulate
 from .session import run_session
@@ -59,7 +59,8 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
             if heli:
                 from .heli_sitl import HelicopterObserver
                 command = native_profile().get("mission_planner_command", []) if planner else []
-                link = stack.enter_context(HelicopterObserver(heli, stop, panel, command, emit, run))
+                link = stack.enter_context(HelicopterObserver(heli, stop, panel, command, emit, run,
+                                                              feedback=data["profile"] == FEEDBACK))
             else:
                 emit("Rotary physics only. No autopilot is connected.")
             return simulate(data["rotary"], data["profile"], data["duration_s"], run, stop,

@@ -1,7 +1,7 @@
-"""Optional ArduHeli SITL observer for the conventional helicopter test stand.
+"""Loopback ArduHeli with passive observation or explicit simulated servo feedback.
 
 Only local JSON dynamics and MAVLink observations. No arming, mission upload,
-servo authority, serial hardware or fabricated autopilot state.
+serial hardware or fabricated autopilot state.
 """
 from __future__ import annotations
 
@@ -30,7 +30,8 @@ def sensor_packet(flight, timestamp):
 
 
 class HelicopterObserver:
-    def __init__(self, executable, stop, panel, planner, emit, output):
+    def __init__(self, executable, stop, panel, planner, emit, output, *, feedback=False):
+        self.feedback, self.outputs, self.last_heartbeat = feedback, None, None
         self.exe = Path(executable).resolve(strict=True)
         self.stop, self.panel, self.emit = stop, panel, emit
         self.planner = planner
@@ -55,7 +56,8 @@ class HelicopterObserver:
                                           "--home", "37,-121,100,0"], cwd=self.folder, stdout=log,
                                          stderr=subprocess.STDOUT)
             self.stack.callback(stop_process, self.proc)
-            self.emit("Waiting for local ArduHeli JSON and MAVLink. No actuator authority.")
+            self.emit("Waiting for local ArduHeli JSON and MAVLink. " +
+                      ("Simulated servo feedback selected." if self.feedback else "No actuator authority."))
             deadline = time.monotonic()+30
             while not self.stop.is_set():
                 if self.proc.poll() is not None:
@@ -82,7 +84,7 @@ class HelicopterObserver:
                         return
             threading.Thread(target=drain, name="skyfall-heli-serial", daemon=True).start()
             self.receipts = self.stack.enter_context((self.folder / "observed.jsonl").open("x"))
-            self.receipts.write(json.dumps(dict(executable_sha256=sha256(self.exe), authority="observe-only"))+"\n")
+            self.receipts.write(json.dumps(dict(executable_sha256=sha256(self.exe), authority="simulated-servos" if self.feedback else "observe-only"))+"\n")
             return self
         except BaseException:
             self.stack.close()
@@ -93,6 +95,7 @@ class HelicopterObserver:
             if fields.get("type") != 4 or fields.get("autopilot") != 3:
                 raise RuntimeError("Expected a helicopter ArduPilot heartbeat on TCP 5763.")
             self.heartbeats += 1
+            self.last_heartbeat = time.monotonic()
             self.receipts.write(json.dumps(dict(t=self.timestamp, heartbeat=fields))+"\n")
         self.panel.observe(kind, fields)
 
@@ -119,7 +122,7 @@ class HelicopterObserver:
             if addr[0] != "127.0.0.1" or self.peer and addr != self.peer:
                 continue
             try:
-                rate, frame, _ = servo_packet(data)
+                rate, frame, outputs = servo_packet(data)
             except ValueError:
                 continue
             if frame == self.frame:
@@ -128,10 +131,22 @@ class HelicopterObserver:
             if self.rate is not None and (self.rate != rate or (frame-self.frame) % 2**32 != 1):
                 raise RuntimeError("ArduHeli frame discontinuity.")
             self.peer, self.rate, self.frame = addr, rate, frame
+            self.outputs = outputs
             self.timestamp += 1/rate
             self.last = sensor_packet(flight, self.timestamp)
             self.sock.sendto(self.last, addr)
             return
+
+    def commands(self, flight):
+        from .heli_dynamics import pwm_inputs
+        if (not self.feedback or self.outputs is None or self.last_heartbeat is None or
+                time.monotonic()-self.last_heartbeat > 3 or self.proc.poll() is not None):
+            raise RuntimeError("ArduHeli feedback is unavailable or stale.")
+        if not 200 <= self.rate <= 2000:
+            raise RuntimeError("Servo feedback requires a JSON rate of at least 200 Hz.")
+        values = pwm_inputs(self.outputs, flight.plant.cfg["channels"])
+        self.receipts.write(json.dumps(dict(t=flight.time, frame=self.frame, servo=values.tolist()))+"\n")
+        return values
 
     def prime(self, flight):
         flight.specific[2] = -9.80665
@@ -145,7 +160,8 @@ class HelicopterObserver:
         self.origin = self.timestamp
         if self.stop.is_set():
             return
-        self.emit("ArduHeli telemetry connected. Helicopter physics remains externally driven.")
+        self.emit("ArduHeli connected. " + ("Applying simulated servo outputs." if self.feedback
+                  else "Helicopter physics remains externally driven."))
         if self.planner:
             args, automatic = planner_launch(self.planner, self.folder)
             if automatic:

@@ -16,6 +16,7 @@ from .flight_case import (Draft, Parameter, MassChoiceRequired, FIXED, ROTARY, T
                           build, load_cad, no_commands)
 from .flight_panel import ArduPilotPanel
 from .rotary import RELEASE
+from .heli_dynamics import FEEDBACK, GOVERNED
 from .theme import FONT, BG, LINE
 from .viewer_dock import ViewerDock
 from .workspace_viewer import WorkspaceViewer
@@ -231,6 +232,10 @@ class FlightWorkspace:
         if self.kind.get() == ROTARY:
             self.hint.set("Free rigid-body response. Stops at the hover limits." if self.flight.get() == RELEASE else
                           "Ideal support holds attitude and lateral position. Estimated hover data.")
+            if profile in (GOVERNED, FEEDBACK):
+                self.hint.set("No artificial support. Load a matching plant. " +
+                              ("Local ArduHeli drives simulated servos." if profile == FEEDBACK else
+                               "Governors hold initial rotor speeds."))
         elif self.flight.get() == TRIM:
             self.hint.set(f"Still air at {self.draft.trim_speed_mps:g} m/s and 100 m above home. Physics only.")
         else:
@@ -239,7 +244,7 @@ class FlightWorkspace:
 
     def autopilot(self):
         if self.kind.get() == ROTARY:
-            return "ArduHeli" if self.use_heli.get() else None
+            return "ArduHeli" if self.use_heli.get() or self.flight.get() == FEEDBACK else None
         return "ArduPlane" if self.flight.get() != TRIM else None
 
     def switch(self, kind, *, load_default=True):
@@ -431,11 +436,11 @@ class FlightWorkspace:
             return
         case = self.built
         fixed = self.kind.get() == FIXED
-        heli = find_heli() if not fixed and self.use_heli.get() else None
+        heli = find_heli() if self.autopilot() == "ArduHeli" else None
         if self.autopilot() == "ArduPlane" and not available_runtimes()["ArduPlane"]:
             self.notice.set("ArduPlane is missing. Configure SITL or select JSBSim trim flight.")
             return
-        if not fixed and self.use_heli.get() and not heli:
+        if self.autopilot() == "ArduHeli" and not heli:
             self.notice.set("ArduHeli is missing. Configure the runtime or select physics only.")
             return
         planner = self.planner.get() and bool(self.autopilot())
@@ -453,7 +458,7 @@ class FlightWorkspace:
         busy = self.working or self.app.task_active or self.closing
         fixed = self.kind.get() == FIXED
         state = (busy, self.app.task_active, fixed, self.autopilot(), self.gaps, self.fallbacks,
-                 self.accept.get(), bool(self.built), self.viewer.ready)
+                 self.accept.get(), bool(self.built), self.viewer.ready, self.flight.get())
         if state == self.control_state:
             return
         self.control_state = state
@@ -461,7 +466,7 @@ class FlightWorkspace:
             button.configure(state="disabled" if busy else "normal")
         self.profiles.configure(state="disabled" if busy else "readonly")
         self.fallback.configure(state="disabled" if busy or not self.fallbacks else "normal")
-        self.heli.configure(state="disabled" if busy or fixed or not self.runtimes["ArduHeli"] else "normal")
+        self.heli.configure(state="disabled" if busy or fixed or self.flight.get() == FEEDBACK or not self.runtimes["ArduHeli"] else "normal")
         self.mp.configure(state="normal" if not busy and self.autopilot() and self.runtimes["Mission Planner"] else "disabled")
         self.make.configure(state="disabled" if busy or self.gaps or (self.fallbacks and not self.accept.get()) else "normal")
         self.fly.configure(state="normal" if not busy and self.built and self.viewer.ready else "disabled")

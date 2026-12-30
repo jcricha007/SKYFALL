@@ -120,8 +120,6 @@ class RotorFlight:
     unassisted release retains the actual CG offsets and both shaft reactions.
     """
     def __init__(self, model, profile, height=5.):
-        if profile not in (ASSISTED, RELEASE, CLIMB):
-            raise ValueError("Unknown rotary flight profile.")
         self.profile = profile
         self.mass = model["mass_kg"]
         self.j = validate(model)
@@ -141,11 +139,15 @@ class RotorFlight:
         self.support = np.zeros(3)
         self.specific = np.zeros(3)
         self.halted = ""
+        from .heli_dynamics import FEEDBACK, GOVERNED, Plant
+        if profile not in (FEEDBACK, GOVERNED, RELEASE, CLIMB, ASSISTED):
+            raise ValueError("Unknown helicopter profile.")
+        self.plant = Plant(self, model) if profile in (FEEDBACK, GOVERNED) else None
         self.low, self.high = self.maps["main"].limits()
         # Assisted studies vary RPM on the highest supplied collective line.
         main = self.maps["main"]
         self.line = np.array([main.data[r, main.pitch[-1]] for r in main.rpm])
-        if profile != RELEASE:
+        if profile in (CLIMB, ASSISTED):
             if np.any(np.diff(self.line[:, 0]) <= 0) or not self.line[0, 0] <= self.mass*G <= self.line[-1, 0]:
                 raise ValueError("Hover weight is outside the increasing high-collective VORTEX thrust curve. Try Free release.")
         self.main_n = self.tail_n = 0.
@@ -180,7 +182,7 @@ class RotorFlight:
         return self.force, moments + self.support
 
     def step(self, dt):
-        force, moment = self.loads()
+        force, moment = self.plant.step(self, dt) if self.plant else self.loads()
         self.specific = force / self.mass
         acceleration = rotation(self.angles) @ self.specific + [0., 0., G]
         self.position += self.velocity*dt + .5*acceleration*dt*dt
@@ -206,15 +208,19 @@ class RotorFlight:
 
 
 def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=True, link=None):
+    from .heli_dynamics import FEEDBACK
     flight = RotorFlight(model, profile)
+    feedback = profile == FEEDBACK
+    if feedback and not getattr(link, "feedback", False):
+        raise ValueError("This profile requires an ArduHeli servo feedback link.")
     duration = number(duration, "Duration", .1, 300)
     directory = Path(directory)
     if not link:
         directory.mkdir(parents=True)
     write_json(directory / "rotary-model.json", model)
     meta = dict(schema_version=1, mode="rotary", profile=profile, state="running",
-                assisted=profile != RELEASE, duration_s=duration, model_status="estimated-unvalidated",
-                autopilot="ArduHeli observer" if link else "offline")
+                assisted=profile in (ASSISTED, CLIMB), duration_s=duration, model_status="estimated-unvalidated",
+                autopilot="ArduHeli feedback" if feedback else "ArduHeli observer" if link else "offline")
     write_json(directory / "run.json", meta)
     try:
         with (directory / "poses.jsonl").open("x") as poses, (directory / "rotor-loads.jsonl").open("x") as loads:
@@ -224,6 +230,8 @@ def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=Tru
             for frame in range(1, int(round(duration*200))+1):
                 if stop.is_set():
                     break
+                if feedback:
+                    flight.plant.command = link.commands(flight)
                 flight.step(.005)
                 if link:
                     link.update(flight)
@@ -232,7 +240,8 @@ def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=Tru
                     poses.write(json.dumps(pose.dict(), allow_nan=False)+"\n")
                     loads.write(json.dumps(dict(t=pose.t, rpm=flight.rpm, main_N=flight.main_n,
                         tail_N=flight.tail_n, ideal_support_Nm=flight.support.tolist(),
-                        ideal_lateral_N=-flight.tail_n if profile != RELEASE else 0.), allow_nan=False)+"\n")
+                        ideal_lateral_N=-flight.tail_n if meta["assisted"] else 0.,
+                        **(flight.plant.channels if flight.plant else {})), allow_nan=False)+"\n")
                     on_pose(pose)
                 if flight.halted:
                     break
