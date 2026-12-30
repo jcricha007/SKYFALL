@@ -197,7 +197,25 @@ def apply_definition(p, data):
     for group, values in data["aerodynamics"].items():
         shape(p[group], values, group)
         p[group] = deepcopy(values)
+    # These inputs become rates, coefficients and division operands in the FDM.
+    for name in ("aileron", "elevator", "rudder"):
+        actuator = p["controls"][name]
+        number(actuator["max_deg"], name + " travel", 1e-6, 90)
+        number(actuator["rate_deg_s"], name + " rate", 1e-6)
+    pwm = p["controls"]["servo_pwm"]
+    if not 0 < pwm["min"] < pwm["center"] < pwm["max"]:
+        raise ValueError("Expected increasing servo PWM limits")
+    contact = p["ground_contacts"]
+    number(contact["spring_n_per_m"], "contact stiffness", 1e-9)
+    for field in ("damping_n_s_per_m", "dynamic_friction", "static_friction"):
+        number(contact[field], field, 0)
+    names = [point["name"] for point in contact["points"]]
+    if any(not s.strip() for s in names) or len(names) != len(set(names)):
+        raise ValueError("Contact points need unique names")
     prop = p["propulsion"]
+    number(prop["spool_time_const_s"], "engine response time", 1e-9)
+    number(prop["static_thrust_n"], "static thrust", 0)
+    number(prop["exit_velocity_mps"], "exit speed", 1e-9)
     for field in ("installed_factor",): number(prop[field], field, 0, 1)
     curve = prop["throttle_to_thrust"]
     if (len(curve["throttle"]) != len(curve["fraction"]) or len(curve["throttle"]) < 2

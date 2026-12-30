@@ -7,12 +7,17 @@ from copy import deepcopy
 import json
 from pathlib import Path
 
+from .scenario import number
 from .aircraft_definition import GROUPS, _object, attach, capture, digest, validate_definition
 
 DOMAINS = {
     "cad": {"mass", "reference"},
     "aero": {"aerodynamics", "coefficient_maps", "envelope"},
     "structures": {"mass"},
+    "actuation": {"controls"},
+    "contacts": {"ground_contacts"},
+    "engine": {"propulsion", "thrust_map"},
+    "stability": {"aero_ref_x_m", "neutral_point_x_m"},
 }
 LIMITATIONS = [
     "Imported/calculated/measured labels are source declarations, not aircraft validation.",
@@ -50,6 +55,13 @@ def validate_bundle(bundle):
             raise ValueError("coefficient_maps needs at least one native coefficient table")
         if domain == "aero" and supplied and "envelope" not in item:
             raise ValueError("Mapped aerodynamic inputs require an explicit validity envelope")
+        if domain in ("engine", "stability") and supplied and supplied != DOMAINS[domain]:
+            raise ValueError(f"{domain} requires the complete paired inputs")
+        if domain == "engine" and supplied and not isinstance(item["thrust_map"], dict):
+            raise ValueError("Engine mapping needs installed thrust in N versus airspeed and throttle")
+        if domain == "stability":
+            for name in supplied:
+                number(item[name], name)
         if domain == "aero" and supplied == {"envelope"}:
             raise ValueError("An envelope alone is not an aerodynamic mapping")
     try:
@@ -69,6 +81,8 @@ def _compose(base, bundle):
             if field in owners:
                 raise ValueError(f"Conflicting {field} mappings from {owners[field]} and {domain}; select one explicitly")
             owners[field] = domain
+            if domain == "stability":
+                continue  # Apply datum overrides after CAD, independent of JSON key order.
             definition[field] = deepcopy(item[field])
             group = field
             if group in GROUPS:
@@ -76,6 +90,9 @@ def _compose(base, bundle):
         # A replacement set of baseline tables must not leave stale Mach maps active.
         if domain == "aero" and "aerodynamics" in item and "coefficient_maps" not in item:
             definition.pop("coefficient_maps", None)
+    for field in DOMAINS["stability"]:
+        if field in owners:
+            definition["reference"][field] = bundle["inputs"]["stability"][field]
     # Imported aero must not expand coverage of the baseline channels it retains.
     if "envelope" in owners:
         for axis, bounds in definition["envelope"].items():
@@ -105,6 +122,11 @@ def compile_inputs(scenario, bundle, *, design=None):
         old = previous["bundle"]
         if old["configuration_id"] != bundle["configuration_id"]:
             raise ValueError("configuration_id differs from the frozen aircraft; start from a separate baseline scenario")
+        # Do not let evidence-only updates silently relabel previously mapped hardware.
+        for name in ("engine", "contacts", "actuation", "stability"):
+            if (name in bundle["inputs"] and DOMAINS[name].intersection(old["inputs"].get(name, {}))
+                    and not DOMAINS[name].intersection(bundle["inputs"][name])):
+                raise ValueError(f"Cannot replace active {name} inputs with evidence alone")
         # Preserve earlier source evidence when augmenting the same configuration.
         bundle = deepcopy(bundle)
         bundle["inputs"] = {**deepcopy(old["inputs"]), **bundle["inputs"]}
@@ -146,6 +168,11 @@ def fidelity_report(scenario):
         owner = owners.get(group)
         components.append(dict(capability=group, mode="mapped" if owner else "baseline",
                                domain=owner, source=deepcopy(definition["sources"][group])))
+    for field in ("thrust_map", "aero_ref_x_m", "neutral_point_x_m"):
+        if field in owners:
+            owner = owners[field]
+            components.append(dict(capability=field, mode="mapped", domain=owner,
+                                   source=deepcopy(bundle["inputs"][owner]["source"])))
     for coef in sorted(definition.get("coefficient_maps", {})):
         components.append(dict(capability="coefficient_map." + coef,
             mode="mapped" if "coefficient_maps" in owners else "baseline",

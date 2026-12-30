@@ -144,14 +144,21 @@ class Draft:
                 retained = deepcopy(cad)
                 del retained["mass"]
                 bundle["inputs"]["cad"] = retained
+            if not design and set(incoming) & {"actuation", "engine", "contacts", "stability"}:
+                if not self.mesh or bundle.get("configuration_id") != "display-mesh:" + pin(self.mesh):
+                    raise ValueError("Bind installed inputs to the active display mesh or HELIX revision.")
             compiled = compile_inputs(result.scenario, bundle, design=design)
             if conflict and not replace_helix_mass:
                 raise MassChoiceRequired("Replace the HELIX mass, CG and inertia with the structural mapping?")
             result.scenario = compiled
             for domain, group in incoming.items():
-                for name in ("reference", "mass", "aerodynamics", "coefficient_maps"):
+                for name in ("reference", "mass", "aerodynamics", "coefficient_maps", "controls",
+                             "ground_contacts", "propulsion", "thrust_map", "aero_ref_x_m", "neutral_point_x_m"):
                     if name in group:
-                        result.origins[name] = data.get("producer", domain.upper())
+                        result.origins[name] = (data.get("producer") or (domain.upper() if domain in
+                                                ("aero", "structures", "cad") else group["source"]["reference"]))
+                        if group["source"]["status"] == "assumed":
+                            result.origins[name] = "Assumed " + result.origins[name]
         elif data.get("kind") == "redpoint-aircraft":
             if self.scenario.get("engineering_inputs"):
                 raise ValueError("Load a new CAD model before replacing a linked definition.")
@@ -221,16 +228,33 @@ class Draft:
             if key == "mass_kg":
                 source = self.origins.get("mass", source)
             if source:
+                if source.startswith("Assumed "):
+                    add(label, value, source, "Fallback")
+                    continue
                 estimated = (source == "EDF" or (key in ("mass_kg", "mass") and
                              source in ("HELIX", "Vulcan R001") and self.helix and
                              self.helix["project"].get("mass_properties", {}).get("mode") == "estimate"))
                 add(label, value, source, "Estimated" if estimated else "Imported")
             else:
                 add(label, value, "EDF · need "+expected, "Fallback")
+        mapped = self.scenario.get("engineering_inputs", {}).get("bundle", {}).get("inputs", {})
+        if "Vulcan STEP" in self.pins or "engine" in mapped or "stability" in mapped:
+            for label, field in (("Aero datum \u00b7 m", "aero_ref_x_m"),
+                                 ("Neutral point \u00b7 m", "neutral_point_x_m"),
+                                 ("Thrust curve", "thrust_map")):
+                thrust = field == "thrust_map"
+                domain = mapped.get("engine" if thrust else "stability", {})
+                if field in domain:
+                    source = domain["source"]
+                    value = domain[field]
+                    if thrust:
+                        value = f"{value['airspeed_mps'][0]:g} to {value['airspeed_mps'][-1]:g} m/s"
+                    add(label, value, source["reference"], "Fallback" if source["status"] == "assumed" else "Imported")
+                elif thrust:
+                    add(label, "EDF response", "Engine map", "Fallback")
+                else:
+                    add(label, d["reference"][field], "Scaled EDF", "Fallback")
         if "Vulcan STEP" in self.pins:
-            add("Thrust curve", "EDF response", "Engine map", "Fallback")
-            add("Aero datum · m", d["reference"]["aero_ref_x_m"], "Scaled EDF", "Fallback")
-            add("Neutral point · m", d["reference"]["neutral_point_x_m"], "Scaled EDF", "Fallback")
             add("Engine", self.helix["project"]["propulsion"]["name"], "Vulcan R001", "Reference")
         add("Trim speed · m/s", self.trim_speed_mps, "Screening", "Estimated")
         maps = d.get("coefficient_maps")

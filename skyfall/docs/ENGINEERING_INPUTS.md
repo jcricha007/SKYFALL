@@ -94,3 +94,37 @@ They retain prior domains and source evidence; a supplied domain replaces that
 whole domain. The bundle hash binds this cumulative effective bundle. For a new
 aircraft configuration, start from a separate baseline scenario. Inputs cannot be
 silently relabeled as a different aircraft.
+
+## Fixed-wing installation in the flight workspace
+
+Build the selected design once with its provisional inputs. Export an editable
+copy from the case folder with the following command from the SKYFALL directory.
+
+```powershell
+python scripts/export_flight_inputs.py path/to/case.json reviewed-inputs.json
+```
+
+Retain the configuration ID. Remove groups you are not supplying. Review each
+group against the current installation, replace the source reference and
+declare assumed, calculated or measured data. Assumptions stay flagged.
+Use **Add inputs**, select the edited JSON and rebuild. A single WHISPER
+point or ANVIL modal participation file remains review evidence only.
+
+- **actuation** supplies the three control travel limits in degrees, rates
+  in degrees per second and PWM calibration.
+- **contacts** supplies named CAD contact positions in metres aft, right and
+  up plus ground stiffness, damping and friction.
+- **stability** supplies both coordinates in structural metres. The aerodynamic
+  reference drives the JSBSim force application point. The neutral point
+  enters the static margin calculation. CAD still supplies span, chord and area.
+- **engine** requires propulsion geometry and spool response plus a rectangular
+  table of installed thrust in newtons. Rows are increasing true airspeed in
+  m/s, columns are throttle from 0 to 1. The engine table already includes
+  installation losses. An absent table exports as empty axes and is deliberately
+  unusable. A measured static thrust alone cannot describe the dynamic engine.
+- **aero** supplies aerodynamic tables, derivatives and an explicit validity
+  envelope. Add Mach maps only where supported. Retain measured mass evidence
+  separately and use a framed full tensor for a structural mass replacement.
+
+Always inspect reported fallback values and use separate bench and flight
+measurements to assess accuracy before making performance claims.
