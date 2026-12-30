@@ -32,7 +32,7 @@ def weather(kind):
 def test_cesium_overlay_retains_both_capabilities(tmp_path):
     project(tmp_path)
     data=json.loads((tmp_path/'redpoint-viewer.json').read_text())
-    assert data==dict(schema_version=1,cesium_version='2.31.0',fidelity_version=1,vulcan_visual_version=1,weather_visuals_version=3,window_receipt_version=1)
+    assert data==dict(schema_version=1,cesium_version='2.31.0',fidelity_version=1,vulcan_visual_version=1,weather_visuals_version=3,window_receipt_version=1,shutdown_version=1)
     module=tmp_path/'Source/UEReferenceApp'
     assert 'RedpointVulcanVisual' in (module/'OxcartPlane.cpp').read_text()
     assert 'Sky->TimeZone = 0.0' in (module/'RedpointWorld.cpp').read_text()

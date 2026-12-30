@@ -8,7 +8,7 @@ import threading
 import time
 from .cayley_bridge import load, AIRCRAFT
 from .network import DatagramSender
-from .session import ports_available, wait_for_viewer, stop_process
+from .session import ports_available, wait_for_viewer, stop_viewer
 from .visual_identity import verify,sha256
 
 
@@ -127,7 +127,9 @@ class ViewerSession:
             if self.monitor and self.monitor.ident is not None:
                 self.monitor.join(timeout=1)
                 if self.monitor.is_alive():cleanup_error=cleanup_error or RuntimeError('Viewer monitor cleanup unconfirmed')
-            for resource,close in ((self.sender,lambda:self.sender.close()),(self.proc,lambda:stop_process(self.proc)),(self.log,lambda:self.log.close())):
+            def close_viewer():
+                self.receipt["viewer_shutdown"] = stop_viewer(self.proc, self.command, self.output)
+            for resource,close in ((self.sender,lambda:self.sender.close()),(self.proc,close_viewer),(self.log,lambda:self.log.close())):
                 if resource is not None:
                     try: close()
                     except BaseException as error: cleanup_error=cleanup_error or error

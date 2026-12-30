@@ -53,6 +53,42 @@ def test_native_editor_tracks_pending_and_subsequent_edits(workbench, tmp_path):
     assert request("quit")["quit"]
 
 
+@pytest.mark.parametrize("action", ["poll", "freeze", "sync"])
+def test_failed_host_capture_keeps_explicit_save_for_retry(workbench, tmp_path, monkeypatch, action):
+    editor = Editor(workbench, tmp_path, tmp_path)
+
+    def request(kind, **fields):
+        return editor.handle(dict(id=editor.request + 1, action=kind, **fields), invoke)
+
+    request("open", name="Save retry")
+    request("ack", sha256=request("sync")["summary"]["sha256"])
+    original = editor.accepted
+    if action != "sync":
+        workbench.configuration.set(dict(workbench.scenario(), duration_s=305))
+    if action == "freeze":
+        editor.request_close()
+    editor.request_save()
+
+    def unavailable(*args):
+        raise OSError("temporary write failure")
+
+    with monkeypatch.context() as patch:
+        if action == "sync":
+            patch.setattr(aircraft, "verify_assets", unavailable)
+        else:
+            patch.setattr(bundle, "pack", unavailable)
+        with pytest.raises(OSError, match="temporary write failure"):
+            request(action)
+    assert editor.accepted == original and editor.pending is None and editor.save
+    assert not editor.frozen and not editor.close
+    retry = request("poll")
+    assert retry["save"] and not retry["close"]
+    if action != "sync":
+        assert retry["summary"]["duration_s"] == 305
+        request("ack", sha256=retry["summary"]["sha256"])
+    assert request("poll") == dict(save=False, close=False, dirty=False)
+
+
 def test_only_unchanged_idle_polls_reuse_acknowledged_content(workbench, tmp_path, monkeypatch):
     from skyfall import scenario_ui
     editor = Editor(workbench, tmp_path, tmp_path)

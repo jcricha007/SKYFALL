@@ -182,13 +182,15 @@ def test_invalid_native_viewer_timeout_is_rejected(monkeypatch, value):
         wait_for_viewer(None, threading.Event())
 
 
-def test_combined_check_keeps_ground_station_closed_and_requires_moving_frames(tmp_path, monkeypatch):
+@pytest.mark.parametrize("shutdown", ["legacy", "graceful", "forced", "missing", "count-mismatch"])
+def test_combined_check_keeps_ground_station_closed_and_requires_moving_frames(tmp_path, monkeypatch, shutdown):
     import json
     from types import SimpleNamespace
     from skyfall import sitl_check, viewer_metrics
     exe = binary(tmp_path)
     monkeypatch.setattr(sitl_check, "inspect_candidate", lambda p: SimpleNamespace(version="test"))
     monkeypatch.setattr(sitl_check, "viewer_command", lambda root: ["test-viewer"])
+    monkeypatch.setattr(viewer_metrics, "supports_shutdown", lambda cmd: shutdown != "legacy")
     monkeypatch.setattr(sitl_check, "inspect_flight_events", lambda run: {"consistent": True})
     monkeypatch.setattr(sitl_check, "recording_digest", lambda *args: "test")
 
@@ -208,10 +210,23 @@ def test_combined_check_keeps_ground_station_closed_and_requires_moving_frames(t
                     viewer_status=dict(sent=80, send_errors=0),
                     processes={k: dict(exit_code=0) for k in ("bridge", "viewer", "sitl")},
                     sitl_sha256=sitl_check.hashlib.sha256(exe.read_bytes()).hexdigest())
+        if shutdown not in ("legacy", "missing"):
+            viewer = meta["processes"]["viewer"]
+            viewer["stop_requests"] = ["stop-file"]
+            if shutdown == "forced":
+                viewer.update(exit_code=1, stop_requests=["stop-file", "terminate"])
+            meta["viewer_shutdown"] = dict(viewer, supported=True,
+                                           frames=125 if shutdown != "count-mismatch" else 124,
+                                           status="forced" if shutdown == "forced" else "graceful")
         (run / "run.json").write_text(json.dumps(meta))
 
     monkeypatch.setattr(sitl_check, "run_session", connect)
     for span in (0, 7):
-        monkeypatch.setattr(viewer_metrics, "summarize", lambda path: dict(rendered_span_s=span))
+        monkeypatch.setattr(viewer_metrics, "summarize", lambda path: dict(
+            rendered_span_s=span, frames=125, resolutions=[(1600, 900)]))
         receipt = sitl_check.check(exe, tmp_path / str(span), viewer_root=tmp_path)
-        assert receipt["passed"] is bool(span) and not receipt["mission_requested"]
+        assert receipt == json.loads((tmp_path / str(span) / "sitl-check.json").read_bytes())
+        assert receipt["passed"] is (bool(span) and shutdown in ("legacy", "graceful")), receipt
+        assert not receipt["mission_requested"]
+        if shutdown in ("forced", "missing", "count-mismatch"):
+            assert "clean shutdown" in receipt["error"]

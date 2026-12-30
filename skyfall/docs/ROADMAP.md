@@ -1,6 +1,35 @@
 # SKYFALL roadmap
 
-## Windows release checks — 2026-12-20
+## Standalone build plan · 29 December 2026
+
+This plan covers the flight simulator in `jcricha007/SKYFALL`. The audit
+started with main at `53fe06e` and the Windows runtime work in
+[PR #2](https://github.com/jcricha007/SKYFALL/pull/2) at `3a26ce9`.
+The older entries below describe earlier builds. Repeat release checks on
+the exact revision intended for distribution.
+
+**Release decision** — Keep the combined Windows release on hold. The
+29 December desktop campaign passed scheduled Stop and both EDF flight
+profiles. All three live viewer exits were graceful. Replay reached the
+end of the recording but required a termination request. The two flights
+and replay exceeded the 250 ms maximum pose age. Repeat the full campaign
+on the updated supervisor before closing the native integration check.
+
+| Order | Work | Evidence required to close |
+| --- | --- | --- |
+| 1 | Retain the end of each recording | Stop and both live flights preserved complete frame sequences. Separate full-length replays of both recordings passed timing, final frame verification and clean exit on the revised supervisor. |
+| 2 | Run the [Windows acceptance sequence](WINDOWS_VALIDATION.md#run-the-stock-edf-simulation-campaign) | Use one clean revision and an unchanged runtime for scheduled Stop, two fresh automatic SITL flights and replay. Keep lifecycle, mission profile and timing verdicts separate. All three must pass. |
+| 3 | Verify recovery and visuals | Interrupt a viewer, test a dropped simulator link, restart immediately and compare the saved aircraft with the live and replay views. Inspect camera alignment, weather and presentation timing separately. |
+| 4 | Qualify the [VALINOR workbench](../integration/valinor/README.md) | Test project reopen, failed-save recovery, edits during upload, freeze/resume and Stop from the hosted editor. Repeat through a registered host tile when available. Local runtime paths must stay outside the project. |
+| 5 | Test a linked [HELIX aircraft](LINKED_AIRFRAME.md) | Use a matching producer and verify document identity, visual mesh, units, mass, CG and overrides after save, reopen, flight and replay. Verify Mission Planner telemetry and physical controller input separately. |
+| 6 | Establish model accuracy | Compare a versioned aircraft and engine model with independent measurements. Keep the EDF example marked `estimated-unvalidated` until those comparisons have defined tolerances and traceable results. |
+
+See [Windows results](WINDOWS_VALIDATION.md) for measured values and
+remaining limits. Keep binaries, project files and raw run evidence local.
+Preserve machine identifiers used by saved runs, viewer switches and
+VALINOR v1 documents.
+
+## Historical Windows release checks - 2026-12-20
 
 The combined desktop release remains on hold. The headless EDF demo
 completed a scheduled Stop and two repeat missions after the simulated

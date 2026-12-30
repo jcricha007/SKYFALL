@@ -222,6 +222,68 @@ def stop_process(proc, stop_file=None, on_action=None):
         proc.wait(timeout=5)
 
 
+def request_viewer_stop(proc, command, output):
+    """Signal this run's viewer without waiting for teardown or blocking the bridge."""
+    from .viewer_metrics import supports_shutdown
+    frames = Path(output) / "viewer-frames.csv"
+    request = frames.with_suffix(".csv.stop")
+    receipt = frames.with_suffix(".csv.closed")
+    supported = supports_shutdown(command)
+    metrics = [arg for arg in command if arg.lower().split("=", 1)[0] == "-redpointmetrics"]
+    if (supported and proc.poll() is None and frames.is_file() and not frames.is_symlink()
+            and metrics == ["-RedpointMetrics=" + str(frames.resolve())]
+            and not receipt.exists() and not receipt.is_symlink()):
+        try:
+            # Never overwrite an existing request, including a dangling link.
+            with request.open("x", encoding="ascii") as stream:
+                stream.write("stop\n")
+            return supported, True
+        except OSError:
+            pass
+    return supported, False
+
+
+def stop_viewer(proc, command, output, on_action=None, *, pending=None):
+    """Reap only the owned viewer. EndPlay and process exit are separate events."""
+    from .viewer_metrics import verify_shutdown
+    frames = Path(output) / "viewer-frames.csv"
+    supported, requested = (request_viewer_stop(proc, command, output) if pending is None else pending)
+    actions = ["stop-file"] if requested else []
+
+    def record(method):
+        actions.append(method)
+        if on_action:
+            on_action(method)
+
+    if requested:
+        if pending is None and on_action:
+            on_action("stop-file")
+        try:
+            proc.wait(timeout=12)
+        except subprocess.TimeoutExpired:
+            # Unreal can finish the frame log well before Windows unloads the
+            # editor. Grant extra time only after checking the actual receipt.
+            try:
+                verify_shutdown(frames, proc.pid)
+                proc.wait(timeout=18)
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass
+        except OSError:
+            pass
+    stop_process(proc, on_action=record)
+    code = proc.poll()
+    outcome = dict(supported=supported, exit_code=code, stop_requests=actions,
+                   status="forced" if "terminate" in actions else "unconfirmed")
+    if not actions:
+        outcome["status"] = "early-exit"
+    elif actions == ["stop-file"] and code == 0:
+        try:
+            outcome.update(frames=verify_shutdown(frames, proc.pid), status="graceful")
+        except (OSError, ValueError) as exc:
+            outcome["error"] = str(exc)
+    return outcome
+
+
 def report(run_dir):
     run = Path(run_dir)
     count, max_alt, max_speed, phases, duration = 0, None, None, set(), 0
@@ -545,6 +607,17 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
         raise
     finally:
         stop_event.set()
+        # End rendering while telemetry is still flowing. Waiting for bridge
+        # teardown first leaves the actor ticking on a stale final pose.
+        pending_viewer = None
+        for name, child in processes:
+            if name == "viewer":
+                try:
+                    pending_viewer = request_viewer_stop(child, meta["processes"][name]["argv"], run)
+                    if pending_viewer[1]:
+                        stop_requested(name, child, "stop-file")
+                except Exception as exc:
+                    cleanup_errors.append(f"Viewer stop request: {exc}")
         if mission_thread: mission_thread.join(timeout=2)
         if monitor:
             meta["sitl_link"] = {"endpoint": "tcp:127.0.0.1:5763", "source": monitor.source,
@@ -569,8 +642,14 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
             try: observe_exit(name, proc, "before-cleanup")
             except Exception as exc: cleanup_errors.append(f"Exit event for {name}: {exc}")
             try:
-                stop_process(proc, stop_file=run / "stop.request" if proc is bridge else None,
-                             on_action=lambda method, n=name, p=proc: stop_requested(n, p, method))
+                def record_stop(method, n=name, p=proc):
+                    stop_requested(n, p, method)
+                if name == "viewer":
+                    meta["viewer_shutdown"] = stop_viewer(proc, meta["processes"][name]["argv"], run,
+                                                          record_stop, pending=pending_viewer)
+                else:
+                    stop_process(proc, stop_file=run / "stop.request" if proc is bridge else None,
+                                 on_action=record_stop)
                 code = observe_exit(name, proc, "cleanup")
                 # A failure already observed in flight is the primary error.
                 # Keep its finalized journal complete if cleanup itself succeeded.

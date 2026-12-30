@@ -13,6 +13,56 @@ def instrument(command,output):
     return [arg for arg in command if not arg.lower().startswith('-redpointmetrics=')]+['-RedpointMetrics='+str((Path(output)/'viewer-frames.csv').resolve())]
 
 
+def supports_shutdown(command):
+    """Read the viewer overlay capability without assuming old projects support it."""
+    if len(command) < 2:
+        return False
+    manifest = Path(command[1]).parent / "redpoint-viewer.json"
+    try:
+        with manifest.open("rb") as stream:
+            raw = stream.read(65537)
+            if len(raw) > 65536:
+                return False
+            data = json.loads(raw)
+    except (ValueError, OSError, RecursionError):
+        return False
+    return isinstance(data, dict) and type(data.get("shutdown_version")) is int and data["shutdown_version"] == 1
+
+
+def verify_shutdown(frames, pid):
+    """Check the EndPlay receipt against the PID and complete CSV sequence."""
+    receipt = frames.with_suffix(".csv.closed")
+    if receipt.is_symlink() or frames.is_symlink():
+        raise ValueError("Viewer shutdown files must be local run files")
+    with receipt.open("rb") as stream:
+        raw = stream.read(513)
+    if len(raw) > 512:
+        raise ValueError("Oversized viewer shutdown receipt")
+    data = json.loads(raw)
+    if (not isinstance(data, dict) or type(data.get("pid")) is not int or data["pid"] != pid
+            or type(data.get("frames")) is not int or not 0 < data["frames"] <= 2_000_000):
+        raise ValueError("Invalid viewer shutdown receipt or process ID")
+    with frames.open("rb") as stream:
+        if stream.readline(512).rstrip(b"\r\n") != b"frame,frame_s,pose_age_s,buffer_lag_s,rendered_t,camera,width,height":
+            raise ValueError("Missing viewer metrics header")
+        for index in range(data["frames"]):
+            line = stream.readline(512)
+            if not line.startswith(f"{index},".encode()) or not line.endswith(b"\n") or line.count(b",") != 7:
+                raise ValueError(f"Incomplete viewer frame {index}")
+        if stream.read(1):
+            raise ValueError("Viewer frame count differs from shutdown receipt")
+    return data["frames"]
+
+
+def clean_shutdown(outcome, process):
+    """A reaped PID alone does not prove that the actor finished its frame log."""
+    return (isinstance(outcome, dict) and isinstance(process, dict)
+            and outcome.get("supported") is True and outcome.get("status") == "graceful"
+            and type(outcome.get("frames")) is int and outcome["frames"] > 0
+            and all(type(item.get("exit_code")) is int and item["exit_code"] == 0
+                    and item.get("stop_requests") == ["stop-file"] for item in (outcome, process)))
+
+
 def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25):
     if any(type(v) not in (int,float) or not math.isfinite(v) or v<=0 for v in (p95_budget_ms,pose_age_budget_s)):
         raise ValueError('Positive finite viewer budgets required')
@@ -53,8 +103,15 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25):
             return values[lo]+(values[hi]-values[lo])*(x-lo) if values else None
         return dict(median=q(.5),p95=q(.95),p99=q(.99),max=max(values,default=None))
     f=stats(frames);a=stats(age);span=rendered[-1]-rendered[0] if rendered else 0
+    # Describe a stale final pose separately, but enforce the same maximum
+    # against every active frame, including the tail of the recording.
+    stale = sum(value > pose_age_budget_s for value in age)
+    tail = sum(value > pose_age_budget_s and t == rendered[-1] for value, t in zip(age, rendered))
+    worst = rendered[age.index(a['max'])] if age else None
     return dict(kind='redpoint-viewer-metrics',sha256=hashlib.sha256(raw).hexdigest(),frames=count,active_frames=len(frames),
         frame_ms=f,pose_age_s=a,buffer_lag_s=stats(lag),resolutions=sorted(resolutions),cameras=sorted(cameras),
+        pose_age_diagnostics=dict(over_budget_frames=stale, at_final_pose=tail,
+                                  before_final_pose=stale-tail, worst_at_rendered_s=worst),
         rendered_span_s=span,
         budgets=dict(p95_frame_ms=p95_budget_ms,max_pose_age_s=pose_age_budget_s,min_active_frames=120,min_rendered_span_s=1.),
         status='inconclusive' if len(frames)<120 or span<1. else 'passed' if f['p95']<=p95_budget_ms and a['max']<=pose_age_budget_s else 'failed',

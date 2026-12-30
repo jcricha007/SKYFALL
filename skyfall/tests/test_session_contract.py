@@ -46,3 +46,30 @@ def test_replay_uses_same_contract_and_refuses_changed_recording(tmp_path,monkey
     assert receipt['capabilities']['controls']==[]
     with pytest.raises(ValueError,match='changed'):
         telemetry.replay(path,viewer_port=None,callback=lambda _:path.write_text(''))
+
+
+def test_native_replay_prepares_before_sending_and_rechecks_digest(tmp_path, monkeypatch):
+    from skyfall import telemetry
+    sent = []
+
+    class Sender:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def sendto(self, data, address):
+            sent.append(Pose.decode(data).t)
+            return len(data)
+
+    monkeypatch.setattr(telemetry, 'DatagramSender', Sender)
+    path = tmp_path / 'poses.jsonl'
+    pose = Pose(0,0,0,-10,0,0,0,30,0,0,0,.5,2)
+    line = json.dumps(pose.dict()) + '\n'
+    path.write_text(line + '{}\n')
+    with pytest.raises(ValueError, match='line 2'):
+        telemetry.replay(path, expected_sha256=telemetry.recording_digest(path))
+    assert sent == []
+    path.write_text(line * 2)
+    pin = telemetry.recording_digest(path)
+    receipt = telemetry.replay(path, expected_sha256=pin)
+    assert sent == [0, 0] and receipt['max_pose_send_gap_s'] >= 0
+    with pytest.raises(ValueError, match='changed during playback'):
+        telemetry.replay(path, expected_sha256=pin, callback=lambda _: path.write_text(''))
