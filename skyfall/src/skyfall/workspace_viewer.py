@@ -71,6 +71,35 @@ def request_mesh(directory, generation, selection, parts=None):
     os.replace(temp, base.with_suffix(".csv.load"))
 
 
+def frame_cursor(path):
+    try:
+        return path.stat().st_size
+    except FileNotFoundError:
+        return 0
+
+
+def rendering_after(path, cursor):
+    """Require a fresh completed frame batch after a mesh change, even on cold startup."""
+    try:
+        with path.open("rb") as stream:
+            size = stream.seek(0, 2)
+            if size <= cursor:
+                return False
+            stream.seek(max(cursor, size-4096))
+            chunk = stream.read(4096)
+    except (FileNotFoundError, PermissionError):
+        return False
+    if not chunk.endswith(b"\n"):
+        return False
+    rows = [row.split(b",") for row in chunk.splitlines()[-8:]]
+    try:
+        return (len(rows)==8 and all(len(row)==8 and 0 < float(row[1]) <= .1
+                and float(row[4]) < 0 and int(row[6])>0 and int(row[7])>0 for row in rows)
+                and int(rows[-1][0]) - int(rows[0][0])==7)
+    except ValueError:
+        return False
+
+
 class WorkspaceViewer:
     def __init__(self, dock):
         self.dock = dock
@@ -174,14 +203,24 @@ class WorkspaceViewer:
                 self.running = True
                 sent = -1
                 reply = directory / "viewer-frames.csv.loaded"
+                frames = directory / "viewer-frames.csv"
+                warmup = None
                 while not self.stop.wait(.05):
                     if self.process.poll() is not None:
                         raise RuntimeError("Viewer exited. Select Restart Unreal.")
                     if sent != self.generation:
                         sent = self.generation
+                        warmup = None
                         request_mesh(directory, sent, self.selection, self.parts if self.parts_supported else None)
                         deadline = time.monotonic() + 45
                     if self.ack == sent:
+                        continue
+                    if warmup is not None:
+                        if rendering_after(frames, warmup):
+                            self.ack = sent
+                            self.updates.put("Unreal Engine   -   C / 1-4 Camera   F Free   H HUD")
+                        elif time.monotonic() > deadline:
+                            raise TimeoutError("Mesh loaded but Unreal did not start rendering regularly.")
                         continue
                     if time.monotonic() > deadline:
                         raise TimeoutError("No aircraft receipt. Check the viewer build.")
@@ -196,6 +235,13 @@ class WorkspaceViewer:
                     # Unreal has already consumed the private copy.
                     (directory / f"viewer-frames.csv.{sent}.stl").unlink(missing_ok=True)
                     (directory / f"viewer-frames.csv.{sent}.stl.parts").unlink(missing_ok=True)
+                    if self.finish_supported:
+                        # The load receipt is emitted inside Tick before the first draw.
+                        # Never let a cold shader stall consume the beginning of a flight.
+                        warmup = frame_cursor(frames)
+                        deadline = time.monotonic() + 240
+                        self.updates.put("Aircraft loaded. Waiting for Unreal frames.")
+                        continue
                     self.ack = sent
                     self.updates.put("Unreal Engine   ·   C / 1–4  Camera     H  HUD")
             finally:
