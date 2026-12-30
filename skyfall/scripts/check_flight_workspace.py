@@ -68,6 +68,7 @@ def main():
             time.sleep(.015)
 
     failures = []
+    recorded = []
     pid = None
     profiles = [(ROTARY, CLIMB, False), (FIXED, TRIM, False)]
     if args.sitl:
@@ -111,6 +112,7 @@ def main():
                 desk.panel.poll(False, app.display_pose)
                 print("Recording", desk.run, flush=True)
                 require(app.status.get() == "COMPLETE", app.director_text.get())
+                recorded.append(desk.run)
                 report = json.loads((desk.run/"report.json").read_bytes())
                 if live:
                     require(desk.panel.seen and report["samples"] > 0, "Missing heartbeat or telemetry.")
@@ -139,6 +141,16 @@ def main():
     if failures or errors:
         return 1
     require(shutdown.get("status") == "graceful", "Unreal shutdown was not confirmed.")
+    from skyfall.viewer_metrics import summarize
+    for directory in recorded:
+        workspace = json.loads((directory/"workspace.json").read_bytes())
+        require(workspace.get("frames"), "Rebuild the viewport for per-flight final frame receipts.")
+        metrics = summarize(desk.viewer.directory/"viewer-frames.csv", frame_range=workspace["frames"])
+        (directory/"viewport-timing.json").write_text(json.dumps(metrics, indent=2))
+        print(directory.name, metrics["status"], metrics["frame_ms"], metrics["pose_age_s"])
+        if metrics["status"] != "passed":
+            failures.append((directory.name, metrics["status"]))
+    require(not failures, f"Frame timing or coverage failed {failures}")
     with (desk.viewer.directory/"viewer-frames.csv").open() as stream:
         last = -1
         completed = 0

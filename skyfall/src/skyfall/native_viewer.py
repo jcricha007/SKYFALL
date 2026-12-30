@@ -63,7 +63,10 @@ def install_overlay(project):
             text = replace_once(text, "\t// ---- read by the HUD", """    void PollWorkspace();
     bool bSkyfallWorkspace = false;
     double WorkspaceNextCheck = 0., WorkspaceDistance = 300.;
-    int32 WorkspaceGeneration = 0;
+    int32 WorkspaceGeneration = 0, WorkspaceFirstFrame = -1;
+    uint32 WorkspaceEnd = 0;
+    float WorkspaceTarget = -1.f;
+    void FinishWorkspaceFlight();
 \t// ---- read by the HUD""")
             text = replace_once(text, "\t// ---- read by the HUD", (PACKAGE / "resources/native-metrics.h").read_text(encoding="utf-8") + "\n\t// ---- read by the HUD")
             text = replace_once(text, "bool bAcrobatics = true;", "bool bAcrobatics = false;")
@@ -164,6 +167,23 @@ def install_overlay(project):
             text = text.replace(" * 0.01f", "")
             text = replace_once(text, "\tSendControls();\n", "")
             text = replace_once(text, "\telse if (bAcrobatics && !bEverLive) TickDemo(Dt);   // scripted demo only before the sim has ever connected; afterwards hold the last pose", "\t// No synthetic fallback: hold position while waiting or after telemetry stops.")
+            text = replace_once(text, '|| Read < 52) continue;', '''|| Read <= 0) continue;
+        // Private viewport only. Pose packets retain the original wire format.
+        if (bSkyfallWorkspace && Read == 16 && !FMemory::Memcmp(Buf.GetData(), "SFE1", 4))
+        {
+            int32 Id; uint32 Seq; float Target;
+            FMemory::Memcpy(&Id, Buf.GetData()+4, 4);
+            FMemory::Memcpy(&Seq, Buf.GetData()+8, 4);
+            FMemory::Memcpy(&Target, Buf.GetData()+12, 4);
+            if (Id == WorkspaceGeneration && Seq && FMath::IsFinite(Target) && Target >= 0 && Buffer.Num())
+            {
+                WorkspaceEnd = Seq;
+                WorkspaceTarget = Target;
+            }
+            continue;
+        }
+        if (Read < 52) continue;''')
+            text = replace_once(text, 'RecordRedpointFrame(Dt);', 'RecordRedpointFrame(Dt);\n\tFinishWorkspaceFlight();')
         elif path.name == "OxcartHUD.cpp":
             text = (PACKAGE / "resources/native-hud.cpp").read_text(encoding="utf-8")
         (module / path.name).write_text(text, encoding="utf-8")
@@ -187,7 +207,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1})+'\n')
 
 
 def install_cesium_overlay(project):

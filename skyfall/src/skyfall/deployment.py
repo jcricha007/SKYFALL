@@ -30,10 +30,13 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
     generation = viewer.generation
     with ExitStack() as stack:
         channel = stack.enter_context(viewer.sender())
+        last_time = interval = None
         def receive_live(pose):
+            nonlocal last_time
             if not viewer.ready or viewer.generation != generation:
                 raise RuntimeError("Unreal disconnected or the selected aircraft changed.")
             channel.send(pose.encode())
+            last_time = pose.t
             receive(pose)
 
         try:
@@ -67,9 +70,17 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
                            state="stopped" if stop.is_set() else "failed", error=str(exc)))
             raise
         finally:
-            if run.is_dir():
-                shutil.copyfile(case.directory / "case.json", run / "flight-case.json")
-                write_json(run / "workspace.json", dict(
-                    schema_version=1, case_sha256=case.digest, mesh_sha256=data["mesh_sha256"],
-                    case_directory=str(case.directory), viewport_directory=str(viewer.directory),
-                    generation=generation, viewer_pid=viewer.process.pid))
+            try:
+                if last_time is not None and viewer.ready and viewer.generation == generation:
+                    interval = viewer.finish(channel, last_time)
+            finally:
+                if run.is_dir():
+                    save_workspace(run, case, data, viewer, generation, interval)
+
+
+def save_workspace(run, case, data, viewer, generation, interval):
+    shutil.copyfile(case.directory / "case.json", run / "flight-case.json")
+    write_json(run / "workspace.json", dict(
+        schema_version=1, case_sha256=case.digest, mesh_sha256=data["mesh_sha256"],
+        case_directory=str(case.directory), viewport_directory=str(viewer.directory),
+        generation=generation, viewer_pid=viewer.process.pid, frames=interval))
