@@ -208,15 +208,18 @@ From the configured `skyfall` directory, run these checks one at a time.
 
 ```powershell
 .\.venv\Scripts\python.exe -I -B .\scripts\check_flight_workspace.py
-.\.venv\Scripts\python.exe -I -B .\scripts\check_flight_workspace.py --run
+.\.venv\Scripts\python.exe -I -B .\scripts\check_flight_workspace.py --run --replay
 .\.venv\Scripts\python.exe -I -B .\scripts\check_flight_workspace.py --run --sitl
 ```
 
 The first command checks sample availability. The second opens the actual
-desktop, accepts provisional Vulcan data for this test, flies both profiles,
-checks the common Unreal process, recorded poses and rendered times, and
-closes the viewer. The third adds two passive SITL checks. Mission Planner
-stays disabled during these checks. A Cygwin startup denial such as
+desktop, accepts provisional Vulcan data for this test, flies and replays
+both profiles in one Unreal process, and checks recorded poses, rendered
+times and shutdown. Capture the output for the independent replay ranges.
+Omit `--replay` for flights only. See the [performance audit](PERFORMANCE_AUDIT.md)
+for timing limits and [build plan](ROADMAP.md) for pending checks.
+The third command runs both profiles and adds two passive SITL checks.
+Mission Planner stays disabled during these checks. A Cygwin startup denial such as
 `0xC0000022` happens before a heartbeat and is a failed SITL check.
 
 The default output directory is `%USERPROFILE%\SKYFALL\runs` unless

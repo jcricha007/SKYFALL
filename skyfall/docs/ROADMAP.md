@@ -1,6 +1,185 @@
 # SKYFALL roadmap
 
-## Standalone build plan · 29 December 2026
+## Standalone build plan · 30 December 2026
+
+**Keep the combined Windows release on hold.** Start with frame
+stalls and shutdown. One run needed a termination request after Unreal
+closed its log. Another passed the existing timing check with a 400 ms
+tick. On the same laptop, the first two viewer starts took about 60 s
+and 202 s to become ready. A 5,000-point chart redraw cost about 42 ms
+even from Flight setup. These are the first performance problems to fix.
+
+This plan covers [main at #14](https://github.com/jcricha007/SKYFALL/commit/88d7a46a3309f0be870dcf55540e7562ec39eb43)
+and the combined [#20 candidate](https://github.com/jcricha007/SKYFALL/commit/2e04109e08b47dda145127025929ac86f33b3a1b).
+The measurements below refer to the candidate. PRs #15–20 were open
+during the audit. Repeat qualification on the exact integrated revision
+before distributing it.
+
+See the [performance audit](PERFORMANCE_AUDIT.md) for measurements,
+code locations, reproduction steps and limits. The [workspace guide](FLIGHT_WORKSPACE.md)
+covers simulator operation. The [Windows checks](WINDOWS_VALIDATION.md)
+cover the separate EDF campaign. Earlier plans are retained below as history.
+
+### What shipped to main and what still needs evidence
+
+| Track | Implemented on main | Additional candidate work and remaining checks |
+| --- | --- | --- |
+| A · Desktop and viewer | #4–6, #11, #14. One docked Unreal process, CAD swaps, separate mesh and frame readiness, per-flight finish receipts and replay checks. | #17 updates the desktop and HUD. Prove clean exit and immediate restart under repeated load. |
+| B · Fixed wing | #7. Installed propulsion, contact, control and stability data with source checks. | #18 adds the HARDHOME FW05 visual reference. #19–20 add fixed-wing Freeflight and local USB or keyboard controls. Validate the physical TX16S and aircraft-specific inputs separately. |
+| C · Rotary wing | #8, #13. Rigid-body flight, drive dynamics and optional ArduHeli feedback with synchronized servo timing. | #15–16 add hover balance, revision-bound mass data and response comparisons. Verify a matching plant, hover behavior and feedback against independent evidence. |
+| D · Visuals and replay | #9, #11, #14. Mapped parts, rotor angles, pinned replay, geographic mission handoff and rendered generation checks. | Align surface motion, camera and body time. Test geographic weather and terrain separately from the local field. |
+| E · Studies | #10. Bounded response trials, revision comparisons and residuals. | Keep numerical verification and independent aircraft correlation open. |
+| VALINOR | #12. Standby viewer and portable fixed and rotary snapshots. | Exercise the registered tile, save failure and recovery, host focus, Stop and reopen with the updated tool. Staging alone covers only the bridge. |
+
+### Next PRs in delivery order
+
+The acceptance targets below are proposed engineering goals. Preserve the
+existing evidence requirements, including every active frame, while
+collecting the additional measurements.
+
+#### F · Catch hitches and make restart reliable
+
+1. **F1 — Separate the results of each check.** In the workspace checker,
+   keep the receipt for every flight and replay. After the writer exits,
+   evaluate each complete interval even if shutdown failed. Record the
+   stop request, EndPlay receipt, PID exit, port release and any forced
+   action with monotonic timestamps. Keep the overall verdict failed on a
+   lifecycle failure. Report p99 and maximum tick as well as p95. Add a
+   separate investigation flag for ticks over 100 ms. Test a synthetic
+   400 ms stall with fresh telemetry, a slow final sample and a missing
+   receipt. Never let a missing or mismatched receipt count as a pass.
+2. **F2 — Find and fix the wait after EndPlay.** Trace the owned editor
+   process, dock teardown, outstanding worker activity and shutdown waits.
+   Reproduce a slow exit with a valid receipt, a hung process, an early
+   exit, a bad receipt and a lost viewer. Preserve bounded cleanup. Avoid
+   widening the timeout to hide a failure.
+3. **F3 — Reproduce the Vulcan stall.** Replay the same case, trace the
+   live flight around 6–8 s and compare the game, render, GPU and sender
+   timelines. Repeat under matched load. Retain the trace even on a p95 pass.
+4. **Exit check.** Run five consecutive open → DF-01 → replay → Vulcan →
+   replay → close cycles. Require one owned PID per cycle, a single stop
+   request, verified frame count, zero exit code, released ports, and a
+   working immediate restart. Record both typical and slowest close.
+   For the same five cycles, require all 20 timing windows to pass and
+   no active tick over 100 ms before clearing the hitch flag.
+
+#### G · Consistent pilot response and recording
+
+- **G1 — Separate pause from packet loss.** Add versioned pause and resume
+  events bound to the flight and aircraft generation. Rebase interpolation
+  on the first fresh sample after explicit Resume. Keep the aircraft still
+  while paused. Preserve the 52-byte pose format and the existing raw timing
+  verdict. Report pause-aware timing separately. Unknown gaps still fail.
+- **G2 — Finish the final pose promptly.** Hand off the last sample before
+  expensive reporting, or compute equivalent aggregates incrementally.
+  Preserve validation of saved data, final-frame acknowledgement, errors,
+  Stop and replay hashes. Check 10 s, 60 s and 600 s recordings. Compare
+  every summary field with a fresh read. Target under 100 ms from final
+  sample to finish request on the reference system.
+- **G3 — Measure the whole control path.** Timestamp WinMM read, accepted
+  command, JSBSim application, pose send, receipt and render selection.
+  Measure display latency independently. Test neutral drift, directional
+  inputs, a 2 s pause, focus loss, reconnect and wrong-device rejection
+  with simulated inputs and a real TX16S. Keep the 350 ms input watchdog
+  and deliberate throttle handover. Require an explicit resume and no
+  catch-up jump.
+
+#### H · Startup and aircraft switching
+
+- Mark desktop usable, engine start, window attached, listener up, mesh
+  accepted, first ready generation and first live pose. Compare at least
+  five launches with a fresh isolated cache and five with a reused cache.
+  Record power mode, background load, device, engine build and actual
+  viewport. Keep the working user cache intact.
+- Compare the current editor launch with a cooked Windows viewer using the
+  same assets, camera and transport. Check installed package size, missing
+  assets, startup and exit. Preserve standalone launch and VALINOR standby.
+  Target a 30% reduction in median warm time to ready against a matched
+  baseline, with no regression on the slowest run.
+- Profile mesh decoding, normal generation, part partitioning and upload.
+  Test a bounded cache keyed by geometry, CG, scale, part mapping and
+  viewer version. Retain selection checks and generation-specific
+  readiness. Target p95 under 2 s for 20 alternating preset swaps after
+  warmup. Reject stale results during rapid changes.
+
+#### I · Desktop responsiveness and long sessions
+
+- Skip hidden plot construction. Update visible charts with pixel-bounded
+  samples that preserve peaks. Reuse canvas items. Keep full flight
+  recordings, source identity, and the existing review history.
+- Profile CAD review, parameter calculation and validation before moving
+  pure computation off Tk. Apply only the current revision on the UI
+  thread. Keep Stop, disconnect and stale-input handling responsive.
+- Measure redraw, event-loop gaps and input polls during a ten-minute
+  flight, replay, resize and tab changes. Proposed targets are p95 below
+  8 ms per visible draw, zero hidden redraws, p95 poll intervals below
+  35 ms and no spurious watchdog pause. Track memory, queue depth and
+  handles over repeated cycles. Make telemetry limits explicit before a
+  long session can silently exhaust them.
+
+#### J · Frame pacing and graphics quality
+
+- Capture game thread, render thread, GPU and presented-frame timing for
+  each aircraft. Hold camera, route and weather constant. Compare embedded,
+  1920 × 1080 and 2560 × 1440 **rendered** resolutions. Track p50, p95,
+  p99, worst hitch, VRAM and frames over 33.34 ms. Include a continuously
+  moving camera and a mesh swap.
+- Use the trace to choose the first optimization. For CPU stalls, inspect
+  mesh creation, packet processing, repeated mailbox reads and metrics
+  flushes. For GPU pressure, compare shadows, materials, terrain detail
+  and vegetation density one at a time. Preserve the timing evidence.
+- Define a 60 Hz preset only after measuring presentation. Proposed 1080p
+  reference goal is p95 presented interval ≤18 ms and p99 ≤33.34 ms,
+  with zero missing terminal poses. Publish measured limits for higher
+  resolutions. Keep existing actor-tick and pose-age requirements.
+
+#### K · Flight visuals and world coverage
+
+- **Aircraft and camera.** Give each airframe checked FPV and chase anchors,
+  clipping clearance and an adjustable field of view. Sample mapped controls,
+  rotor angles and body attitude on one rendered timeline. Compare fixed
+  camera shots and part transforms at matched timestamps in flight and
+  replay. Keep the HARDHOME preview local and visual only.
+- **Terrain and atmosphere.** Test a full ten-minute straight-out flight
+  and a return across tile boundaries. Compare streamed local tiles and
+  distance-based detail with a low-cost fallback. Look for seams, horizon
+  gaps, stutter and camera clipping. Test clear, rain, snow, cloud and
+  missing-tile cases. Measure the separate Cesium path before considering
+  feature parity. Visual terrain requires independent contact validation
+  before it can affect physics.
+
+#### L · Combined release evidence
+
+Repeat F–K on an integrated, clean checkout and installed wheel. Keep
+independent verdicts for the following checks.
+
+- Run the [stock EDF campaign](WINDOWS_VALIDATION.md#run-the-stock-edf-simulation-campaign)
+  with scheduled Stop, two fresh automatic SITL flights and replay.
+  Preserve mission, lifecycle and timing verdicts. Exercise lost links
+  and restart. Verify ArduPlane, optional ArduHeli and Mission Planner
+  independently with the required runtime installed.
+- Open new and existing projects through the [registered VALINOR tool](../integration/valinor/README.md).
+  Test save retry, edits during upload, freeze and resume, Stop and reopen.
+  Check a [linked HELIX aircraft](LINKED_AIRFRAME.md) for matching geometry,
+  units, CG, mass, overrides and revision through replay. Keep controller
+  bindings and runtime paths local.
+- Compare supported envelopes with independent measurements and predefined
+  tolerances. Keep provisional inputs labelled `estimated-unvalidated`.
+  Treat bridge tests, visual quality, controller operation and physical
+  model accuracy as separate results.
+
+**Scheduling.** Start F1 first. The desktop work in I and the profiling
+in H can proceed alongside G once timing is observable. Run local simulator
+checks serially. Use J measurements to budget K. Keep binaries, raw logs,
+host paths and project files outside Git. Retain the vendor snapshot,
+viewer switches, legacy readers and VALINOR v1 contracts.
+
+## Earlier build plans and decision history
+
+The entries below preserve prior acceptance gates and project history.
+For current priorities and runtime versions, use the plan above.
+
+### Standalone build plan · 29 December 2026
 
 This plan covers the flight simulator in `jcricha007/SKYFALL`. The audit
 started with main at `53fe06e` and the Windows runtime work in
@@ -29,7 +208,7 @@ remaining limits. Keep binaries, project files and raw run evidence local.
 Preserve machine identifiers used by saved runs, viewer switches and
 VALINOR v1 documents.
 
-## Historical Windows release checks - 2026-12-20
+### Historical Windows release checks - 2026-12-20
 
 The combined desktop release remains on hold. The headless EDF demo
 completed a scheduled Stop and two repeat missions after the simulated
@@ -51,9 +230,9 @@ Saved scenarios retain their previous parameters.
    Mission Planner independently. Keep aircraft accuracy marked
    `estimated-unvalidated` pending measured-data correlation.
 
-## Development history through 2026-11-14
+### Development history through 2026-11-14
 
-## Current direction — one simulator for HELIX design testing
+### November direction — one simulator for HELIX design testing
 
 The user requested complete SKYFALL/Cayley integration through one unified UI,
 with engineering realism and the quality of the flight experience developed
@@ -81,7 +260,7 @@ ArduPilot owns flight control; Unreal displays the state. Keep the existing
 52-byte pose protocol and immutable vendor snapshot until an explicit versioned
 adapter is needed. Simulation implementation lives inside `skyfall/`. The explicitly authorized PRISM migration also adds PRISM export/receipt controls; unrelated design and external-tool code stays in place.
 
-## November 7 priority: mission-profile ownership
+### November 7 priority: mission-profile ownership
 
 The user requested transfer of HELIX's mission-profile tab and data authority to
 SKYFALL. [First increment](MISSION_PROFILE.md): eight inherited flight/mission
@@ -92,7 +271,7 @@ native scenarios and flight-assessment limits have explicit separate scopes unti
 reviewed mappings are implemented. Follow with geometry-revision rebinding, then
 schedule/assessment and native-route mappings. Windows desktop acceptance is pending.
 
-## Previous delivery: Cesium increments 1–3
+### Previous delivery: Cesium increments 1–3
 
 [Cesium environment workflow and Windows gate](CESIUM_ENVIRONMENTS.md) adds
 optional UE 5.7 / Cesium 2.31.0 scenery, nominal China Lake and Dorothea Dix Park
@@ -116,7 +295,7 @@ Next after the two-site Windows gate:
 3. Qualify terrain elevation/contact and sensor inputs independently of camera
    tile loading. Streamed Google scenery remains a visual layer.
 
-## Established baseline
+### Established baseline
 
 PR [#251](https://github.com/Project-Oxcart/Project-Oxcart/pull/251) merged at
 `c1b923b7bc739a174794c178d4261c8ce18baad0`. User verification covers native
@@ -150,7 +329,7 @@ at `7f8274d0888eaf7647731547c61bb837afcaa2b8`. The supplied Windows campaign
 completed its scheduled Stop and both full missions with all integration checks
 passed and no issues. Both flights retained only the ordered-waypoint failure.
 
-## Ordered delivery plan
+### Ordered delivery plan
 
 | Increment | Build on | Deliverable | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -168,7 +347,7 @@ depends on measured inputs and R4/R7 evidence, not visual detail or agreement
 between implementations sharing assumptions. Do not retune tolerances merely to
 turn an existing failure into a pass.
 
-## Reuse decisions
+### Reuse decisions
 
 - **Use now:** native OXCART stack, its existing AeroSandbox VLM estimator, and
   PRISM's input/evidence conventions. PRISM supplies frozen design/evidence handoffs. Its Internal Simulation tools now have a SKYFALL-owned migration; PR290 retires the old PRISM workspace while preserving shared design math and historical readers. Windows acceptance of the combined change remains pending.
@@ -182,7 +361,7 @@ turn an existing failure into a pass.
 - **Separate study modes:** The transferred PRISM plants, sizing tools and alternative
   autopilots do not replace the real-time native chain.
 
-## Immediate local gate
+### Earlier local gate
 
 **R2A (merged):** [structured flight observations](FLIGHT_EVENTS.md), process
 exit/cleanup evidence, source-specific MAVLink receipt and timestamped waypoint
@@ -208,7 +387,7 @@ continue local checks and `[skip ci]` commits.
 Sources: [repository audit](OXCART_REUSE_AUDIT.md),
 [ecosystem research](ECOSYSTEM_REVIEW.md), [validation record](VALIDATION.md).
 
-## Current priority: local SITL
+### Earlier priority — local SITL
 
 PR290 and PR299 are merged. Flight, Mission setup, Engineering and Run review
 share one desktop. Windows acceptance of the new demo modes and the existing
@@ -225,11 +404,11 @@ waypoint-profile finding are tracked separately from PR merge status.
 
 See the [connection workflow](SITL_CONNECTION.md) and [upstream source decisions](ECOSYSTEM_REVIEW.md#sitl-resources-reviewed-on-november-4-2026).
 
-## 2026-11-07 fidelity implementation increments
+### 2026-11-07 fidelity implementation increments
 
 Aircraft definitions, bounded native tables, timestep comparisons, native weather/sensor effects, local terrain clearance and reference CSV correlation now have owned implementations. See [the six-area completion boundary](ENVIRONMENT_CORRELATION.md#completion-boundary-for-the-six-part-effort). This does not close R2 waypoint diagnosis, qualify aircraft data, or establish Windows/Unreal/sloped-contact acceptance. The next terrain step needs a native ground-normal callback; measured aircraft data is required before R7 correlation can establish accuracy.
 
-## Historical surface-weather increment
+### Historical surface-weather increment
 
 Frozen Open-Meteo ERA5 hourly snapshots now drive native wind and atmosphere with offline replay and explicit provenance. See [historical weather](HISTORICAL_WEATHER.md). Surface conditions are held constant; upper-air profiles and real-flight validation remain open.
 

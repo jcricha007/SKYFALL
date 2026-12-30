@@ -1,5 +1,14 @@
 # SKYFALL on Windows
 
+## Workspace performance on 30 December 2026
+
+The [candidate audit](PERFORMANCE_AUDIT.md) covers three desktop cycles
+with one native viewer per cycle, both aircraft and recorded replay.
+All twelve timing intervals met the existing budgets. One viewer
+required a termination request. A separate run recorded a 400 ms
+Vulcan tick. See the [current plan](ROADMAP.md) for the new checks.
+The independent EDF and live autopilot checks below remain open.
+
 ## Desktop campaign on 29 December 2026
 
 On `99059be`, the scheduled Stop and both automatic EDF missions passed.
