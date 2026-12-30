@@ -60,6 +60,11 @@ def install_overlay(project):
     for path in (VENDOR / "unreal/Source").iterdir():
         text = path.read_text(encoding="utf-8")
         if path.name == "OxcartPlane.h":
+            text = replace_once(text, "\t// ---- read by the HUD", """    void PollWorkspace();
+    bool bSkyfallWorkspace = false;
+    double WorkspaceNextCheck = 0., WorkspaceDistance = 300.;
+    int32 WorkspaceGeneration = 0;
+\t// ---- read by the HUD""")
             text = replace_once(text, "\t// ---- read by the HUD", (PACKAGE / "resources/native-metrics.h").read_text(encoding="utf-8") + "\n\t// ---- read by the HUD")
             text = replace_once(text, "bool bAcrobatics = true;", "bool bAcrobatics = false;")
             text = replace_once(text, "\t// ---- read by the HUD", (PACKAGE / "resources/native-status.h").read_text(encoding="utf-8") + "\n\t// ---- read by the HUD")
@@ -87,6 +92,19 @@ def install_overlay(project):
 \t}
 ''')
             text += '\n' + (PACKAGE / 'resources/native-metrics.cpp').read_text(encoding='utf-8')
+            text += '\n' + (PACKAGE / 'resources/workspace.cpp').read_text(encoding='utf-8')
+            text = replace_once(text, '\tSuper::BeginPlay();', '''\tSuper::BeginPlay();
+\tbSkyfallWorkspace = FParse::Param(FCommandLine::Get(), TEXT("SkyfallWorkspace"));
+\tbRedpointHudVisible = !bSkyfallWorkspace;''')
+            text = replace_once(text, 'if (!BuildMeshFromStl())', 'if (!bSkyfallWorkspace && !BuildMeshFromStl())')
+            text = replace_once(text, '\tSuper::Tick(Dt);', '\tSuper::Tick(Dt);\n\tPollWorkspace();')
+            text = replace_once(text, 'const float D = Dist[CamMode] * ScaleF;', '''const float D = Dist[CamMode] * ScaleF * (bSkyfallWorkspace ? float(WorkspaceDistance / 300.) : 1.f);
+\tif (bSkyfallWorkspace && !bEverLive && CamMode == 0)
+\t{
+\t\tconst FVector Eye = P + FVector(0.82, -0.62, 0.42) * D;
+\t\tCam->SetWorldLocationAndRotation(Eye, (P - Eye).Rotation());
+\t\treturn;
+\t}''')
             text = replace_once(text, '#include "Common/UdpSocketBuilder.h"', '#include "Common/UdpSocketBuilder.h"\n#include "Interfaces/IPv4/IPv4Address.h"\n#include "Dom/JsonObject.h"\n#include "Serialization/JsonReader.h"\n#include "Serialization/JsonSerializer.h"\n#include "HAL/PlatformTime.h"')
             text = replace_once(text, '\tFParse::Value(FCommandLine::Get(), TEXT("OxcartScale="), ScaleF);',
                 '\tFParse::Value(FCommandLine::Get(), TEXT("OxcartScale="), ScaleF);\n'
@@ -102,6 +120,7 @@ def install_overlay(project):
             first = text.index('\tSock = FUdpSocketBuilder(TEXT("OxcartViz"))')
             last = text.index("\n}\n\nnamespace", first)
             text = text[:first] + '''\t// SKYFALL receives poses and read-only context; camera input stays local.
+\tif (bSkyfallWorkspace) FParse::Value(FCommandLine::Get(), TEXT("SkyfallPosePort="), ListenPort);
 \tSock = FUdpSocketBuilder(TEXT("RedpointViz")).AsNonBlocking().BoundToAddress(FIPv4Address(127, 0, 0, 1)).BoundToPort(ListenPort).WithReceiveBufferSize(1 << 20).Build();
 \tFParse::Value(FCommandLine::Get(), TEXT("RedpointSession="), RedpointSession);
 \tif (RedpointSession.Len() == 32)
@@ -168,7 +187,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1})+'\n')
 
 
 def install_cesium_overlay(project):

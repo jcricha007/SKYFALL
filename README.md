@@ -3,9 +3,11 @@
 # SKYFALL
 
 SKYFALL is a standalone desktop flight simulator and engineering workbench.
-Import an aircraft from HELIX, review its flight inputs, plan a mission, fly
-with JSBSim and ArduPlane SITL, then inspect the recording. Unreal visualization
-and the Cayley reference lab are optional.
+Choose fixed wing or rotary wing, load CAD and review the sources behind each
+parameter. Build a case and deploy it into the persistent Unreal viewport.
+The ArduPilot pane stays beneath the viewer. See the
+[flight workspace guide](skyfall/docs/FLIGHT_WORKSPACE.md) for Vulcan Rev 001,
+DF-01, simulator limits and local Windows setup.
 
 This repository contains the flight application. The earlier Oxcart suite
 launcher is a separate program. VALINOR provides the shared project workspace.
@@ -24,7 +26,7 @@ into a separate environment and run directly, use the following commands.
 ```powershell
 python -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
-& $py -m pip install ".\skyfall[flight]"
+& $py -m pip install ".\skyfall[flight,cad]"
 & $py -m skyfall desktop
 ```
 

@@ -1,0 +1,75 @@
+"""Deploy a verified case using local runtimes and the already-owned viewport."""
+from __future__ import annotations
+
+from contextlib import ExitStack
+from pathlib import Path
+import shutil
+
+from .flight_case import FIXED, MISSION, TRIM
+from .model import write_json
+from .rotary import simulate
+from .session import run_session
+from .sitl_link import local_sitl_scenario
+from .workspace_viewer import native_profile
+
+
+def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli=None):
+    data = case.verify()
+    if bool(heli) != data["observe_heli"]:
+        raise ValueError("ArduHeli selection changed. Rebuild the simulation case.")
+    if not viewer.ready:
+        raise RuntimeError("Unreal has not acknowledged this aircraft.")
+    from .flight_cad import pin
+    selection = viewer.selection
+    if (not selection or pin(selection[0]) != data["mesh_sha256"]
+            or list(selection[1]) != data["cg_mm"] or selection[2] != (data["kind"] != FIXED)):
+        raise ValueError("The viewport is showing another aircraft. Rebuild the case.")
+    run = Path(run)
+    if run.exists():
+        raise FileExistsError("Choose a new flight recording directory.")
+    generation = viewer.generation
+    with ExitStack() as stack:
+        channel = stack.enter_context(viewer.sender())
+        def receive_live(pose):
+            if not viewer.ready or viewer.generation != generation:
+                raise RuntimeError("Unreal disconnected or the selected aircraft changed.")
+            channel.send(pose.encode())
+            receive(pose)
+
+        try:
+            if data["kind"] == FIXED:
+                if data["profile"] == TRIM:
+                    from .fixed_screen import fly
+                    emit(f"JSBSim trim at {data['trim']['speed_mps']:g} m/s, 100 m above home. No autopilot is connected.")
+                    return fly(data["scenario"], data["trim"], run, stop, receive_live)
+                # The native bridge owns the FDM. The desktop forwards the recorded
+                # pose to the private workspace listener without launching a second UE.
+                scenario = local_sitl_scenario(data["scenario"])
+                scenario.update(viewer_command=[], require_viewer=False, viewer_status=False)
+                if not planner:
+                    scenario["mission_planner_command"] = []
+                mission = data["profile"] == MISSION
+                return run_session(scenario, run, fly_mission=mission, connect_only=not mission,
+                                   stop_event=stop, on_pose=receive_live, emit=emit,
+                                   on_observation=panel.observe, on_planner=panel.own, workspace_relay=True)
+            link = None
+            if heli:
+                from .heli_sitl import HelicopterObserver
+                command = native_profile().get("mission_planner_command", []) if planner else []
+                link = stack.enter_context(HelicopterObserver(heli, stop, panel, command, emit, run))
+            else:
+                emit("Rotary physics only. No autopilot is connected.")
+            return simulate(data["rotary"], data["profile"], data["duration_s"], run, stop,
+                            receive_live, link=link)
+        except Exception as exc:
+            if run.is_dir() and not (run / "run.json").exists():
+                write_json(run / "run.json", dict(schema_version=1, mode=data["profile"],
+                           state="stopped" if stop.is_set() else "failed", error=str(exc)))
+            raise
+        finally:
+            if run.is_dir():
+                shutil.copyfile(case.directory / "case.json", run / "flight-case.json")
+                write_json(run / "workspace.json", dict(
+                    schema_version=1, case_sha256=case.digest, mesh_sha256=data["mesh_sha256"],
+                    case_directory=str(case.directory), viewport_directory=str(viewer.directory),
+                    generation=generation, viewer_pid=viewer.process.pid))

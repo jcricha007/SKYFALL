@@ -250,6 +250,7 @@ def run():
     root = tk.Tk()
     root.withdraw()
     app = Workbench(root, hosted=True)
+    app.flight_workspace().auto_samples = True
     events = queue.Queue()
     with TemporaryDirectory(prefix="skyfall-workbench-") as scratch:
         editor = Editor(app, Path.cwd(), scratch)
