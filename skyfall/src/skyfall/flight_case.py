@@ -446,7 +446,7 @@ def build(draft, directory, profile, duration, *, allow_estimates=False, observe
         rotary.RotorFlight(draft.rotor, profile)
     data = dict(schema="skyfall-flight-case/1", aircraft=draft.name, kind=draft.kind,
                 mesh_sha256=pin(validate_mesh(draft.mesh)), cg_mm=draft.selection()[1],
-                profile=profile, duration_s=duration,
+                profile=profile, duration_s=duration, trim_speed_mps=draft.trim_speed_mps,
                 source_pins=draft.pins, evidence=draft.evidence, params=[asdict(row) for row in rows],
                 scenario=scenario, observe_heli=observe_heli,
                 rotary=draft.rotor, parts=draft.parts, estimated_unvalidated=True, accepted_fallback=allow_estimates)

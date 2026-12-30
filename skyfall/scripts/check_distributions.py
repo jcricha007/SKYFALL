@@ -9,6 +9,9 @@ import zipfile
 
 RESOURCES = (
     "skyfall/resources/workspace.cpp",
+    "skyfall/resources/articulation.cpp",
+    "skyfall/studies.py",
+    "skyfall/heli_dynamics.py",
     "skyfall/flight_workspace.py",
     "skyfall/rotary.py",
     "skyfall/resources/default.json",
@@ -19,6 +22,9 @@ RESOURCES = (
 NOTICES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 HELPERS = (
     "scripts/check_flight_workspace.py",
+    "scripts/flight_study.py",
+    "scripts/export_flight_inputs.py",
+    "scripts/export_heli_plant.py",
     "scripts/Start-Skyfall.ps1",
     "scripts/Test-HelixFlightOwnership.ps1",
     "scripts/flight-ownership-checks.json",
