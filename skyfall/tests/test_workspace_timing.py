@@ -38,18 +38,25 @@ def test_workspace_windows_do_not_hide_stale_samples_or_mix_clocks(tmp_path):
         with pytest.raises(ValueError):
             summarize(csv, frame_range=bounds)
 
-def test_mesh_receipt_is_not_a_frame_receipt(tmp_path):
+
+def test_mesh_receipt_is_not_a_frame_receipt(tmp_path,monkeypatch):
     from skyfall.workspace_viewer import frame_cursor, rendering_after
-    path = tmp_path/"frames.csv"
-    def packet(start,dt=.017,stamp=-1):
-        return "".join(f"{i},{dt},-1,-1,{stamp},0,760,445\n" for i in range(start,start+8))
+    path = tmp_path/"viewer-frames.csv"
     assert not rendering_after(path,frame_cursor(path))
-    path.write_text(packet(0))
+    path.write_bytes(b"frame,frame_s\n")
     mark = frame_cursor(path)
     assert not rendering_after(path,mark)
-    path.write_text(packet(0)+packet(8,.4))
-    assert not rendering_after(path,mark)
-    path.write_text(packet(0)+packet(8,stamp=5))
-    assert not rendering_after(path,mark)
-    path.write_text(packet(0)+packet(8))
+    path.write_bytes(b"x"*2048)
+    receipt = path.with_suffix(".csv.drawn")
+    original = type(path).open
+    def safe_open(self,*args,**kwargs):
+        assert self != path, "Never open a live Unreal metrics file during a write."
+        return original(self,*args,**kwargs)
+    monkeypatch.setattr(type(path),"open",safe_open)
     assert rendering_after(path,mark)
+    assert not rendering_after(path,mark,5)
+    for content in (b"4",b"5 1",b"",b"55"):
+        receipt.write_bytes(content)
+        assert not rendering_after(path,mark,5)
+    receipt.write_bytes(b"5")
+    assert rendering_after(path,mark,5)

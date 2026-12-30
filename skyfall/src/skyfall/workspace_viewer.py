@@ -78,25 +78,15 @@ def frame_cursor(path):
         return 0
 
 
-def rendering_after(path, cursor):
-    """Require a fresh completed frame batch after a mesh change, even on cold startup."""
+def rendering_after(path, cursor, generation=None):
+    """Do not take a read handle on the active writer's CSV on Windows."""
+    if generation is None:
+        # Prior workspace builds flush every 120 ticks. Ignore the header alone.
+        return frame_cursor(path) > cursor + 512
     try:
-        with path.open("rb") as stream:
-            size = stream.seek(0, 2)
-            if size <= cursor:
-                return False
-            stream.seek(max(cursor, size-4096))
-            chunk = stream.read(4096)
+        with path.with_suffix(".csv.drawn").open("rb") as stream:
+            return stream.read(32) == str(generation).encode("ascii")
     except (FileNotFoundError, PermissionError):
-        return False
-    if not chunk.endswith(b"\n"):
-        return False
-    rows = [row.split(b",") for row in chunk.splitlines()[-8:]]
-    try:
-        return (len(rows)==8 and all(len(row)==8 and 0 < float(row[1]) <= .1
-                and float(row[4]) < 0 and int(row[6])>0 and int(row[7])>0 for row in rows)
-                and int(rows[-1][0]) - int(rows[0][0])==7)
-    except ValueError:
         return False
 
 
@@ -188,6 +178,7 @@ class WorkspaceViewer:
         capabilities = json.loads(manifest.read_bytes())
         self.finish_supported = capabilities.get("workspace_finish") == 1
         self.parts_supported = capabilities.get("workspace_parts") == 1
+        drawn_supported = capabilities.get("workspace_drawn") == 1
         self.updates.put("Starting Unreal…")
         with (directory / "viewer.log").open("xb") as log:
             self.process = subprocess.Popen(command, cwd=directory, env=viewer_environment(),
@@ -216,7 +207,7 @@ class WorkspaceViewer:
                     if self.ack == sent:
                         continue
                     if warmup is not None:
-                        if rendering_after(frames, warmup):
+                        if rendering_after(frames, warmup, sent if drawn_supported else None):
                             self.ack = sent
                             self.updates.put("Unreal Engine   -   C / 1-4 Camera   F Free   H HUD")
                         elif time.monotonic() > deadline:

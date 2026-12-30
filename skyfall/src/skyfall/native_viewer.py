@@ -65,6 +65,8 @@ def install_overlay(project):
     double WorkspaceNextCheck = 0., WorkspaceDistance = 300.;
     int32 WorkspaceGeneration = 0, WorkspaceFirstFrame = -1;
     uint32 WorkspaceEnd = 0;
+    int32 WorkspaceWarmFrames = 0;
+    double WorkspaceLastTick = 0.;
     float WorkspaceTarget = -1.f;
     void FinishWorkspaceFlight();
     void ClearSkyfallParts();
@@ -254,7 +256,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_parts': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_parts': 1, 'workspace_drawn': 1})+'\n')
 
 
 def install_cesium_overlay(project):

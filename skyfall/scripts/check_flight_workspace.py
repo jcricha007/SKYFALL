@@ -21,7 +21,11 @@ def main():
     parser.add_argument("--rotary", type=Path, default=root/".runtime/samples/DF-01-SKYFALL.zip")
     parser.add_argument("--run", action="store_true", help="Start the desktop and the configured Unreal viewer.")
     parser.add_argument("--sitl", action="store_true", help="Also check disarmed ArduHeli and ArduPlane links.")
+    parser.add_argument("--replay", action="store_true",
+                        help="Replay each offline recording and verify independent frame receipts.")
     args = parser.parse_args()
+    if args.replay and not args.run:
+        parser.error("Use --run with --replay.")
     if args.sitl and not args.run:
         parser.error("Use --run with --sitl.")
     sys.path.insert(0, str(root/"src"))
@@ -69,6 +73,7 @@ def main():
 
     failures = []
     recorded = []
+    replays = []
     pid = None
     profiles = [(ROTARY, CLIMB, False), (FIXED, TRIM, False)]
     if args.sitl:
@@ -120,6 +125,27 @@ def main():
                     require(not desk.panel.seen and report["samples"] == 500 and report["sim_time_s"] == 10.,
                             f"Incomplete physics recording {report}")
                 print("Passed", title, report, flush=True)
+                if args.replay and not live:
+                    from skyfall.visual_identity import sha256
+                    folder = desk.run
+                    workspace = json.loads((folder/"workspace.json").read_bytes())
+                    before = {k:sha256(folder/k) for k in ("flight-case.json", "workspace.json",
+                                                           "poses.jsonl", "report.json", "run.json")}
+                    sequence = desk.viewer.sequence
+                    desk.replay()
+                    require(app.task_active,desk.notice.get())
+                    wait(lambda:not app.task_active,90)
+                    require(app.status.get()=="COMPLETE",app.director_text.get())
+                    require(desk.viewer.process.pid==pid and not desk.panel.seen,
+                            "Viewer or autopilot ownership changed during replay.")
+                    receipt = desk.viewer.directory/"viewer-frames.csv.finished"
+                    gen, seq, start, end = map(int,receipt.read_text(encoding="ascii").split())
+                    require((gen,seq)==(desk.viewer.generation,sequence+1) and
+                            workspace["frames"][1]<=start<end, "Replay reused prior frames.")
+                    require(all(sha256(folder/k)==v for k,v in before.items()),
+                            "Replay modified the original recording.")
+                    replays.append((kind,[start,end]))
+                    print("Replayed",kind,start,end,flush=True)
             except (OSError, ValueError, RuntimeError) as exc:
                 failures.append((title, str(exc)))
                 print("Failed", title, str(exc), flush=True)
@@ -150,6 +176,11 @@ def main():
         print(directory.name, metrics["status"], metrics["frame_ms"], metrics["pose_age_s"])
         if metrics["status"] != "passed":
             failures.append((directory.name, metrics["status"]))
+    for name, bounds in replays:
+        metrics = summarize(desk.viewer.directory/"viewer-frames.csv",frame_range=bounds)
+        print("Replay", name, metrics["status"], metrics["frame_ms"], metrics["pose_age_s"])
+        if metrics["status"]!="passed":
+            failures.append((name+" replay",metrics["status"]))
     require(not failures, f"Frame timing or coverage failed {failures}")
     with (desk.viewer.directory/"viewer-frames.csv").open() as stream:
         last = -1
@@ -159,7 +190,7 @@ def main():
             if last < 9.9 <= rendered:
                 completed += 1
             last = rendered
-    require(completed >= 2, "Unreal did not render both ten-second profiles to completion.")
+    require(completed >= 2+len(replays), "Unreal did not render every ten-second profile to completion.")
     print("Verified both aircraft in one Unreal process. Aircraft accuracy remains unvalidated.")
     return 0
 
