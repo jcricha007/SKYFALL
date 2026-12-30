@@ -43,7 +43,8 @@ void AOxcartPlane::PollWorkspace()
     SkyfallGear = 0.;
     Data->TryGetBoolField(TEXT("articulated"), bSkyfallRig);
     Body->ClearAllMeshSections();
-    Ramp->SetVisibility(false);
+    Launcher->SetVisibility(false);
+    bool FrameVisible = false, VulcanFit = false;
     bool Show = false, Rotary = false;
     double X = 0., Y = 0., Z = 0.;
     bool Ok = Data->TryGetBoolField(TEXT("show"), Show);
@@ -56,13 +57,18 @@ void AOxcartPlane::PollWorkspace()
         CgStlMm = FVector(X, Y, Z);
         const int64 Size = IFileManager::Get().FileSize(*StlPath);
         Ok = Ok && Size >= 134 && Size <= 50000084 && BuildMeshFromStl();
-        Ramp->SetVisibility(Ok && !Rotary);
+        FrameVisible = Ok && !Rotary && ShowHardhome();
+        Data->TryGetBoolField(TEXT("vulcan_fit"), VulcanFit);
     }
     const FBox Bounds = Body->Bounds.GetBox();
     WorkspaceDistance = Ok && Show ? FMath::Clamp(Bounds.GetExtent().Size() * 2.5, 60., 30000.) : 300.;
     const double Height = Ok && Show ? FMath::Max(5., GetActorLocation().Z - Bounds.Min.Z + 5.) : 20.;
-    SetActorLocation(HomeCm + FVector(0., 0., Height + (Rotary ? 0. : RampBaseHeightCm)));
-    Rot = FRotator(0., 90., 0.).Quaternion();
+    // The dry-fit reference is only valid for the pinned Vulcan exterior and CG.
+    // Other fixed wings float clear of the rails pending a matching fit reference.
+    const bool Fit = FrameVisible && VulcanFit;
+    const double PreviewZ = Fit ? 38.06 : Height + (FrameVisible ? 61. : (Rotary ? 0. : RampBaseHeightCm));
+    SetActorLocation(HomeCm + FVector(0., 0., PreviewZ));
+    Rot = FRotator(Fit ? 7.37938 : 0., 90., 0.).Quaternion();
     CamPos = FVector::ZeroVector;
     FwdSmooth = Rot.GetForwardVector();
     const FString Reply = FString::Printf(TEXT("%d %d"), Id, int32(Ok));

@@ -47,6 +47,7 @@ class FlightWorkspace:
     def __init__(self, app, shell, *, start_viewer=True):
         self.app, self.root, self.shell = app, app.root, shell
         self.jobs = queue.SimpleQueue()
+        self.was_flying = False
         self.working = self.closing = self.advanced = False
         self.built = self.run = None
         self.study_stop = threading.Event()
@@ -89,6 +90,7 @@ class FlightWorkspace:
         self.flight_tools.add_command(label="Run response study", command=self.study)
         self.flight_tools.add_command(label="Cancel study", command=self.study_stop.set)
         self.flight_tools.add_separator()
+        self.flight_tools.add_command(label="Load HARDHOME launcher…", command=self.load_launcher)
         self.flight_tools.add_command(label="Start or restart Unreal", command=self.restart_viewer)
         self.flight_tools.add_separator()
         self.flight_tools.add_command(label="Pin built case to project", command=self.pin_to_project)
@@ -341,11 +343,12 @@ class FlightWorkspace:
             self.notice.set("Select a row to inspect its full value and source.")
         self.changed()
 
-    def submit(self, message, fn, done):
+    def submit(self, message, fn, done, *, keep_run=False):
         if self.app.task_active or self.working:
             return
         self.working = True
-        self.run = None
+        if not keep_run:
+            self.run = None
         self.refresh_controls()
         self.notice.set(message)
         def worker():
@@ -572,6 +575,25 @@ class FlightWorkspace:
         except Exception as exc:
             self.notice.set(str(exc))
 
+    def load_launcher(self):
+        from . import hardhome
+        if self.app.task_active or self.working:
+            return
+        if self.kind.get() != FIXED:
+            self.notice.set("Choose Fixed wing to load the HARDHOME frame.")
+            return
+        path = filedialog.askopenfilename(parent=self.root, title="HARDHOME FW05 Rev A",
+                                          filetypes=[("FW05 deployed assembly", "*.zip *.step *.stp")])
+        if not path:
+            return
+
+        def installed(_):
+            self.viewer.select(self.draft.selection(), self.draft.parts)
+            self.notice.set("HARDHOME FW05 A loaded for fixed wings. Visual only. Flight model unchanged.")
+
+        self.submit("Preparing the HARDHOME FW05 A ground frame…", lambda: hardhome.install(path),
+                    installed, keep_run=True)
+
     def restart_viewer(self):
         if not self.working and not self.app.task_active:
             if self.viewer.running:
@@ -589,6 +611,7 @@ class FlightWorkspace:
         case, folder = self.built, self.run
         self.study_folder = None
         self.panel.reset("Replay")
+        self.app.footer.set("Playing recorded poses from the last flight.")
         self.app.task(lambda: replay(case, folder, self.viewer, self.app.stop, self.app.receive),
                       run_dir=folder, pose_source="recording-replay")
 
@@ -689,9 +712,11 @@ class FlightWorkspace:
                     self.offered_link = self.link_revision()
                     self.use_current()
             self.panel.poll(self.app.task_active, self.app.display_pose if self.run else None)
-            if self.run and self.run == self.app.last_run and self.study_folder is None:
+            if (self.run and self.run == self.app.last_run and self.study_folder is None
+                    and not self.working and (self.app.task_active or self.was_flying)):
                 self.notice.set(self.app.footer.get() if self.app.task_active else
                                 self.app.director_text.get()[:165])
+            self.was_flying = self.app.task_active
             self.refresh_controls()
         except Exception as exc:
             self.notice.set(str(exc))

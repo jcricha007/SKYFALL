@@ -117,6 +117,7 @@ class ArduPilotPanel(ttk.Frame):
         self.seen = None
         self.mode = "Waiting for heartbeat"
         self.message.set("Simulated attitude and motion only. No autopilot connected." if vehicle == "Physics"
+                         else "Recorded poses only. No live autopilot connection." if vehicle == "Replay"
                          else "Helicopter observer only. Servo outputs have no control authority." if vehicle == "ArduHeli"
                          else "Simulation telemetry appears here on deployment.")
         self.link.set(vehicle + "    ·    Offline")
@@ -168,6 +169,8 @@ class ArduPilotPanel(ttk.Frame):
             if kind == "planner":
                 self.planner = fields
                 self.dock_deadline = time.monotonic()+60
+            elif self.vehicle == "Replay":
+                continue
             elif kind == "HEARTBEAT":
                 from pymavlink import mavutil
                 modes = mavutil.mode_mapping_apm if self.vehicle == "ArduPlane" else mavutil.mode_mapping_acm
@@ -198,6 +201,8 @@ class ArduPilotPanel(ttk.Frame):
                     self.message.set("Using flight instruments. " + str(exc))
         if not active:
             state = "Offline" if self.seen is None else "Session ended"
+        elif self.vehicle == "Replay":
+            state = "Saved recording"
         elif self.seen is None:
             state = "No autopilot · physics only" if self.vehicle == "Physics" else "Waiting for heartbeat"
         elif time.monotonic()-self.seen > 3:

@@ -17,6 +17,7 @@ from .producer_inputs import (anvil_participation_evidence, decode, read, load_m
 from .scenario import default_scenario, number, validate_scenario
 from .visual_identity import sha256
 
+VULCAN_STL_SHA256 = "cbe534cc38e3cea7ec0e87c07787f8f059d36151ab3d7be99dd54bef95012eb3"
 FIXED = "Fixed wing"
 ROTARY = "Rotary wing"
 MISSION = "ArduPlane mission"
@@ -386,8 +387,7 @@ def vulcan_aircraft(folder):
         return raw
 
     checked("Vulcan STEP", "Vulcan-Rev-001.step", STEP_SHA256)
-    mesh = validate_mesh(checked("Vulcan STL", "Vulcan-Rev-001.stl",
-        "cbe534cc38e3cea7ec0e87c07787f8f059d36151ab3d7be99dd54bef95012eb3"))
+    mesh = validate_mesh(checked("Vulcan STL", "Vulcan-Rev-001.stl", VULCAN_STL_SHA256))
     project = decode(checked("Vulcan project", "aircraft_export_project.json",
         "3387761b110a4ffc7e0bb04f407e477f2de18ee179970b972739d598d1c851ac"))
     geometry = decode(checked("Vulcan geometry", "aircraft_geometry.json",

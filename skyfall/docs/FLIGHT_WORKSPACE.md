@@ -37,6 +37,28 @@ already captured local snapshot. Reload the file to select the new revision.
 The workbench rechecks the frozen case, display bytes and CG on deployment.
 An interrupted viewer stops the flight. Use **Restart Unreal** to reconnect.
 
+## Install the HARDHOME frame
+
+Use **Fixed wing** and **Flight tools > Load HARDHOME launcher** after
+rebuilding the native viewer. Select the complete FW05 Rev A ZIP or its
+deployed `FW05_A.step`. The local CAD extra converts the ground assembly
+once per viewer installation. SKYFALL checks the STEP revision before reading
+its assembly structure. It ignores the airborne shoe group, the reference
+aircraft, the packing and tow layouts, and all scripts.
+
+The preview uses the supplied dry-fit pose only for the matching Vulcan
+Rev 001 exterior and center of gravity. Other fixed wings appear above
+the track for inspection. Rotary cases and empty scenes hide the frame.
+If the local asset is missing, the viewer leaves the site clear. Switch
+back to **Fixed wing** and import the file again after rebuilding the viewer.
+
+FW05 is a visual reference for a 5 kg prototype. The Vulcan screening
+case uses 25 kg. This preview provides no structural, clearance or
+performance qualification. Incoming poses, flight controls, simulation
+launch parameters and saved recordings keep their original meaning.
+JSBSim trim starts airborne. The optional geographic scene has separate
+placement and does not render this local frame.
+
 ## What the two models represent
 
 | Model | Data used | Scope of the simulation |
