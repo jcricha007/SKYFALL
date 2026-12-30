@@ -85,7 +85,10 @@ class FlightWorkspace:
         self.flight_tools.add_command(label="Run response study", command=self.study)
         self.flight_tools.add_command(label="Cancel study", command=self.study_stop.set)
         self.flight_tools.add_separator()
-        self.flight_tools.add_command(label="Restart viewer", command=self.restart_viewer)
+        self.flight_tools.add_command(label="Start or restart Unreal", command=self.restart_viewer)
+        self.flight_tools.add_separator()
+        self.flight_tools.add_command(label="Pin built case to project", command=self.pin_to_project)
+        self.flight_tools.add_command(label="Restore selected type from project", command=self.restore_from_project)
         ttk.Label(bar, textvariable=app.status, foreground="#98dacb", font=(FONT, 10, "bold")).pack(side="right", padx=20)
         self.split.pack(fill="both", expand=True)
         left = ttk.Frame(self.split)
@@ -114,6 +117,11 @@ class FlightWorkspace:
             variable.trace_add("write", self.changed)
         if start_viewer:
             self.viewer.start()
+        else:
+            self.dock.status.set("Unreal Engine   -   Standby")
+            self.placeholder.configure(text="Review the project here or start Unreal for flight.")
+            self.restart.configure(text="Start Unreal")
+            self.restart.place(relx=.5, rely=.67, anchor="center")
         self.tick()
 
     def _legacy_tools(self):
@@ -445,6 +453,58 @@ class FlightWorkspace:
             self.notice.set(f"Built {case.digest[:10]}. Double-click here to open the case folder.")
             self.app.log_event(f"Built {draft.name} in {case.directory}")
         self.submit("Building the simulation case…", freeze, finished)
+
+    def project_job(self, pinning):
+        if self.app.task_active or self.working or not self.require_current_link():
+            return
+        from . import aircraft_project as aircraft, flight_assets
+        panel = self.app.aircraft_project
+        if not panel.document or not panel.asset_root:
+            self.notice.set("Open a VALINOR project or save a native aircraft project first.")
+            return
+        if pinning and not self.built:
+            self.notice.set("Build the selected case before pinning it.")
+            return
+        original, folder = deepcopy(panel.document), panel.asset_root
+        fingerprint, link = aircraft.digest(original), self.link_revision()
+        kind, case, draft = self.kind.get(), self.built, self.draft
+        def work():
+            if pinning:
+                return flight_assets.attach(original,folder,case,draft)
+            return flight_assets.restore(original,folder,kind)
+        def done(value):
+            if (panel.asset_root != folder or aircraft.digest(panel.document)!=fingerprint or
+                    self.link_revision()!=link or self.draft is not draft or self.built is not case):
+                self.notice.set("Project or selection changed. Repeat the operation.")
+                return
+            if pinning:
+                panel.document = value
+                panel.modified = True
+                panel.update_summary()
+                self.notice.set(f"Pinned {draft.name}. Save the project to keep the snapshot.")
+            else:
+                restored, profile, duration = value
+                linked = None
+                if restored.helix and link[1]:
+                    if restored.helix["snapshot"]!=link[1]:
+                        self.notice.set("Linked HELIX revision changed. Review the current design.")
+                        return
+                    linked = link
+                self.flight.set(profile)
+                self.duration.set(str(duration))
+                self.planner.set(False)
+                self.use_heli.set(profile==FEEDBACK)
+                self.install(restored,linked=linked)
+                if self.advanced:
+                    self.toggle_tools()
+                self.notice.set(f"Restored {restored.name}. Review inputs and rebuild before flying.")
+        self.submit("Pinning reviewed inputs." if pinning else "Checking project assets.",work,done)
+
+    def pin_to_project(self):
+        self.project_job(True)
+
+    def restore_from_project(self):
+        self.project_job(False)
 
     def study(self):
         if self.working or self.app.task_active or not self.require_current_link():

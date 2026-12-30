@@ -5,6 +5,19 @@ project, add an aircraft or revise it in a copy. The live editor also accepts
 host requests to synchronize a document and receive a HELIX revision. Installing
 a tile in the production launcher requires a host release and a signed package.
 
+## Review and save a workspace case
+
+The hosted editor opens on standby. It waits for **Flight tools → Start or restart Unreal**. Opening a project leaves local simulator processes stopped.
+
+1. Open a VALINOR flight or save a native aircraft project. Load the chosen aircraft and its solver inputs in Flight setup.
+2. Review missing and estimated inputs. Build a case. Choose **Flight tools → Pin built case to project** and save. Pinning replaces only that aircraft type. A project can contain one fixed-wing and one rotary snapshot together.
+3. Reopen the project, select the desired type, then choose **Flight tools → Restore selected type from project**. Review the input rows and build again. Local paths, executable commands and prior acceptance of fallback inputs do not authorize a launch.
+4. For a new HELIX revision, refresh the linked design and pin a new case. Older snapshots remain attached but cannot silently override a changed project design.
+
+The document still uses the v1 aircraft contract. Each snapshot adds two content-addressed assets, an input review and its binary display mesh. A snapshot preserves the model, source pins, visual part map, CG registration, profile, duration and available HELIX revision. It excludes generated JSBSim files, credentials, local runtime commands and run logs. Host synchronization waits for outstanding build, study and pin operations.
+
+The local runtime still supplies the simulator, optional HELIX checkout, and any Cesium configuration. See [flight visuals](../../docs/flight-visuals.md) and [response studies](../../docs/response-studies.md). Run the staged launcher and exchange tests with SKYFALL_VALINOR_STAGE pointing at the staged directory and SKYFALL_VALINOR_BRIDGE pointing at its SkyfallBridge.exe.
+
 ## Set up a development build
 
 Use a Windows x64 machine with Git, .NET 10 SDK and Python 3.11+ with Tk. Use a
