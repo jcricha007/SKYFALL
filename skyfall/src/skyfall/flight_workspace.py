@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import queue
 import threading
+from .branding import ACCENT, MUTED, NAVY, TEXT
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -67,15 +68,15 @@ class FlightWorkspace:
         self.split = tk.PanedWindow(self.root, orient="horizontal", sashwidth=5, sashrelief="flat",
                                     background=LINE, bd=0, opaqueresize=True)
         shell.pack_forget()
-        bar = ttk.Frame(self.root, padding=(16, 6))
+        bar = ttk.Frame(self.root, padding=(16, 8), style="Header.TFrame")
         bar.pack(fill="x")
         self.logo = window_logo(self.root, 44, 44)
-        ttk.Label(bar, image=self.logo).pack(side="left")
-        ttk.Label(bar, text="SKYFALL", font=(FONT, 15, "bold")).pack(side="left", padx=(12, 25))
-        ttk.Label(bar, text="FLIGHT SIMULATOR", style="Muted.TLabel", font=(FONT, 9)).pack(side="left")
-        self.page_button = ttk.Button(bar, text="Advanced tools", command=self.toggle_tools)
+        ttk.Label(bar, image=self.logo, style="Header.TLabel").pack(side="left")
+        ttk.Label(bar, text="SKYFALL", style="Header.TLabel", font=(FONT, 15, "bold")).pack(side="left", padx=(12, 25))
+        ttk.Label(bar, text="FLIGHT SIMULATOR", style="HeaderMuted.TLabel", font=(FONT, 9)).pack(side="left")
+        self.page_button = ttk.Button(bar, text="Advanced tools", style="Header.TButton", command=self.toggle_tools)
         self.page_button.pack(side="right")
-        menu = ttk.Menubutton(bar, text="Flight tools")
+        menu = ttk.Menubutton(bar, text="Flight tools", style="Header.TMenubutton")
         self.flight_tools = tk.Menu(menu, tearoff=False)
         menu.configure(menu=self.flight_tools)
         menu.pack(side="right", padx=6)
@@ -92,12 +93,13 @@ class FlightWorkspace:
         self.flight_tools.add_separator()
         self.flight_tools.add_command(label="Pin built case to project", command=self.pin_to_project)
         self.flight_tools.add_command(label="Restore selected type from project", command=self.restore_from_project)
-        ttk.Label(bar, textvariable=app.status, foreground="#98dacb", font=(FONT, 10, "bold")).pack(side="right", padx=20)
+        ttk.Label(bar, textvariable=app.status, style="HeaderMuted.TLabel", font=(FONT, 10, "bold")).pack(side="right", padx=20)
         self.split.pack(fill="both", expand=True)
         left = ttk.Frame(self.split)
         self.right = tk.PanedWindow(self.split, orient="vertical", sashwidth=5, bd=0,
                                     background=LINE, opaqueresize=True)
-        self.split.add(left, minsize=415, width=485, stretch="never")
+        self.setup_width = min(640, max(485, round(self.root.winfo_fpixels("1i") * 5.15)))
+        self.split.add(left, minsize=415, width=self.setup_width, stretch="never")
         self.split.add(self.right, minsize=395, stretch="always")
         self.setup = ttk.Frame(left, padding=(16, 10, 14, 12))
         self.setup.pack(fill="both", expand=True)
@@ -132,16 +134,18 @@ class FlightWorkspace:
         bar.pack(fill="x", pady=4)
         ttk.Button(bar, text="Back to flight setup", command=self.toggle_tools).pack(side="left")
         ttk.Button(bar, text="Use current setup", command=self.use_current).pack(side="right")
-        scroll = tk.Canvas(self.tools, bg=BG, bd=0, highlightthickness=0)
-        x = ttk.Scrollbar(self.tools, orient="horizontal", command=scroll.xview)
-        y = ttk.Scrollbar(self.tools, orient="vertical", command=scroll.yview)
+        self.shell.pack(in_=self.tools, fill="both", expand=True)
+        self.shell.lift()
+        scroll = self.app.editor_canvas
+        scroll.pack_forget()
+        self.app.editor_body.pack_forget()
+        x = ttk.Scrollbar(self.shell, orient="horizontal", command=scroll.xview)
+        y = ttk.Scrollbar(self.shell, orient="vertical", command=scroll.yview)
         x.pack(side="bottom", fill="x")
         y.pack(side="right", fill="y")
         scroll.pack(fill="both", expand=True)
         scroll.configure(xscrollcommand=x.set, yscrollcommand=y.set)
-        host = ttk.Frame(scroll)
-        slot = scroll.create_window(0, 0, window=host, anchor="nw")
-        self.shell.pack(in_=host, fill="both", expand=True)
+        slot = scroll.create_window(0, 0, window=self.app.editor_body, anchor="nw")
         def resize(event):
             w, h = max(event.width, 1120), max(event.height, 760)
             scroll.itemconfigure(slot, width=w, height=h)
@@ -153,7 +157,7 @@ class FlightWorkspace:
         (self.setup if self.advanced else self.tools).pack_forget()
         (self.tools if self.advanced else self.setup).pack(fill="both", expand=True)
         self.page_button.configure(text="Flight setup" if self.advanced else "Advanced tools")
-        self.split.sash_place(0, max(440, self.split.winfo_width()-460) if self.advanced else 485, 0)
+        self.split.sash_place(0, max(440, self.split.winfo_width()-460) if self.advanced else self.setup_width, 0)
 
     def _editor(self):
         box = self.setup
@@ -162,8 +166,8 @@ class FlightWorkspace:
             row.pack(fill="x", **opts)
             return row
         def label(text):
-            ttk.Label(box, text=text, font=(FONT, 12, "bold")).pack(anchor="w", pady=(6, 7))
-        label("01    Aircraft")
+            ttk.Label(box, text=text, style="Step.TLabel").pack(anchor="w", pady=(7, 8))
+        label("01    AIRCRAFT")
         row = line()
         self.types = []
         for kind in (FIXED, ROTARY):
@@ -180,8 +184,8 @@ class FlightWorkspace:
         ttk.Label(box, textvariable=self.name, font=(FONT, 10, "bold"), wraplength=375).pack(anchor="w")
         ttk.Label(box, textvariable=self.hint, style="Muted.TLabel", wraplength=390).pack(anchor="w", pady=(1, 8))
         row = line()
-        ttk.Label(row, text="02    SKYFALL parameters", font=(FONT, 12, "bold")).pack(side="left")
-        ttk.Label(row, textvariable=self.summary, foreground="#efbd7c").pack(side="right")
+        ttk.Label(row, text="02    PARAMETERS", style="Step.TLabel").pack(side="left")
+        ttk.Label(row, textvariable=self.summary, foreground=ACCENT).pack(side="right")
         table = line(pady=(7, 4), expand=True)
         table.pack_configure(fill="both")
         style = ttk.Style(self.root)
@@ -193,9 +197,12 @@ class FlightWorkspace:
         for key, title, width in (("label","Parameter",130),("value","Value",92),("source","Source",106),("state","Status",76)):
             self.table.heading(key, text=title, anchor="w")
             self.table.column(key, width=width, minwidth=50)
-        for state, color in (("Missing", "#ff827d"), ("Advisory", "#e7b676"), ("Fallback","#ffbe7a"),
-                             ("Imported","#a3e0cf"), ("Estimated","#d9bd93")):
+        for state, color in (("Missing", TEXT), ("Advisory", ACCENT), ("Fallback",TEXT),
+                             ("Imported",ACCENT), ("Estimated",MUTED)):
             self.table.tag_configure(state, foreground=color)
+        self.table.tag_configure("Fallback", foreground=TEXT, background=NAVY)
+        for state in ("Missing", "Unvalidated"):
+            self.table.tag_configure(state, background=NAVY, foreground=TEXT, font=(FONT, 9, "bold"))
         scroll = ttk.Scrollbar(table, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -203,7 +210,7 @@ class FlightWorkspace:
         self.table.bind("<<TreeviewSelect>>", self.detail)
         self.fallback = ttk.Checkbutton(box, text="Use marked EDF estimates for missing inputs", variable=self.accept)
         self.fallback.pack(anchor="w")
-        label("03    Simulation case")
+        label("03    SIMULATION CASE")
         row = line()
         self.profiles = ttk.Combobox(row, textvariable=self.flight, state="readonly", width=20)
         self.profiles.pack(side="left", fill="x", expand=True)
@@ -216,7 +223,7 @@ class FlightWorkspace:
         self.heli = ttk.Checkbutton(row, text="ArduHeli observer", variable=self.use_heli)
         self.heli.pack(side="right")
         row = line(pady=(5, 2))
-        self.make = ttk.Button(row, text="Build case", command=self.build)
+        self.make = ttk.Button(row, text="Build case", command=self.build, style="Accent.TButton")
         self.fly = ttk.Button(row, text="Deploy in Unreal", command=self.deploy, style="Accent.TButton")
         self.end = ttk.Button(row, text="Stop", command=self.app.request_stop)
         for b in (self.make, self.fly, self.end):
@@ -324,8 +331,8 @@ class FlightWorkspace:
             self.table.insert("", "end", iid=str(i), tags=(r.state,),
                               values=(r.label, value, source, r.state))
         self.table.yview_moveto(0.)
-        count = self.gaps + self.fallbacks
-        self.summary.set(f"{count} missing" if count else "Estimated")
+        counts = [f"{n} {label}" for n, label in ((self.gaps, "missing"), (self.fallbacks, "fallback")) if n]
+        self.summary.set("  /  ".join(counts) or "Estimated")
         if self.gaps:
             self.notice.set("Supply the missing parameters before building.")
         elif self.fallbacks:
@@ -580,6 +587,7 @@ class FlightWorkspace:
             return
         from .articulation import replay
         case, folder = self.built, self.run
+        self.study_folder = None
         self.panel.reset("Replay")
         self.app.task(lambda: replay(case, folder, self.viewer, self.app.stop, self.app.receive),
                       run_dir=folder, pose_source="recording-replay")
@@ -639,7 +647,8 @@ class FlightWorkspace:
         self.fallback.configure(state="disabled" if busy or not self.fallbacks else "normal")
         self.heli.configure(state="disabled" if busy or fixed or self.flight.get() == FEEDBACK or not self.runtimes["ArduHeli"] else "normal")
         self.mp.configure(state="normal" if not busy and self.autopilot() and self.runtimes["Mission Planner"] else "disabled")
-        self.make.configure(state="disabled" if busy or self.gaps or (self.fallbacks and not self.accept.get()) else "normal")
+        self.make.configure(state="disabled" if busy or self.gaps or (self.fallbacks and not self.accept.get()) else "normal",
+                            style="TButton" if self.built else "Accent.TButton")
         ready = self.viewer.ready or workspace_scene.geographic(self.draft.scenario)
         self.fly.configure(state="normal" if not busy and self.built and ready else "disabled")
         self.end.configure(state="normal" if self.app.task_active else "disabled")
@@ -680,7 +689,7 @@ class FlightWorkspace:
                     self.offered_link = self.link_revision()
                     self.use_current()
             self.panel.poll(self.app.task_active, self.app.display_pose if self.run else None)
-            if self.run and self.run == self.app.last_run:
+            if self.run and self.run == self.app.last_run and self.study_folder is None:
                 self.notice.set(self.app.footer.get() if self.app.task_active else
                                 self.app.director_text.get()[:165])
             self.refresh_controls()

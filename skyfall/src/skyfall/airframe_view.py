@@ -2,6 +2,7 @@
 import math
 import queue
 import threading
+from .branding import ACCENT, GRID
 import tkinter as tk
 from tkinter import ttk
 
@@ -27,13 +28,13 @@ def render(triangles, size, yaw, pitch, zoom, wire, moving=False):
     image = Image.new('RGB', size, INSET)
     draw = ImageDraw.Draw(image)
     for x in range(width//2 % 40, width, 40):
-        draw.line((x, 0, x, height), '#222222')
+        draw.line((x, 0, x, height), GRID)
     for y in range(height//2 % 40, height, 40):
-        draw.line((0, y, width, y), '#222222')
+        draw.line((0, y, width, y), GRID)
     flat = (xyz[:, :, :2] * scale + [width/2, height/2]).reshape(-1, 6)
     if moving or wire:
         for poly in flat.tolist():
-            draw.polygon(poly, outline='#a9bcc8' if moving else '#94afc3')
+            draw.polygon(poly, outline=ACCENT if moving else MUTED)
     else:
         normals = np.cross(xyz[:, 1]-xyz[:, 0], xyz[:, 2]-xyz[:, 0])
         normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-10)

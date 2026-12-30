@@ -10,6 +10,7 @@ import queue
 import sys
 import threading
 import time
+from .branding import BACKGROUND
 import tkinter as tk
 from tkinter import ttk
 import json
@@ -116,7 +117,7 @@ class ViewerDock(ttk.Frame):
         ttk.Label(toolbar,textvariable=self.status).pack(side='left')
         if not persistent:
             ttk.Button(toolbar,text='Show instruments',command=self.grid_remove).pack(side='right')
-        self.surface=tk.Frame(self,background='#11151b');self.surface.pack(fill='both',expand=True)
+        self.surface=tk.Frame(self,background=BACKGROUND);self.surface.pack(fill='both',expand=True)
         self.surface.bind('<Configure>',self.resize,add='+');self.bind('<Destroy>',self.destroyed,add='+')
         self.timer=self.after(30,self.poll)
 

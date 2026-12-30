@@ -286,7 +286,7 @@ def install_cesium_overlay(project):
     text = replace_once(text, '    // Caption is the observed STATUSTEXT',
         '    if (Plane->RedpointWorld && Plane->RedpointWorld->Enabled)\n'
         '    {\n        DrawRect(Panel, 12*S, 190*S, 760*S, 30*S);\n'
-        '        Label(Plane->RedpointWorld->Display, 26*S, 197*S, Yellow, 0.8f);\n    }\n\n'
+        '        Label(Plane->RedpointWorld->Display, 26*S, 197*S, NoticeInk, 0.8f);\n    }\n\n'
         '    // Caption is the observed STATUSTEXT')
     text = text.replace('const float Y = 205*S;', 'const float Y = 235*S;')
     # Keep bottom-of-screen Cesium attribution unobscured by our panels.

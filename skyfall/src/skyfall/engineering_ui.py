@@ -129,18 +129,18 @@ class EngineeringWindow:
         message.pack(fill='x')
         message.bind('<Configure>', lambda e: message.configure(wraplength=max(200, e.width - 24)))
         self.body = ttk.Frame(self.root, padding=12); self.body.pack(fill='both', expand=True)
-        welcome = ttk.Frame(self.body, padding=30); welcome.pack(fill='both', expand=True)
-        ttk.Label(welcome, text='Design inputs. One simulation workspace.', style='Title.TLabel').pack(anchor='w', pady=(25, 14))
+        welcome = ttk.Frame(self.body, padding=(16, 6)); welcome.pack(fill='both', expand=True)
+        ttk.Label(welcome, text='Design inputs. One simulation workspace.', style='Title.TLabel').pack(anchor='w', pady=(5, 4))
         ttk.Label(welcome, text='Receive a HELIX handoff to bring the aircraft configurations, calculations and saved evidence into SKYFALL.',
                   wraplength=760, style='Muted.TLabel').pack(anchor='w', pady=10)
         for heading, detail in (
                 ('01   Receive', 'Choose handoff.json exported by HELIX. SKYFALL verifies the captured files and creates a working copy.'),
                 ('02   Study', 'Screen the design, mass and inertia, propulsion, mission performance, controls and 6-DOF motion.'),
                 ('03   Review', 'Retain and reopen results, replay trajectories and return the receipt to HELIX.')):
-            ttk.Label(welcome, text=heading, style='Section.TLabel').pack(anchor='w', pady=(20, 6))
+            ttk.Label(welcome, text=heading, style='Section.TLabel').pack(anchor='w', pady=(10, 4))
             ttk.Label(welcome, text=detail, wraplength=760, style='Muted.TLabel').pack(anchor='w')
         ttk.Label(welcome, text='Engineering results retain their model limits. They do not automatically replace the native flight model.',
-                  wraplength=760, style='Muted.TLabel').pack(anchor='w', pady=28)
+                  wraplength=760, style='Muted.TLabel').pack(anchor='w', pady=12)
         self.welcome_evidence = ttk.Treeview(welcome, columns=('state', 'detail'), show='tree headings', height=4)
         self.welcome_evidence.heading('#0', text='Claim'); self.welcome_evidence.heading('state', text='State'); self.welcome_evidence.heading('detail', text='Evidence / limitation')
         self.welcome_evidence.column('#0', width=170); self.welcome_evidence.column('state', width=110); self.welcome_evidence.column('detail', width=650)

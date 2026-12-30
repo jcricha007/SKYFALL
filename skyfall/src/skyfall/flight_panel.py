@@ -7,6 +7,7 @@ from contextlib import contextmanager
 import math
 import queue
 import time
+from .branding import BACKGROUND, SKY, GROUND
 import tkinter as tk
 from tkinter import ttk
 
@@ -95,7 +96,9 @@ class ArduPilotPanel(ttk.Frame):
         self.tabs = ttk.Button(top, text="Mission Planner", command=self.toggle)
         self.tabs.pack(side="right")
         self.tabs.state(["disabled"])
-        ttk.Label(self, textvariable=self.message, style="Muted.TLabel", anchor="w").pack(side="bottom", fill="x", pady=5)
+        note = ttk.Label(self, textvariable=self.message, style="Muted.TLabel", anchor="w")
+        note.pack(side="bottom", fill="x", pady=5)
+        note.bind("<Configure>", lambda event: note.configure(wraplength=max(210, event.width-6)))
         stack = ttk.Frame(self)
         stack.pack(fill="both", expand=True)
         stack.columnconfigure(0, weight=1)
@@ -224,14 +227,16 @@ class ArduPilotPanel(ttk.Frame):
                 y += pitch*h/1.6
                 return cx + x*cs + y*sn, cy - x*sn + y*cs
             size = 4*max(width, h)
-            c.create_rectangle(0, 0, width, h, fill="#274762", outline="")
+            c.create_rectangle(0, 0, width, h, fill=SKY, outline="")
             c.create_polygon(*[point(x, y) for x,y in ((-size,0),(size,0),(size,size),(-size,size))],
-                             outline="", fill="#554534")
+                             outline="", fill=GROUND)
             c.create_line(*point(-size,0), *point(size,0), fill=TEXT, width=2)
             for i in (-2,-1,1,2):
                 span = 18 if abs(i)==2 else 10
                 c.create_line(*point(-span,i*h*.1), *point(span,i*h*.1), fill=MUTED)
-            c.create_line(cx-46,cy,cx-10,cy,cx,cy+8,cx+10,cy,cx+46,cy,fill="#ffcf69",width=3)
+            marker = (cx-46, cy, cx-10, cy, cx, cy+8, cx+10, cy, cx+46, cy)
+            c.create_line(*marker, fill=BACKGROUND, width=7)
+            c.create_line(*marker, fill=TEXT, width=3)
         else:
             c.create_line(18,cy,width-18,cy,fill=LINE,width=2)
             c.create_text(cx,cy-14,text="NO POSE",fill=MUTED,font=(FONT,9))

@@ -1469,8 +1469,8 @@ def make_plot(result: dict[str, Any], path: Path) -> Path:
 
     figure, axes = plt.subplots(2, 2, figsize=(10, 7), sharex=False)
     contour_axis, mach_axis, pressure_axis, temperature_axis = axes.flat
-    contour_axis.plot(x_mm, radius_mm, color="#315f9b")
-    contour_axis.plot(x_mm, [-radius for radius in radius_mm], color="#315f9b")
+    contour_axis.plot(x_mm, radius_mm, color="#23466F")
+    contour_axis.plot(x_mm, [-radius for radius in radius_mm], color="#23466F")
     contour_axis.fill_between(
         x_mm, radius_mm, [-radius for radius in radius_mm],
         color="#dce8f5", alpha=0.8,
@@ -1478,11 +1478,11 @@ def make_plot(result: dict[str, Any], path: Path) -> Path:
     contour_axis.set_ylabel("radius [mm]")
     contour_axis.set_title("Dimensional contour")
     contour_axis.set_aspect("equal", adjustable="datalim")
-    mach_axis.plot(x_mm, mach, color="#1f8f5f", linewidth=2)
+    mach_axis.plot(x_mm, mach, color="#2C4B6D", linewidth=2)
     mach_axis.axhline(1.0, color="#777777", linestyle="--", linewidth=0.8)
     mach_axis.set_ylabel("Mach")
     mach_axis.set_title(f"Flow: {solution.regime}")
-    pressure_axis.plot(x_mm, pressure_kpa, color="#a14d36", linewidth=2)
+    pressure_axis.plot(x_mm, pressure_kpa, color="#414A58", linewidth=2)
     pressure_axis.axhline(
         result["ambient_pressure_pa"] / 1000.0,
         color="#777777", linestyle="--", linewidth=0.8, label="ambient",
@@ -1490,14 +1490,14 @@ def make_plot(result: dict[str, Any], path: Path) -> Path:
     pressure_axis.set_ylabel("static pressure [kPa]")
     pressure_axis.set_xlabel("axial position [mm]")
     pressure_axis.legend(loc="best")
-    temperature_axis.plot(x_mm, temperature, color="#7a4da1", linewidth=2)
+    temperature_axis.plot(x_mm, temperature, color="#375575", linewidth=2)
     temperature_axis.set_ylabel("static temperature [K]")
     temperature_axis.set_xlabel("axial position [mm]")
     if solution.shock_x is not None:
         for axis in axes.flat:
             axis.axvline(
                 solution.shock_x * 1000.0,
-                color="#d68b20",
+                color="#10151C",
                 linewidth=1.1,
             )
     for axis in axes.flat:

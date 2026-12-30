@@ -19,40 +19,40 @@ from .view_cube import ViewCube, VIEW_ANGLES
 
 
 CATEGORY_STYLE: dict[str, tuple[str, str, float]] = {
-    "fuselage": ("#1f77b4", "-", 0.9),
+    "fuselage": ("#24476B", "-", 0.9),
     "wing": ("#202020", "-", 1.15),
-    "control_surface": ("#c46b18", "-", 1.4),
+    "control_surface": ("#415C79", "-", 1.4),
     "horizontal_tail": ("#555555", "-", 1.0),
     "vertical_tail": ("#555555", "-", 1.0),
-    "engine": ("#d62728", "-", 1.0),
-    "nacelle": ("#9467bd", "-", 1.0),
-    "nacelle_inner": ("#b39ddb", "-", .7),
-    "pylon": ("#6a51a3", "-", 1.0),
-    "scoop": ("#9467bd", "-", 1.0),
-    "diverter": ("#e377c2", "-", 1.2),
-    "duct": ("#17becf", "-", 0.9),
-    "inlet": ("#147d91", "-", 1.3),
-    "aerospike": ("#ad4b2a", "-", 1.3),
-    "keepout": ("#ff7f0e", "--", 0.8),
-    "datum": ("#2ca02c", ":", 0.8),
+    "engine": ("#122C48", "-", 1.0),
+    "nacelle": ("#3A4D67", "-", 1.0),
+    "nacelle_inner": ("#929EAB", "-", .7),
+    "pylon": ("#2F3944", "-", 1.0),
+    "scoop": ("#3A4D67", "-", 1.0),
+    "diverter": ("#657F9E", "-", 1.2),
+    "duct": ("#617087", "-", 0.9),
+    "inlet": ("#203F61", "-", 1.3),
+    "aerospike": ("#4C5C70", "-", 1.3),
+    "keepout": ("#080C12", "--", 0.8),
+    "datum": ("#5D7390", ":", 0.8),
 }
 
 SURFACE_STYLE: dict[str, tuple[str, float]] = {
-    "fuselage": ("#6baed6", 0.78),
+    "fuselage": ("#91ABC8", 0.78),
     "wing": ("#bdbdbd", 0.82),
-    "control_surface": ("#db9351", 0.94),
+    "control_surface": ("#647994", 0.94),
     "horizontal_tail": ("#969696", 0.82),
     "vertical_tail": ("#969696", 0.82),
-    "engine": ("#ef8a62", 0.76),
-    "nacelle": ("#9e9ac8", .65),
-    "nacelle_inner": ("#bcbddc", .25),
-    "pylon": ("#756bb1", .85),
-    "scoop": ("#9e9ac8", 0.78),
-    "diverter": ("#e377c2", 0.85),
-    "duct": ("#67c5d3", 0.58),
-    "inlet": ("#42a6bd", 0.38),
-    "aerospike": ("#d97150", 0.8),
-    "keepout": ("#fdae6b", 0.20),
+    "engine": ("#344F6A", 0.76),
+    "nacelle": ("#7E8E9E", .65),
+    "nacelle_inner": ("#B4BFCC", .25),
+    "pylon": ("#434C57", .85),
+    "scoop": ("#7E8E9E", 0.78),
+    "diverter": ("#657F9E", 0.85),
+    "duct": ("#8091A8", 0.58),
+    "inlet": ("#607692", 0.38),
+    "aerospike": ("#607186", 0.8),
+    "keepout": ("#384B62", 0.20),
 }
 
 RENDER_MODES = ("Wireframe", "Surface", "Both")
@@ -508,7 +508,7 @@ class GeometryPreview(ttk.Frame):
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
         self.draft_error = tk.StringVar(self)
         self.error_banner = ttk.Label(self.viewport, textvariable=self.draft_error,
-                                      foreground="#a34412", background="#fff0e6", justify="left")
+                                      foreground="#F7F9FC", background="#132740", justify="left")
         self.viewport.bind("<Configure>", lambda event:self.error_banner.configure(wraplength=max(100,event.width-12)))
         toolbar_frame = ttk.Frame(self)
         toolbar_frame.pack(fill="x")

@@ -49,8 +49,8 @@ class SixDOFReplay(tk.Toplevel):
         configure_reference_view(self.axes)  # Preserve the application's clean, unboxed 3D viewport.
         self.canvas=FigureCanvasTkAgg(self.figure,master=self);self.canvas.get_tk_widget().pack(fill='both',expand=True)
         NavigationToolbar2Tk(self.canvas,self).update()
-        self.path=ned_to_enu([s['cg_position_ned_m'] for s in report['samples']]);self.axes.plot(*self.path.T,color='#3577ad',alpha=.7)
-        self.marker,=self.axes.plot([],[],[],'o',color='#ca3c3c')
+        self.path=ned_to_enu([s['cg_position_ned_m'] for s in report['samples']]);self.axes.plot(*self.path.T,color='#31577C',alpha=.7)
+        self.marker,=self.axes.plot([],[],[],'o',color='#0B1321')
         self.lines=[self.axes.plot(*points.T,color='#343a40',linewidth=.7)[0] for points in pose_curves(self.details,0)]
         radius=max((np.linalg.norm(p,axis=1).max() for p in captured_body_curves(self.details) if len(p)),default=1.)
         low=self.path.min(axis=0)-radius;high=self.path.max(axis=0)+radius;center=(low+high)/2;half=max(float((high-low).max()/2),.5)*1.05
