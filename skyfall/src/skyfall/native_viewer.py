@@ -60,7 +60,10 @@ def install_overlay(project):
     for path in (VENDOR / "unreal/Source").iterdir():
         text = path.read_text(encoding="utf-8")
         if path.name == "OxcartPlane.h":
+            text = replace_once(text, "TObjectPtr<UStaticMeshComponent> Ramp;",
+                                "TObjectPtr<UProceduralMeshComponent> Launcher;")
             text = replace_once(text, "\t// ---- read by the HUD", """    void PollWorkspace();
+    bool ShowHardhome();
     bool bSkyfallWorkspace = false;
     double WorkspaceNextCheck = 0., WorkspaceDistance = 300.;
     int32 WorkspaceGeneration = 0, WorkspaceFirstFrame = -1;
@@ -106,6 +109,19 @@ def install_overlay(project):
 \t}
 ''')
             text += '\n' + (PACKAGE / 'resources/native-metrics.cpp').read_text(encoding='utf-8')
+            # Only the generated viewer changes. Replace both the cube constructor
+            # and its placement, including the hard-coded slope and stretch.
+            first = text.index('\tRamp = CreateDefaultSubobject<UStaticMeshComponent>')
+            last = text.index('\n}', first)
+            text = text[:first] + '''\tLauncher = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Hardhome"));
+\tLauncher->SetupAttachment(Pivot);
+\tLauncher->SetAbsolute(true, true, true);
+\tLauncher->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+\tLauncher->SetVisibility(false);''' + text[last:]
+            first = text.index('\tconst float A = FMath::DegreesToRadians(RampAngleDeg);')
+            last = text.index('\tSock = FUdpSocketBuilder(TEXT("OxcartViz"))', first)
+            text = text[:first] + '\tif (!bSkyfallWorkspace) ShowHardhome();\n\n' + text[last:]
+            text += '\n' + (PACKAGE / 'resources/hardhome.cpp').read_text(encoding='utf-8')
             text += '\n' + (PACKAGE / 'resources/workspace.cpp').read_text(encoding='utf-8')
             text = replace_once(text, '\tSuper::BeginPlay();', '''\tSuper::BeginPlay();
 \tbSkyfallWorkspace = FParse::Param(FCommandLine::Get(), TEXT("SkyfallWorkspace"));
@@ -115,8 +131,11 @@ def install_overlay(project):
             text = replace_once(text, 'const float D = Dist[CamMode] * ScaleF;', '''const float D = Dist[CamMode] * ScaleF * (bSkyfallWorkspace ? float(WorkspaceDistance / 300.) : 1.f);
 \tif (bSkyfallWorkspace && !bEverLive && CamMode == 0)
 \t{
-\t\tconst FVector Eye = P + FVector(0.82, -0.62, 0.42) * D;
-\t\tCam->SetWorldLocationAndRotation(Eye, (P - Eye).Rotation());
+\t\tconst FVector Center = Launcher->IsVisible() ? P + FVector(0., 85., 0.) : P;
+\t\tconst FVector Eye = Launcher->IsVisible() ?
+\t\t    Center + FVector(1., .42, .26) * FMath::Max(D, 310.f) :
+\t\t    P + FVector(0.82, -0.62, 0.42) * D;
+\t\tCam->SetWorldLocationAndRotation(Eye, (Center - Eye).Rotation());
 \t\treturn;
 \t}''')
             text = replace_once(text, '#include "Common/UdpSocketBuilder.h"', '#include "Common/UdpSocketBuilder.h"\n#include "Interfaces/IPv4/IPv4Address.h"\n#include "Dom/JsonObject.h"\n#include "Serialization/JsonReader.h"\n#include "Serialization/JsonSerializer.h"\n#include "HAL/PlatformTime.h"')
@@ -256,7 +275,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_parts': 1, 'workspace_drawn': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'hardhome_fw05': 1})+'\n')
 
 
 def install_cesium_overlay(project):
@@ -274,7 +293,9 @@ def install_cesium_overlay(project):
     text = replace_once(text, '#include "OxcartPlane.h"', '#include "OxcartPlane.h"\n#include "RedpointWorld.h"')
     text = replace_once(text, '\tRootComponent = Pivot;', '\tRootComponent = Pivot;\n\tRedpointWorld = CreateDefaultSubobject<URedpointWorld>(TEXT("RedpointWorld"));')
     text = replace_once(text, '\t// Home = real ground.', '\tRedpointWorld->Initialize();\n\tif (!RedpointWorld->Enabled)\n\t{\n\t// Home = real ground.')
-    text = replace_once(text, '\tBuildTerrain();', '\tBuildTerrain();\n\t}\n\telse { HomeCm = FVector::ZeroVector; Ramp->SetVisibility(false); }')
+    text = replace_once(text, '\tBuildTerrain();', '\tBuildTerrain();\n\t}\n\telse { HomeCm = FVector::ZeroVector; }')
+    text = replace_once(text, 'if (!bSkyfallWorkspace) ShowHardhome();',
+                        'if (!bSkyfallWorkspace && !RedpointWorld->Enabled) ShowHardhome();')
     text = replace_once(text, '\tSetActorLocation(HomeCm + FVector(0, 0, RampBaseHeightCm));',
         '\tSetActorLocation(RedpointWorld->Enabled ? RedpointWorld->Position(FVector(0, 0, RampBaseHeightCm)) : HomeCm + FVector(0, 0, RampBaseHeightCm));')
     text = replace_once(text, '\t\tSetActorLocation(HomeCm + S.P);\n\t\tRot = S.Q;',

@@ -60,6 +60,11 @@ def request_mesh(directory, generation, selection, parts=None):
         binary, cg, rotary = selection
         message.update(zip(("x", "y", "z"), cg, strict=True))
         message["rotary"] = rotary
+        if not rotary and tuple(cg) == (900., 0., 0.):
+            from .flight_case import VULCAN_STL_SHA256
+            from .flight_cad import pin
+            if pin(binary) == VULCAN_STL_SHA256:
+                message["vulcan_fit"] = True
         with base.with_suffix(f".csv.{generation}.stl").open("xb") as stream:
             stream.write(binary)
         if parts:
