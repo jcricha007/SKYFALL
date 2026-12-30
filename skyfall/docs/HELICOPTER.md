@@ -88,3 +88,38 @@ or simulator settings are changed.
 
 The declared basis does not establish accuracy. SKYFALL keeps the
 estimated-unvalidated label and the original DRAGONFLY export stays intact.
+
+## Compare unassisted hover trials
+
+Choose **Flight tools > Compare hover recovery** on a built rotary case or
+append `--trials` to the balance command. The CLI also accepts
+`--limit-deg` for the assumed maximum disc tilt in this comparison. Use a new
+output folder for every run. The study is separate from Deploy and always
+uses the free rigid body, even when the selected profile is assisted.
+
+| Trial | Purpose |
+| --- | --- |
+| release | Original free release. The initial lift shortfall and all shaft moments remain. |
+| force-balance | Hold the level force and yaw solution at the input CG and observe residual rotation. |
+| input-hold | Test bounded ideal feedback from level at the input CG. |
+| input-disturbed | Apply the same feedback from 2 degrees roll, -2 pitch and 1 yaw. |
+| virtual-fixed | Hold fixed forces after the same disturbance at a virtual CG. Check for drift. |
+| virtual-hold | Test feedback with the same disturbance and virtual CG. |
+| virtual-reverse | Reverse all three initial angle offsets at the virtual CG. |
+
+The virtual calculation translates the entire distribution relative to the
+hubs at unchanged mass and central inertia. It does not establish packaging
+feasibility or provide a replacement mass worksheet. The feedback uses
+exact state, assumed instantaneous thrust and an 8 degree tilt bound by
+default. It asks for moments, allocates rotor forces and then integrates
+only actual bounded forces and shaft reactions. There is no servo link,
+governor, blade lag, wake coupling or flight controller in this study.
+
+Read `summary.md` and `trials.json` together. CSV rows log the state after
+each 5 ms step and the loads used for that step. The usual ground, attitude
+and body rate stops stay active. The numerical recovery test requires all
+samples in the last second of a 10 second trial to remain within 0.25 m of
+the start, 0.1 m/s speed, 1 degree on each axis and 1 degree/s total body
+rate. These tolerances and controller assumptions are for comparisons only.
+Completion of the CLI reports that the comparison ran. Read each verdict
+before drawing conclusions. Use **Cancel study** to keep partial results.
