@@ -23,7 +23,8 @@ ROTARY = "Rotary wing"
 MISSION = "ArduPlane mission"
 CHECK = "SITL connection"
 TRIM = "JSBSim trim flight"
-FIXED_PROFILES = (TRIM, MISSION, CHECK)
+FREEFLIGHT = "Freeflight"
+FIXED_PROFILES = (TRIM, FREEFLIGHT, MISSION, CHECK)
 ROTOR_PROFILES = (rotary.ASSISTED, rotary.CLIMB, rotary.RELEASE, GOVERNED, FEEDBACK)
 
 
@@ -469,7 +470,7 @@ def build(draft, directory, profile, duration, *, allow_estimates=False, observe
         if geographic(scenario):
             from .world import scene_document
             write_json(directory/"scene.json", scene_document(scenario, resolve(scenario)[0]))
-        if profile == TRIM:
+        if profile in (TRIM, FREEFLIGHT):
             from .fixed_screen import equilibrium
             data["trim"] = equilibrium(directory/"prepared", scenario, draft.trim_speed_mps)
     write_json(directory / "case.json", data)

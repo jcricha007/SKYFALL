@@ -14,7 +14,7 @@ from .branding import window_logo
 from .cli import run_path
 from .deployment import deploy
 from . import workspace_scene
-from .flight_case import (Draft, Parameter, MassChoiceRequired, FIXED, ROTARY, TRIM, FIXED_PROFILES, ROTOR_PROFILES,
+from .flight_case import (Draft, Parameter, MassChoiceRequired, FIXED, ROTARY, TRIM, FREEFLIGHT, FIXED_PROFILES, ROTOR_PROFILES,
                           build, load_cad, no_commands)
 from .flight_panel import ArduPilotPanel
 from .rotary import RELEASE
@@ -55,6 +55,8 @@ class FlightWorkspace:
         self.timer = self.last_link = None
         self.offered_link = None
         self.auto_samples = False
+        self.freeflight = None
+        self.manual_point = None
         self.kind = tk.StringVar(self.root, FIXED)
         self.flight = tk.StringVar(self.root, FIXED_PROFILES[0])
         self.duration = tk.StringVar(self.root, "20")
@@ -77,10 +79,13 @@ class FlightWorkspace:
         ttk.Label(bar, text="FLIGHT SIMULATOR", style="HeaderMuted.TLabel", font=(FONT, 9)).pack(side="left")
         self.page_button = ttk.Button(bar, text="Advanced tools", style="Header.TButton", command=self.toggle_tools)
         self.page_button.pack(side="right")
-        menu = ttk.Menubutton(bar, text="Flight tools", style="Header.TMenubutton")
+        menu = self.menu = ttk.Menubutton(bar, text="Flight tools", style="Header.TMenubutton")
         self.flight_tools = tk.Menu(menu, tearoff=False)
         menu.configure(menu=self.flight_tools)
         menu.pack(side="right", padx=6)
+        self.free_button = ttk.Button(bar, text="Freeflight", style="Header.TButton",
+                                      command=self.toggle_freeflight)
+        self.free_button.pack(side="right")
         self.flight_tools.add_command(label="Replay last flight", command=self.replay)
         self.flight_tools.add_command(label="Apply Mission setup weather and site", command=self.apply_scene)
         self.flight_tools.add_separator()
@@ -154,7 +159,37 @@ class FlightWorkspace:
             scroll.configure(scrollregion=(0, 0, w, h))
         scroll.bind("<Configure>", resize)
 
+    def toggle_freeflight(self):
+        if self.working or self.app.task_active or self.closing:
+            return
+        if self.advanced:
+            self.toggle_tools()
+        if self.freeflight and self.freeflight.visible:
+            self.freeflight.hide()
+            self.setup.pack(fill="both", expand=True)
+            self.free_button.configure(text="Freeflight")
+            self.menu.state(["!disabled"])
+        else:
+            if self.kind.get() != FIXED:
+                self.notice.set("Select Fixed wing for Freeflight. Your rotary case is unchanged.")
+                return
+            if self.freeflight is None:
+                from .freeflight_ui import FreeflightPanel
+                self.freeflight = FreeflightPanel(self.setup.master, self)
+            if self.flight.get() != FREEFLIGHT:
+                self.flight.set(FREEFLIGHT)
+            self.setup.pack_forget()
+            self.free_button.configure(text="Flight setup")
+            self.menu.state(["disabled"])
+            self.freeflight.show()
+        self.split.sash_place(0, self.setup_width, 0)
+        self.refresh_controls()
+
     def toggle_tools(self):
+        if self.freeflight and self.freeflight.visible:
+            if self.working or self.app.task_active:
+                return
+            self.toggle_freeflight()
         self.advanced = not self.advanced
         (self.setup if self.advanced else self.tools).pack_forget()
         (self.tools if self.advanced else self.setup).pack(fill="both", expand=True)
@@ -256,7 +291,11 @@ class FlightWorkspace:
         profile = self.flight.get()
         if self.last_profile != profile:
             if self.last_profile in FIXED_PROFILES and profile in FIXED_PROFILES:
-                if self.last_profile == TRIM and self.duration.get() == "20":
+                if profile == FREEFLIGHT and self.duration.get() in ("20", "480"):
+                    self.duration.set("600")
+                elif self.last_profile == FREEFLIGHT and self.duration.get() == "600":
+                    self.duration.set("20" if profile == TRIM else "480")
+                elif self.last_profile == TRIM and self.duration.get() == "20":
                     self.duration.set("480")
                 elif profile == TRIM and self.duration.get() == "480":
                     self.duration.set("20")
@@ -264,7 +303,7 @@ class FlightWorkspace:
         autopilot = self.autopilot()
         if self.panel.vehicle != (autopilot or "Physics"):
             self.planner.set(bool(autopilot and self.runtimes["Mission Planner"]))
-        self.panel.reset(autopilot or "Physics")
+        self.panel.reset(FREEFLIGHT if profile == FREEFLIGHT else autopilot or "Physics")
         if self.kind.get() == ROTARY:
             self.hint.set("Free rigid-body response. Stops at the hover limits." if self.flight.get() == RELEASE else
                           "Ideal support holds attitude and lateral position. Estimated hover data.")
@@ -272,6 +311,8 @@ class FlightWorkspace:
                 self.hint.set("No artificial support. Load a matching plant. " +
                               ("Local ArduHeli drives simulated servos." if profile == FEEDBACK else
                                "Governors hold initial rotor speeds."))
+        elif profile == FREEFLIGHT:
+            self.hint.set("Freeflight · manual JSBSim flight from 100 m above home. Open Freeflight to set up controls.")
         elif self.flight.get() == TRIM:
             self.hint.set(f"Still air at {self.draft.trim_speed_mps:g} m/s and 100 m above home. Physics only.")
         else:
@@ -281,7 +322,7 @@ class FlightWorkspace:
     def autopilot(self):
         if self.kind.get() == ROTARY:
             return "ArduHeli" if self.use_heli.get() or self.flight.get() == FEEDBACK else None
-        return "ArduPlane" if self.flight.get() != TRIM else None
+        return None if self.flight.get() in (TRIM, FREEFLIGHT) else "ArduPlane"
 
     def switch(self, kind, *, load_default=True):
         if self.kind.get() == kind or self.working or self.app.task_active:
@@ -460,8 +501,10 @@ class FlightWorkspace:
                 seconds = float(raw)
             except ValueError as exc:
                 raise ValueError("Enter a numeric duration in seconds.") from exc
-            return build(draft, run_path(), profile, seconds, allow_estimates=accept, observe_heli=observe_heli)
-        def finished(case):
+            case = build(draft, run_path(), profile, seconds, allow_estimates=accept, observe_heli=observe_heli)
+            return case, case.verify()["trim"] if profile == FREEFLIGHT else None
+        def finished(result):
+            case, self.manual_point = result
             self.built = case
             self.notice.set(f"Built {case.digest[:10]}. Double-click here to open the case folder.")
             self.app.log_event(f"Built {draft.name} in {case.directory}")
@@ -615,7 +658,14 @@ class FlightWorkspace:
         self.app.task(lambda: replay(case, folder, self.viewer, self.app.stop, self.app.receive),
                       run_dir=folder, pose_source="recording-replay")
 
-    def deploy(self):
+    def deploy(self, *, pilot=None):
+        manual = self.flight.get() == FREEFLIGHT
+        if manual and pilot is None:
+            if not self.freeflight or not self.freeflight.visible:
+                self.toggle_freeflight()
+            return
+        if pilot is not None and not manual:
+            raise ValueError("Select Freeflight before starting pilot controls.")
         geo = workspace_scene.geographic(self.draft.scenario)
         if (self.working or self.app.task_active or not self.built or (not geo and not self.viewer.ready)
                 or not self.require_current_link()):
@@ -634,6 +684,9 @@ class FlightWorkspace:
         def emit(m):
             self.app.events.put(("log",m))
         if geo:
+            if manual:
+                self.notice.set("Freeflight requires the local Unreal scene.")
+                return
             try:
                 from .workspace_viewer import native_profile
                 config = workspace_scene.geographic_launch(case,native_profile(),planner)
@@ -646,12 +699,12 @@ class FlightWorkspace:
         else:
             def execute():
                 return deploy(case, directory, self.viewer, self.app.stop, self.app.receive,
-                              emit, self.panel, planner=planner, heli=heli)
-        self.panel.reset(self.autopilot() or "Physics")
+                              emit, self.panel, planner=planner, heli=heli, pilot=pilot)
+        self.panel.reset(FREEFLIGHT if manual else self.autopilot() or "Physics")
         self.study_folder = None
         self.run = directory
         self.app.task(execute, run_dir=directory,
-                      pose_source="fixed-trim" if self.flight.get() == TRIM else
+                      pose_source="freeflight" if manual else "fixed-trim" if self.flight.get() == TRIM else
                                   "native-session-requested" if fixed else "rotary-session")
         self.notice.set("Deploying…")
         self.refresh_controls()
@@ -659,7 +712,9 @@ class FlightWorkspace:
     def refresh_controls(self):
         busy = self.working or self.app.task_active or self.closing
         fixed = self.kind.get() == FIXED
-        state = (busy, self.app.task_active, fixed, self.autopilot(), self.gaps, self.fallbacks,
+        manual = self.flight.get() == FREEFLIGHT
+        visible = bool(self.freeflight and self.freeflight.visible)
+        state = (busy, visible, self.app.task_active, fixed, self.autopilot(), self.gaps, self.fallbacks,
                  self.accept.get(), bool(self.built), self.viewer.ready, self.flight.get())
         if state == self.control_state:
             return
@@ -673,7 +728,10 @@ class FlightWorkspace:
         self.make.configure(state="disabled" if busy or self.gaps or (self.fallbacks and not self.accept.get()) else "normal",
                             style="TButton" if self.built else "Accent.TButton")
         ready = self.viewer.ready or workspace_scene.geographic(self.draft.scenario)
-        self.fly.configure(state="normal" if not busy and self.built and ready else "disabled")
+        self.fly.configure(text="Open Freeflight" if manual else "Deploy in Unreal",
+                           state="normal" if not busy and (manual or (self.built and ready)) else "disabled")
+        self.free_button.configure(state="disabled" if busy else "normal")
+        self.page_button.configure(state="disabled" if visible and busy else "normal")
         self.end.configure(state="normal" if self.app.task_active else "disabled")
 
     def tick(self):
@@ -724,6 +782,8 @@ class FlightWorkspace:
             self.timer = self.root.after(100, self.tick)
 
     def close(self):
+        if self.freeflight:
+            self.freeflight.shutdown()
         self.study_stop.set()
         self.closing = True
         if self.timer:

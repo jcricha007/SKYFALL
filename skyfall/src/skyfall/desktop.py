@@ -507,6 +507,7 @@ class Workbench:
             "engine-smoke": "Engine integration check",
             "rotary-session": "Rotary wing · rigid-body screening · estimated / unvalidated",
             "fixed-trim": "JSBSim · trim flight · estimated / unvalidated",
+            "freeflight": "Freeflight · direct JSBSim controls · estimated / unvalidated",
             "recording-replay": "Saved recording playback",
         }
         self.flight_source.set(source_labels.get(pose_source, "Run review"))
@@ -525,7 +526,10 @@ class Workbench:
         self.draw(None)
         self.status.set("STARTING")
         playing = pose_source == "recording-replay"
-        if playing:
+        if pose_source == "freeflight":
+            self.mav_status.set("FREEFLIGHT  /  NO AUTOPILOT")
+            self.director_text.set("Direct pilot controls. Flight and stick inputs are recorded.")
+        elif playing:
             self.mav_status.set("AUTOPILOT  /  REPLAY  /  NO LIVE LINK")
             self.director_text.set("Playing recorded poses. Open Run review for the original session events.")
         else:
@@ -900,6 +904,10 @@ class Workbench:
             self.draw(self.display_pose)
         elif self.task_active and not self.user_stop_requested and self.last_pose_wall and time.monotonic()-self.last_pose_wall>1:
             self.status.set("REFERENCE PAUSED" if self.live_reference.owned and self.live_reference.paused else "TELEMETRY STALE")
+        if self.pose_source == "freeflight" and self.task_active and not self.user_stop_requested:
+            manual = getattr(self.workspace, "freeflight", None)
+            if manual and manual.link:
+                self.status.set("PAUSED" if manual.link.status()[0] else "FREEFLIGHT")
         if self.last_heartbeat_wall:
             age = time.monotonic() - self.last_heartbeat_wall
             suffix = f"heartbeat {age:.1f} s ago" if self.task_active and age < 3 else "last observation · no live confirmation"

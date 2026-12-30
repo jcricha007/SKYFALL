@@ -12,7 +12,7 @@ from .protocol import Pose
 from .radio_navigation import Receiver
 
 SOURCES = {'none', 'engine-smoke', 'native-session-requested', 'recording-replay', 'cayley-reference',
-           'rotary-session', 'fixed-trim'}
+           'rotary-session', 'fixed-trim', 'freeflight'}
 LIMIT = 256
 
 
@@ -125,14 +125,14 @@ class LiveReceiver:
         # the observer. Frame/altitude declarations remain operator-supplied.
         if state == 'live':
             state = {'engine-smoke': 'engine-smoke', 'recording-replay': 'replay', 'cayley-reference': 'reference-playback',
-                     'rotary-session': 'rotary-session', 'fixed-trim': 'fixed-trim',
+                     'rotary-session': 'rotary-session', 'fixed-trim': 'fixed-trim', 'freeflight': 'freeflight',
                      'native-session-requested': 'native-session-observed' if autopilot and autopilot.get('confirmed_live') else 'unconfirmed-native-session'}.get(self.source, 'unidentified-source')
         return {'telemetry_state': state, 'source': self.source, 'age_s': age,
                 'session_epoch': self.epoch, 'notice': self.notice,
                 'clock_resets': self.clock_resets, 'dropped_samples': self.dropped_samples,
                 'autopilot_observation': deepcopy(autopilot),
                 'current_instruments': deepcopy(self.result) if state in ('native-session-observed', 'unconfirmed-native-session',
-                    'engine-smoke', 'replay', 'reference-playback', 'rotary-session', 'fixed-trim') else None,
+                    'engine-smoke', 'replay', 'reference-playback', 'rotary-session', 'fixed-trim', 'freeflight') else None,
                 'last_sample_t_s': self.latest_pose.t if self.latest_pose else None,
                 'control_authority': 'none', 'physics_authority': 'cayley-reference-only' if self.source == 'cayley-reference' else 'unchanged-source-session'}
 
