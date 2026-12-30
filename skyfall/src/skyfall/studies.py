@@ -109,6 +109,8 @@ def fixed_case(scenario, spec, directory, speed, trims, info):
 def rotary_case(model, spec, info):
     from copy import deepcopy
     model = deepcopy(model)
+    # The parent was verified in run(). A perturbed copy is hypothetical.
+    model.pop("mass_calibration", None)
     model["mass_kg"] *= spec["mass_factor"]
     model["inertia_frd_kg_m2"] = scale_inertia(model["inertia_frd_kg_m2"], spec["mass_factor"])
     model["cg_mm"][0] += spec["cg_shift_mm"]
