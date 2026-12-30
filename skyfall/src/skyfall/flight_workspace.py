@@ -48,6 +48,8 @@ class FlightWorkspace:
         self.jobs = queue.SimpleQueue()
         self.working = self.closing = self.advanced = False
         self.built = self.run = None
+        self.study_stop = threading.Event()
+        self.study_folder = None
         self.timer = self.last_link = None
         self.offered_link = None
         self.auto_samples = False
@@ -79,6 +81,10 @@ class FlightWorkspace:
         menu.pack(side="right", padx=6)
         self.flight_tools.add_command(label="Replay last flight", command=self.replay)
         self.flight_tools.add_command(label="Apply Mission setup weather and site", command=self.apply_scene)
+        self.flight_tools.add_separator()
+        self.flight_tools.add_command(label="Run response study", command=self.study)
+        self.flight_tools.add_command(label="Cancel study", command=self.study_stop.set)
+        self.flight_tools.add_separator()
         self.flight_tools.add_command(label="Restart viewer", command=self.restart_viewer)
         ttk.Label(bar, textvariable=app.status, foreground="#98dacb", font=(FONT, 10, "bold")).pack(side="right", padx=20)
         self.split.pack(fill="both", expand=True)
@@ -210,7 +216,8 @@ class FlightWorkspace:
         self.status.bind("<Double-Button-1>", self.open_output)
 
     def open_output(self, *_):
-        folder = self.run if self.run and self.run.is_dir() else self.built.directory if self.built else None
+        folder = (self.study_folder or (self.run if self.run and self.run.is_dir()
+                                        else self.built.directory if self.built else None))
         if folder and os.name == "nt":
             os.startfile(str(folder))
 
@@ -221,6 +228,7 @@ class FlightWorkspace:
             self.notice.set(f"{r.label}    {r.value}    ·    {r.source}    ·    {r.state}")
 
     def changed(self, *_):
+        self.study_folder = None
         if self.built:
             self.notice.set("Case settings changed. Build again to deploy.")
         self.built = None
@@ -438,6 +446,24 @@ class FlightWorkspace:
             self.app.log_event(f"Built {draft.name} in {case.directory}")
         self.submit("Building the simulation case…", freeze, finished)
 
+    def study(self):
+        if self.working or self.app.task_active or not self.require_current_link():
+            return
+        if not self.built:
+            self.notice.set("Build a case before running a study.")
+            return
+        from .studies import run
+        case, folder, previous = self.built, run_path(), self.run
+        self.study_stop.clear()
+        def finished(result):
+            self.study_folder = folder
+            self.run = previous
+            line = f"{result['complete']}/{len(result['planned'])} complete. Double-click for traces and limits."
+            self.notice.set(line)
+            self.app.log_event(f"Study {result['state']} in {folder}")
+        self.submit("Running response study. Cancel from Flight tools.",
+                    lambda:run(case,folder,stop=self.study_stop), finished)
+
     def apply_scene(self):
         if self.working or self.app.task_active or not self.require_current_link():
             return
@@ -503,6 +529,7 @@ class FlightWorkspace:
                 return deploy(case, directory, self.viewer, self.app.stop, self.app.receive,
                               emit, self.panel, planner=planner, heli=heli)
         self.panel.reset(self.autopilot() or "Physics")
+        self.study_folder = None
         self.run = directory
         self.app.task(execute, run_dir=directory,
                       pose_source="fixed-trim" if self.flight.get() == TRIM else
@@ -575,6 +602,7 @@ class FlightWorkspace:
             self.timer = self.root.after(100, self.tick)
 
     def close(self):
+        self.study_stop.set()
         self.closing = True
         if self.timer:
             self.root.after_cancel(self.timer)
