@@ -12,6 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 from .branding import window_logo
 from .cli import run_path
 from .deployment import deploy
+from . import workspace_scene
 from .flight_case import (Draft, Parameter, MassChoiceRequired, FIXED, ROTARY, TRIM, FIXED_PROFILES, ROTOR_PROFILES,
                           build, load_cad, no_commands)
 from .flight_panel import ArduPilotPanel
@@ -72,6 +73,13 @@ class FlightWorkspace:
         ttk.Label(bar, text="FLIGHT SIMULATOR", style="Muted.TLabel", font=(FONT, 9)).pack(side="left")
         self.page_button = ttk.Button(bar, text="Advanced tools", command=self.toggle_tools)
         self.page_button.pack(side="right")
+        menu = ttk.Menubutton(bar, text="Flight tools")
+        self.flight_tools = tk.Menu(menu, tearoff=False)
+        menu.configure(menu=self.flight_tools)
+        menu.pack(side="right", padx=6)
+        self.flight_tools.add_command(label="Replay last flight", command=self.replay)
+        self.flight_tools.add_command(label="Apply Mission setup weather and site", command=self.apply_scene)
+        self.flight_tools.add_command(label="Restart viewer", command=self.restart_viewer)
         ttk.Label(bar, textvariable=app.status, foreground="#98dacb", font=(FONT, 10, "bold")).pack(side="right", padx=20)
         self.split.pack(fill="both", expand=True)
         left = ttk.Frame(self.split)
@@ -278,7 +286,7 @@ class FlightWorkspace:
         self.name.set(draft.name or "No aircraft loaded")
         self.hint.set("HELIX, STEP or binary STL    ·    mm, X aft, Y right, Z up" if fixed else
                       "DRAGONFLY handoff ZIP, model JSON, STEP or binary STL")
-        self.viewer.select(selection)
+        self.viewer.select(selection, draft.parts)
         self.gaps = sum(r.state=="Missing" for r in rows)
         self.fallbacks = sum(r.state=="Fallback" for r in rows)
         for runtime in ("ArduPlane" if fixed else "ArduHeli", "Mission Planner"):
@@ -430,8 +438,41 @@ class FlightWorkspace:
             self.app.log_event(f"Built {draft.name} in {case.directory}")
         self.submit("Building the simulation case…", freeze, finished)
 
+    def apply_scene(self):
+        if self.working or self.app.task_active or not self.require_current_link():
+            return
+        try:
+            draft = workspace_scene.transfer(self.draft, self.app.scenario())
+            self.install(draft, linked=self.last_link)
+            from .flight_case import MISSION
+            self.flight.set(MISSION)
+            world = (draft.scenario.get("world") or {}).get("site_id", "local")
+            self.notice.set(f"Mission environment applied at {world}. Review and rebuild.")
+        except Exception as exc:
+            self.notice.set(str(exc))
+
+    def restart_viewer(self):
+        if not self.working and not self.app.task_active:
+            if self.viewer.running:
+                self.notice.set("The viewer is already connected.")
+                return
+            self.viewer.start()
+
+    def replay(self):
+        if self.app.task_active or self.working:
+            return
+        if not self.run or not self.built or not self.viewer.ready or not self.require_current_link():
+            self.notice.set("Run the selected case and connect Unreal before replay.")
+            return
+        from .articulation import replay
+        case, folder = self.built, self.run
+        self.panel.reset("Replay")
+        self.app.task(lambda: replay(case, folder, self.viewer, self.app.stop, self.app.receive),
+                      run_dir=folder, pose_source="recording-replay")
+
     def deploy(self):
-        if (self.working or self.app.task_active or not self.built or not self.viewer.ready
+        geo = workspace_scene.geographic(self.draft.scenario)
+        if (self.working or self.app.task_active or not self.built or (not geo and not self.viewer.ready)
                 or not self.require_current_link()):
             return
         case = self.built
@@ -444,11 +485,26 @@ class FlightWorkspace:
             self.notice.set("ArduHeli is missing. Configure the runtime or select physics only.")
             return
         planner = self.planner.get() and bool(self.autopilot())
+        directory = run_path()
+        def emit(m):
+            self.app.events.put(("log",m))
+        if geo:
+            try:
+                from .workspace_viewer import native_profile
+                config = workspace_scene.geographic_launch(case,native_profile(),planner)
+            except Exception as exc:
+                self.notice.set(str(exc))
+                return
+            def execute():
+                return workspace_scene.fly(case, config, directory, self.viewer, self.app.stop,
+                    self.app.receive, emit, self.panel, lambda k,d:self.app.events.put(("director",(k,d))))
+        else:
+            def execute():
+                return deploy(case, directory, self.viewer, self.app.stop, self.app.receive,
+                              emit, self.panel, planner=planner, heli=heli)
         self.panel.reset(self.autopilot() or "Physics")
-        self.run = directory = run_path()
-        self.app.task(lambda: deploy(case, directory, self.viewer, self.app.stop,
-                      self.app.receive, lambda m:self.app.events.put(("log",m)), self.panel,
-                      planner=planner, heli=heli), run_dir=directory,
+        self.run = directory
+        self.app.task(execute, run_dir=directory,
                       pose_source="fixed-trim" if self.flight.get() == TRIM else
                                   "native-session-requested" if fixed else "rotary-session")
         self.notice.set("Deploying…")
@@ -469,7 +525,8 @@ class FlightWorkspace:
         self.heli.configure(state="disabled" if busy or fixed or self.flight.get() == FEEDBACK or not self.runtimes["ArduHeli"] else "normal")
         self.mp.configure(state="normal" if not busy and self.autopilot() and self.runtimes["Mission Planner"] else "disabled")
         self.make.configure(state="disabled" if busy or self.gaps or (self.fallbacks and not self.accept.get()) else "normal")
-        self.fly.configure(state="normal" if not busy and self.built and self.viewer.ready else "disabled")
+        ready = self.viewer.ready or workspace_scene.geographic(self.draft.scenario)
+        self.fly.configure(state="normal" if not busy and self.built and ready else "disabled")
         self.end.configure(state="normal" if self.app.task_active else "disabled")
 
     def tick(self):
@@ -491,7 +548,7 @@ class FlightWorkspace:
                     self.placeholder.configure(text=line)
                     self.placeholder.place(relx=.5, rely=.45, anchor="center")
                     self.restart.place(relx=.5, rely=.67, anchor="center")
-                    if self.run and self.app.task_active:
+                    if self.run and self.app.task_active and not workspace_scene.geographic(self.draft.scenario):
                         self.app.request_stop()
                 else:
                     self.dock.status.set(line)

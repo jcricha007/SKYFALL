@@ -207,7 +207,7 @@ class RotorFlight:
                     3 if self.position[2] >= 0 else 2)
 
 
-def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=True, link=None):
+def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=True, link=None, on_rotors=None):
     from .heli_dynamics import FEEDBACK
     flight = RotorFlight(model, profile)
     feedback = profile == FEEDBACK
@@ -242,6 +242,8 @@ def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=Tru
                         tail_N=flight.tail_n, ideal_support_Nm=flight.support.tolist(),
                         ideal_lateral_N=-flight.tail_n if meta["assisted"] else 0.,
                         **(flight.plant.channels if flight.plant else {})), allow_nan=False)+"\n")
+                    if on_rotors:
+                        on_rotors(pose.t, flight.rpm)
                     on_pose(pose)
                 if flight.halted:
                     break

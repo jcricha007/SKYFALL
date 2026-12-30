@@ -67,6 +67,15 @@ def install_overlay(project):
     uint32 WorkspaceEnd = 0;
     float WorkspaceTarget = -1.f;
     void FinishWorkspaceFlight();
+    void ClearSkyfallParts();
+    void AnimateSkyfallParts();
+    bool PartitionSkyfallMesh(TArray<FVector>& V, TArray<FVector>& N, TArray<int32>& T);
+    bool bSkyfallRig = false, bSkyfallFree = false, bSkyfallGearDown = false;
+    double SkyfallGear = 0.;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> SkyfallParts;
+    TArray<FVector> SkyfallAxes, RotorFrames;
+    TArray<int32> SkyfallChannels;
+    TArray<double> SkyfallScales;
 \t// ---- read by the HUD""")
             text = replace_once(text, "\t// ---- read by the HUD", (PACKAGE / "resources/native-metrics.h").read_text(encoding="utf-8") + "\n\t// ---- read by the HUD")
             text = replace_once(text, "bool bAcrobatics = true;", "bool bAcrobatics = false;")
@@ -168,6 +177,21 @@ def install_overlay(project):
             text = replace_once(text, "\tSendControls();\n", "")
             text = replace_once(text, "\telse if (bAcrobatics && !bEverLive) TickDemo(Dt);   // scripted demo only before the sim has ever connected; afterwards hold the last pose", "\t// No synthetic fallback: hold position while waiting or after telemetry stops.")
             text = replace_once(text, '|| Read < 52) continue;', '''|| Read <= 0) continue;
+        if (bSkyfallWorkspace && Read == 20 && !FMemory::Memcmp(Buf.GetData(), "SFR1", 4))
+        {
+            int32 Gen;
+            float Motion[3];
+            FMemory::Memcpy(&Gen,Buf.GetData()+4,4);
+            FMemory::Memcpy(Motion,Buf.GetData()+8,12);
+            if (Gen == WorkspaceGeneration && FMath::IsFinite(Motion[0]) && FMath::IsFinite(Motion[1])
+                && FMath::IsFinite(Motion[2]) && FMath::Abs(Motion[1])<2.e10f && FMath::Abs(Motion[2])<2.e10f)
+            {
+                if (!RotorFrames.IsEmpty() && RotorFrames.Last().X>=Motion[0]) RotorFrames.Reset();
+                RotorFrames.Add(FVector(Motion[0],Motion[1],Motion[2]));
+                if (RotorFrames.Num()>120) RotorFrames.RemoveAt(0);
+            }
+            continue;
+        }
         // Private viewport only. Pose packets retain the original wire format.
         if (bSkyfallWorkspace && Read == 16 && !FMemory::Memcmp(Buf.GetData(), "SFE1", 4))
         {
@@ -184,6 +208,29 @@ def install_overlay(project):
         }
         if (Read < 52) continue;''')
             text = replace_once(text, 'RecordRedpointFrame(Dt);', 'RecordRedpointFrame(Dt);\n\tFinishWorkspaceFlight();')
+            text += '\n' + (PACKAGE / 'resources/articulation.cpp').read_text(encoding='utf-8')
+            text = replace_once(text, 'Body->CreateMeshSection(0, Verts,',
+                'if (!PartitionSkyfallMesh(Verts, Normals, Tris)) return false;\n\tBody->CreateMeshSection(0, Verts,')
+            text = replace_once(text, '\tApplyCamera(Dt);', '''\tSkyfallGear = FMath::FInterpConstantTo(SkyfallGear, bSkyfallGearDown ? 1.0 : 0.0, double(Dt), 0.5);
+\tAnimateSkyfallParts();
+\tif (!bSkyfallFree) ApplyCamera(Dt);''')
+            text = replace_once(text, 'if (Pressed(EKeys::C))', '''if (bSkyfallWorkspace)
+        {
+            if (Pressed(EKeys::G)) bSkyfallGearDown = !bSkyfallGearDown;
+            if (Pressed(EKeys::F)) bSkyfallFree = !bSkyfallFree;
+            if (bSkyfallFree)
+            {
+                const auto KeyAxis = [&](FKey A, FKey B)
+                { return double(PC->IsInputKeyDown(A))-double(PC->IsInputKeyDown(B)); };
+                FRotator Aim = Cam->GetComponentRotation();
+                Aim.Yaw += KeyAxis(EKeys::Right,EKeys::Left)*Dt*75.;
+                Aim.Pitch = FMath::Clamp(Aim.Pitch+KeyAxis(EKeys::Up,EKeys::Down)*Dt*75.,-89.,89.);
+                const FVector Local(KeyAxis(EKeys::W,EKeys::S), KeyAxis(EKeys::D,EKeys::A), KeyAxis(EKeys::E,EKeys::Q));
+                CamPos = Cam->GetComponentLocation()+Aim.RotateVector(Local)*WorkspaceDistance*Dt;
+                Cam->SetWorldLocationAndRotation(CamPos,Aim);
+            }
+        }
+        if (Pressed(EKeys::C))''')
         elif path.name == "OxcartHUD.cpp":
             text = (PACKAGE / "resources/native-hud.cpp").read_text(encoding="utf-8")
         (module / path.name).write_text(text, encoding="utf-8")
@@ -207,7 +254,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_parts': 1})+'\n')
 
 
 def install_cesium_overlay(project):

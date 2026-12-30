@@ -5,7 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
-from . import aircraft_definition, aircraft_project, helix_exchange, helix_properties, rotary
+from . import articulation, aircraft_definition, aircraft_project, helix_exchange, helix_properties, rotary
 from .heli_dynamics import FEEDBACK, GOVERNED, SCHEMA, validate_plant
 from .airframe_link import load_pair
 from .engineering_inputs import compile_inputs
@@ -64,6 +64,7 @@ class Draft:
     helix: dict | None = None
     evidence: dict = field(default_factory=dict)
     trim_speed_mps: float = 25.
+    parts: dict | None = None
 
     def __post_init__(self):
         if self.kind not in (FIXED, ROTARY):
@@ -104,7 +105,11 @@ class Draft:
         if not isinstance(data, dict):
             raise ValueError("Expected a producer JSON object.")
         result = deepcopy(self)
-        if self.kind == ROTARY:
+        if data.get("schema") == articulation.SCHEMA:
+            if not self.mesh:
+                raise ValueError("Load CAD before adding a visual part mapping.")
+            result.parts = articulation.checked(data, self.mesh, self.kind == ROTARY)
+        elif self.kind == ROTARY:
             if data.get("schema") == SCHEMA:
                 rotary.validate(result.rotor)
                 result.rotor["plant"] = validate_plant(data, result.rotor)
@@ -186,6 +191,8 @@ class Draft:
         def add(label, value, source, state="Imported"):
             rows.append(Parameter(label, display(value) if value is not None else "—", source,
                                   state if value is not None else "Missing"))
+        if self.parts:
+            articulation.checked(self.parts, self.mesh, self.kind == ROTARY)
         add("Display mesh", f"{(len(self.mesh)-84)//50:,} faces" if self.mesh else None, "CAD", "Ready")
         if self.kind == ROTARY:
             m = self.rotor
@@ -309,6 +316,7 @@ def load_cad(path, kind):
         source = sha256(path) if suffix == ".zip" else None
         doc, draft.mesh, digest = dragonfly_handoff(path)
         draft.rotor = doc
+        draft.parts = articulation.preset(draft.mesh, doc)
         draft.name = "DF-01" if doc["name"] == "DF01" else doc["name"]
         draft.pins = {"DRAGONFLY": digest, "DFLY": doc["source_dfly_sha256"]}
         if source:
@@ -424,8 +432,9 @@ def build(draft, directory, profile, duration, *, allow_estimates=False, observe
         if profile not in FIXED_PROFILES:
             raise ValueError("Choose a fixed-wing profile.")
         scenario = no_commands(draft.scenario)
-        if (scenario.get("world") or {}).get("mode") not in (None, "local"):
-            raise ValueError("Geographic scenes require the advanced native flight controls.")
+        from .workspace_scene import geographic
+        if geographic(scenario) and profile != MISSION:
+            raise ValueError("Use an ArduPlane mission for geographic scenes.")
         scenario.update(duration_s=number(duration, "Duration", 1, 86400), flight_mode="mission", speedup=1.)
         validate_scenario(scenario)
         resolve(scenario)
@@ -440,11 +449,14 @@ def build(draft, directory, profile, duration, *, allow_estimates=False, observe
                 profile=profile, duration_s=duration,
                 source_pins=draft.pins, evidence=draft.evidence, params=[asdict(row) for row in rows],
                 scenario=scenario, observe_heli=observe_heli,
-                rotary=draft.rotor, estimated_unvalidated=True, accepted_fallback=allow_estimates)
+                rotary=draft.rotor, parts=draft.parts, estimated_unvalidated=True, accepted_fallback=allow_estimates)
     directory.mkdir(parents=True, exist_ok=False)
     (directory / "aircraft.stl").write_bytes(draft.mesh)
     if scenario:
         prepare(scenario, directory / "prepared")
+        if geographic(scenario):
+            from .world import scene_document
+            write_json(directory/"scene.json", scene_document(scenario, resolve(scenario)[0]))
         if profile == TRIM:
             from .fixed_screen import equilibrium
             data["trim"] = equilibrium(directory/"prepared", scenario, draft.trim_speed_mps)

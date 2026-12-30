@@ -47,12 +47,12 @@ def viewer_command(profile, directory, port):
                     f"-LocalDataCachePath={cache}", "-NoP4", "-ExecCmds=t.MaxFPS 60",
                     "-d3d11", "-NoCrashDialog", f"-abslog={directory / 'unreal.log'}",
                     "-ResY=650", "-NoSplash", "-NoSound", "-NoLoadingScreen",
-                    "-NoAutoSDK", "-NoXGE", "-NoUBA", "-unattended", "-ini:Engine:[/Script/Engine.UserInterfaceSettings]:bAllowHighDpiWhenUnattended=True",
+                    "-NoAutoSDK", "-NoXGE", "-NoUBA", "-NoShaderWorker", "-unattended", "-ini:Engine:[/Script/Engine.UserInterfaceSettings]:bAllowHighDpiWhenUnattended=True",
                     "-NoScreenMessages", "-NoLiveCoding"))
     return prepare_command(instrument(command, directory), directory)
 
 
-def request_mesh(directory, generation, selection):
+def request_mesh(directory, generation, selection, parts=None):
     """Publish immutable mesh bytes before the small atomic load request."""
     base = directory / "viewer-frames.csv"
     message = dict(id=generation, show=selection is not None)
@@ -62,6 +62,10 @@ def request_mesh(directory, generation, selection):
         message["rotary"] = rotary
         with base.with_suffix(f".csv.{generation}.stl").open("xb") as stream:
             stream.write(binary)
+        if parts:
+            from .articulation import write_parts
+            write_parts(base.with_suffix(f".csv.{generation}.stl.parts"), parts, binary, cg, rotary)
+            message["articulated"] = True
     temp = base.with_suffix(".csv.tmp")
     temp.write_text(json.dumps(message, allow_nan=False), encoding="ascii")
     os.replace(temp, base.with_suffix(".csv.load"))
@@ -79,6 +83,8 @@ class WorkspaceViewer:
         self.process = None
         self.port = None
         self.running = False
+        self.parts = None
+        self.parts_supported = False
         self.finish_supported = False
         self.sequence = 0
 
@@ -111,7 +117,8 @@ class WorkspaceViewer:
         self.thread = threading.Thread(target=self._supervise, name="skyfall-unreal", daemon=True)
         self.thread.start()
 
-    def select(self, selection):
+    def select(self, selection, parts=None):
+        self.parts = parts
         self.selection = selection
         self.generation += 1
         if self.running:
@@ -149,7 +156,9 @@ class WorkspaceViewer:
             self.port = probe.getsockname()[1]
         command, receipt = viewer_command(profile, directory, self.port)
         manifest = Path(command[1]).parent / "redpoint-viewer.json"
-        self.finish_supported = json.loads(manifest.read_bytes()).get("workspace_finish") == 1
+        capabilities = json.loads(manifest.read_bytes())
+        self.finish_supported = capabilities.get("workspace_finish") == 1
+        self.parts_supported = capabilities.get("workspace_parts") == 1
         self.updates.put("Starting Unreal…")
         with (directory / "viewer.log").open("xb") as log:
             self.process = subprocess.Popen(command, cwd=directory, env=viewer_environment(),
@@ -170,7 +179,7 @@ class WorkspaceViewer:
                         raise RuntimeError("Viewer exited. Select Restart Unreal.")
                     if sent != self.generation:
                         sent = self.generation
-                        request_mesh(directory, sent, self.selection)
+                        request_mesh(directory, sent, self.selection, self.parts if self.parts_supported else None)
                         deadline = time.monotonic() + 45
                     if self.ack == sent:
                         continue
@@ -186,6 +195,7 @@ class WorkspaceViewer:
                         raise RuntimeError("Unreal rejected the display mesh.")
                     # Unreal has already consumed the private copy.
                     (directory / f"viewer-frames.csv.{sent}.stl").unlink(missing_ok=True)
+                    (directory / f"viewer-frames.csv.{sent}.stl.parts").unlink(missing_ok=True)
                     self.ack = sent
                     self.updates.put("Unreal Engine   ·   C / 1–4  Camera     H  HUD")
             finally:
