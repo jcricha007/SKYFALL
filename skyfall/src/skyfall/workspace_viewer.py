@@ -7,6 +7,7 @@ from pathlib import Path
 import queue
 import socket
 import subprocess
+import struct
 import threading
 import time
 
@@ -46,7 +47,7 @@ def viewer_command(profile, directory, port):
                     f"-LocalDataCachePath={cache}", "-NoP4", "-ExecCmds=t.MaxFPS 60",
                     "-d3d11", "-NoCrashDialog", f"-abslog={directory / 'unreal.log'}",
                     "-ResY=650", "-NoSplash", "-NoSound", "-NoLoadingScreen",
-                    "-unattended", "-ini:Engine:[/Script/Engine.UserInterfaceSettings]:bAllowHighDpiWhenUnattended=True",
+                    "-NoAutoSDK", "-NoXGE", "-NoUBA", "-unattended", "-ini:Engine:[/Script/Engine.UserInterfaceSettings]:bAllowHighDpiWhenUnattended=True",
                     "-NoScreenMessages", "-NoLiveCoding"))
     return prepare_command(instrument(command, directory), directory)
 
@@ -78,11 +79,34 @@ class WorkspaceViewer:
         self.process = None
         self.port = None
         self.running = False
+        self.finish_supported = False
+        self.sequence = 0
+
+    def finish(self, channel, last_time):
+        if not self.finish_supported:
+            return None
+        self.sequence += 1
+        pair = self.generation, self.sequence
+        channel.send(struct.pack("<4sIIf", b"SFE1", *pair, last_time))
+        path = self.directory / "viewer-frames.csv.finished"
+        deadline = time.monotonic() + 2.
+        while self.ready and time.monotonic() < deadline:
+            try:
+                values = tuple(map(int, path.read_text(encoding="ascii").split()))
+                if len(values) == 4 and values[:2] == pair and 0 <= values[2] < values[3]:
+                    return values[2:]
+            except (OSError, ValueError):
+                pass
+            self.stop.wait(.01)
+        raise RuntimeError("Unreal did not confirm the final pose. Check the recording or restart the viewer.")
 
     def start(self):
         if self.thread and self.thread.is_alive():
             return
         self.stop.clear()
+        self.shutdown = {}
+        self.process = None
+        self.updates = queue.SimpleQueue()
         self.ack = -1
         self.thread = threading.Thread(target=self._supervise, name="skyfall-unreal", daemon=True)
         self.thread.start()
@@ -124,6 +148,8 @@ class WorkspaceViewer:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
         command, receipt = viewer_command(profile, directory, self.port)
+        manifest = Path(command[1]).parent / "redpoint-viewer.json"
+        self.finish_supported = json.loads(manifest.read_bytes()).get("workspace_finish") == 1
         self.updates.put("Starting Unreal…")
         with (directory / "viewer.log").open("xb") as log:
             self.process = subprocess.Popen(command, cwd=directory, env=viewer_environment(),

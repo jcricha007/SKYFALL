@@ -16,6 +16,8 @@ void AOxcartPlane::PollWorkspace()
     if (!FJsonSerializer::Deserialize(Reader, Data) || !Data.IsValid() ||
         !Data->TryGetNumberField(TEXT("id"), Id) || Id <= WorkspaceGeneration) return;
     WorkspaceGeneration = Id;
+    WorkspaceEnd = 0;
+    WorkspaceFirstFrame = -1;
     Buffer.Reset();
     ClockOffset = 1.e9;
     LastPacketTime = -100.;
@@ -47,4 +49,25 @@ void AOxcartPlane::PollWorkspace()
     const FString Reply = FString::Printf(TEXT("%d %d"), Id, int32(Ok));
     FFileHelper::SaveStringToFile(Reply, *(RedpointMetricsPath + TEXT(".loaded")),
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+}
+
+// Mark idle only after recording the actual final interpolated sample. Never
+// infer completion from silence, which would mask a lost or stalled sender.
+void AOxcartPlane::FinishWorkspaceFlight()
+{
+    if (!bSkyfallWorkspace || RedpointMetricsPath.IsEmpty() || RedpointRenderedTime < 0) return;
+    if (WorkspaceFirstFrame < 0) WorkspaceFirstFrame = RedpointMetricsCount - 1;
+    if (!WorkspaceEnd || RedpointRenderedTime != double(WorkspaceTarget)) return;
+    FlushRedpointMetrics();
+    if (RedpointMetricsPath.IsEmpty()) return;
+    const FString Result = FString::Printf(TEXT("%d %u %d %d"), WorkspaceGeneration,
+        WorkspaceEnd, WorkspaceFirstFrame, RedpointMetricsCount);
+    if (!FFileHelper::SaveStringToFile(Result, *(RedpointMetricsPath + TEXT(".finished")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return;
+    WorkspaceFirstFrame = -1;
+    WorkspaceEnd = 0;
+    Buffer.Reset();
+    ClockOffset = 1.e9;
+    LastPacketTime = -100.;
+    RedpointRenderedTime = -1.;
 }

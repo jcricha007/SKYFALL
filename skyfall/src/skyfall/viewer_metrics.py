@@ -63,12 +63,24 @@ def clean_shutdown(outcome, process):
                     and item.get("stop_requests") == ["stop-file"] for item in (outcome, process)))
 
 
-def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25):
+def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None):
     if any(type(v) not in (int,float) or not math.isfinite(v) or v<=0 for v in (p95_budget_ms,pose_age_budget_s)):
         raise ValueError('Positive finite viewer budgets required')
     path=Path(path)
     with path.open('rb') as stream:raw=stream.read(128*1024*1024+1)
     if len(raw)>128*1024*1024:raise ValueError('Viewer metrics exceed 128 MiB')
+    if frame_range is not None:
+        # An acknowledged half-open interval in a shared viewer log. Keep
+        # every frame in the interval, including any delayed final sample.
+        first, end = frame_range
+        if type(first) is not int or type(end) is not int or not 0 <= first < end <= 2_000_000:
+            raise ValueError("Invalid viewport frame interval")
+        rows = raw.splitlines(keepends=True)
+        if len(rows) <= end or not rows[end].endswith(b'\n'):
+            raise ValueError("Incomplete viewport frame interval")
+        raw = rows[0] + b''.join(rows[first+1:end+1])
+    else:
+        first = 0
     reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig')), strict=True)
     expected=['frame','frame_s','pose_age_s','buffer_lag_s','rendered_t','camera','width','height']
     try:
@@ -78,7 +90,7 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25):
             if count>=2_000_000 or None in row or any(row[k] is None for k in expected):raise ValueError('Malformed or oversized viewer metrics')
             values={k:float(row[k]) for k in expected}
             if not all(math.isfinite(v) for v in values.values()):raise ValueError('Nonfinite viewer metrics')
-            if values['frame']!=count or values['frame_s']<0 or values['camera'] not in (0,1,2,3):raise ValueError('Invalid frame sequence/camera')
+            if values['frame']!=first+count or values['frame_s']<0 or values['camera'] not in (0,1,2,3):raise ValueError('Invalid frame sequence/camera')
             if any(values[k]<0 or int(values[k])!=values[k] for k in ('width','height')):raise ValueError('Invalid viewport')
             if any(values[k]<0 and values[k]!=-1 for k in ('pose_age_s','buffer_lag_s','rendered_t')):raise ValueError('Invalid timing sentinel')
             if values['rendered_t']>=0:
