@@ -83,6 +83,8 @@ class FlightWorkspace:
         self.flight_tools.add_command(label="Apply Mission setup weather and site", command=self.apply_scene)
         self.flight_tools.add_separator()
         self.flight_tools.add_command(label="Check helicopter balance", command=self.hover_balance)
+        self.flight_tools.add_command(label="Compare hover recovery",
+                                      command=lambda: self.hover_balance(trials=True))
         self.flight_tools.add_command(label="Run response study", command=self.study)
         self.flight_tools.add_command(label="Cancel study", command=self.study_stop.set)
         self.flight_tools.add_separator()
@@ -507,22 +509,30 @@ class FlightWorkspace:
     def restore_from_project(self):
         self.project_job(False)
 
-    def hover_balance(self):
+    def hover_balance(self, *, trials=False):
         if self.working or self.app.task_active or not self.require_current_link():
             return
         if not self.built or self.draft.kind != ROTARY:
             self.notice.set("Build a rotary case before checking balance.")
             return
-        from . import heli_balance
         case, folder, previous = self.built, run_path(), self.run
+        if trials:
+            from . import heli_response as engine
+            self.study_stop.clear()
+            options = {"stop": self.study_stop}
+            message = "Comparing hover recovery. Cancel from Flight tools."
+        else:
+            from . import heli_balance as engine
+            options = {}
+            message = "Checking helicopter balance."
 
         def finished(result):
             self.study_folder = folder
             self.run = previous
-            self.notice.set(heli_balance.headline(result) + " Double-click for report.")
+            self.notice.set(engine.headline(result) + " Double-click for report.")
             self.app.log_event(f"Helicopter balance report in {folder}")
 
-        self.submit("Checking helicopter balance.", lambda: heli_balance.run(case, folder), finished)
+        self.submit(message, lambda: engine.run(case, folder, **options), finished)
 
     def study(self):
         if self.working or self.app.task_active or not self.require_current_link():
