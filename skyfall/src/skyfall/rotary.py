@@ -226,16 +226,23 @@ def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=Tru
         with (directory / "poses.jsonl").open("x") as poses, (directory / "rotor-loads.jsonl").open("x") as loads:
             if link:
                 link.prime(flight)
+            # Advance exactly once per feedback request. Oversampling a 200 Hz
+            # plant would answer faster requests with duplicated sensor states.
+            hz = link.rate if feedback and not stop.is_set() else 200
+            if type(hz) is not int or not 200 <= hz <= 2000:
+                raise ValueError("Helicopter feedback requires a 200 to 2000 Hz simulation clock.")
+            meta["integration_hz"] = hz
+            steps = round(duration*hz)
             start = time.monotonic()
-            for frame in range(1, int(round(duration*200))+1):
+            for frame in range(1, steps+1):
                 if stop.is_set():
                     break
                 if feedback:
                     flight.plant.command = link.commands(flight)
-                flight.step(.005)
+                flight.step(1./hz)
                 if link:
                     link.update(flight)
-                if frame % 4 == 0 or flight.halted or frame == round(duration*200):
+                if frame*50//hz > (frame-1)*50//hz or flight.halted or frame == steps:
                     pose = flight.pose()
                     poses.write(json.dumps(pose.dict(), allow_nan=False)+"\n")
                     loads.write(json.dumps(dict(t=pose.t, rpm=flight.rpm, main_N=flight.main_n,
