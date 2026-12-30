@@ -3,6 +3,20 @@ void AOxcartPlane::PollWorkspace()
 {
     if (!bSkyfallWorkspace || RedpointMetricsPath.IsEmpty()) return;
     const double Now = FPlatformTime::Seconds();
+    // Geometry can be consumed before a long first draw or shader stall.
+    // Signal the active generation separately from the writer-owned metrics CSV.
+    if (WorkspaceGeneration > 0 && WorkspaceWarmFrames >= 0)
+    {
+        WorkspaceWarmFrames = (Now - WorkspaceLastTick <= .1) ? WorkspaceWarmFrames + 1 : 0;
+        if (WorkspaceWarmFrames >= 24)
+        {
+            const FString Ready = FString::FromInt(WorkspaceGeneration);
+            if (FFileHelper::SaveStringToFile(Ready, *(RedpointMetricsPath + TEXT(".drawn")),
+                    FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+                WorkspaceWarmFrames = -1;
+        }
+    }
+    WorkspaceLastTick = Now;
     if (Now < WorkspaceNextCheck) return;
     WorkspaceNextCheck = Now + 0.10;
     const FString Request = RedpointMetricsPath + TEXT(".load");
@@ -16,6 +30,7 @@ void AOxcartPlane::PollWorkspace()
     if (!FJsonSerializer::Deserialize(Reader, Data) || !Data.IsValid() ||
         !Data->TryGetNumberField(TEXT("id"), Id) || Id <= WorkspaceGeneration) return;
     WorkspaceGeneration = Id;
+    WorkspaceWarmFrames = 0;
     WorkspaceEnd = 0;
     WorkspaceFirstFrame = -1;
     Buffer.Reset();
