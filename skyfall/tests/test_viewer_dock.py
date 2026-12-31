@@ -6,7 +6,26 @@ from types import SimpleNamespace
 import tkinter as tk
 import pytest
 import json
-from skyfall.viewer_dock import ViewerDock,Windows
+from skyfall.viewer_dock import ViewerDock, Windows, poll_window_receipt
+
+
+def test_transient_unreal_receipt_lock_retries_inside_original_deadline(tmp_path):
+    request = dict(receipt=tmp_path/"window.json", process=object(), deadline=100.)
+    def locked(*args):
+        raise PermissionError(13, "Receipt still open")
+    api = SimpleNamespace(reported_window=locked)
+    assert poll_window_receipt(api, request, 1.) is None
+    assert poll_window_receipt(api, request, 1.9) is None
+    with pytest.raises(PermissionError):
+        poll_window_receipt(api, request, 2.)
+    api.reported_window = lambda *args: 42
+    assert poll_window_receipt(api, request, 2.) == 42
+    assert "receipt_retry_until" not in request
+    api.reported_window = locked
+    assert poll_window_receipt(api, request, 99.9) is None
+    with pytest.raises(PermissionError):
+        poll_window_receipt(api, request, 100.)
+    assert request["deadline"] == 100.
 
 
 def test_receipt_rejects_foreign_stale_and_oversized_handles(tmp_path):

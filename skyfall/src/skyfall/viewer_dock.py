@@ -26,6 +26,21 @@ def prepare_process():
     # An existing host/manifest can already own this choice. Never reset it.
 
 
+def poll_window_receipt(api, request, now):
+    """Let Tk poll again briefly while Unreal holds the receipt for writing."""
+    try:
+        handle = api.reported_window(request["receipt"], request["process"])
+    except PermissionError as exc:
+        # pathlib may expose only EACCES for a sharing violation on Windows.
+        if getattr(exc, "winerror", None) not in (None, 32, 33):
+            raise
+        if now >= request.setdefault("receipt_retry_until", min(now + 1., request["deadline"])):
+            raise
+        return None
+    request.pop("receipt_retry_until", None)
+    return handle
+
+
 class Windows:
     def __init__(self):
         if sys.platform!='win32':raise OSError('Embedded Unreal is available on Windows only')
@@ -152,7 +167,7 @@ class ViewerDock(ttk.Frame):
                     if time.monotonic()>request['deadline']:raise TimeoutError('Viewer window did not become available')
                     if self.current is not None:raise RuntimeError('An owned viewer is already embedded')
                     if self.api is None:self.api=Windows()
-                    handle=self.api.reported_window(request['receipt'],request['process'])
+                    handle=poll_window_receipt(self.api, request, time.monotonic())
                     if handle is not None:
                         if not self.persistent:self.grid(row=0,column=0,sticky='nsew',padx=(0,14))
                         self.tkraise();self.update_idletasks()
