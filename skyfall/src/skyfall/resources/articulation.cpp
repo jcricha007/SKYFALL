@@ -13,9 +13,7 @@ void AOxcartPlane::ClearSkyfallParts()
 bool AOxcartPlane::PartitionSkyfallMesh(TArray<FVector>& V, TArray<FVector>& N, TArray<int32>& T)
 {
     if (!bSkyfallWorkspace || !bSkyfallRig) return true;
-    FString Json;
-    const FString Path = StlPath + TEXT(".parts");
-    if (IFileManager::Get().FileSize(*Path) > 16384 || !FFileHelper::LoadFileToString(Json,*Path)) return false;
+    const FString& Json = RigSource;
     TArray<TSharedPtr<FJsonValue>> Rows;
     const auto Reader = TJsonReaderFactory<>::Create(Json);
     if (!FJsonSerializer::Deserialize(Reader, Rows) || Rows.IsEmpty() || Rows.Num()>16) return false;

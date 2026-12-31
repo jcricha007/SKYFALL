@@ -192,7 +192,8 @@ class ViewerDock(ttk.Frame):
 def prepare_command(command,output):
     command=list(command)
     if len(command)<2:raise ValueError('Configure the native viewer before embedding')
-    capability=Path(command[1]).parent/'redpoint-viewer.json'
+    from .viewer_metrics import viewer_manifest
+    capability=viewer_manifest(command)
     if not capability.is_file() or json.loads(capability.read_text()).get('window_receipt_version')!=1:
         raise ValueError('Rebuild the SKYFALL viewer for explicit owned-window hosting')
     if any(arg.lower().startswith('-redpointwindowreceipt=') for arg in command):

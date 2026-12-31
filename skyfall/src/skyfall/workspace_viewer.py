@@ -30,17 +30,43 @@ def native_profile(root=None):
     return load_scenario(owned(root, pointer["scenario"]))
 
 
-def viewer_command(profile, directory, port):
+def launch_paths(profile, directory):
+    """Experimental cooked runs only accept the staged Development game binary."""
     command = list(profile["viewer_command"])
     if len(command) < 2:
         raise ValueError("Configure the native Unreal viewer first.")
-    capability = Path(command[1]).parent / "redpoint-viewer.json"
+    cooked = os.environ.get("SKYFALL_BENCH_COOKED")
+    if cooked:
+        exe = Path(cooked).resolve(strict=True)
+        if (exe.name != "UEReferenceApp.exe" or exe.parent.name != "Win64"
+                or exe.parent.parent.name != "Binaries" or not exe.is_file()):
+            raise ValueError("Select the staged Win64 Development binary, not its bootstrapper.")
+        # Keep the same startup map. Never import a command from a flight.
+        command = [str(exe), *(arg for arg in command[2:] if arg.lower() != "-game")]
+    from .viewer_metrics import viewer_manifest
+    capability = viewer_manifest(command)
+    if cooked and json.loads(capability.read_bytes()).get("cooked_workspace") != 1:
+        raise ValueError("Missing staged viewer manifest.")
+    return command, capability
+
+
+def local_cache():
+    label = os.environ.get("SKYFALL_BENCH_CACHE")
+    if label:
+        if not label.isascii() or not label.isalnum() or len(label) > 40:
+            raise ValueError("Use a short alphanumeric benchmark cache name.")
+        return owned(project_root(), project_root() / ".runtime" / "BenchmarkDDC" / label)
+    return owned(project_root(), project_root() / ".runtime/UnrealProbeDDC")
+
+
+def viewer_command(profile, directory, port):
+    command, capability = launch_paths(profile, directory)
     if json.loads(capability.read_bytes()).get("workspace_version") != 1:
         raise ValueError("Rebuild the native viewer for in-place aircraft changes.")
     # Use only the local profile. No viewer options from a CAD file or imported case.
     command = [arg for arg in command if not arg.lower().startswith(
         ("-oxcartstl=", "-oxcartscale=", "-redpoint", "-skyfall", "-resx=", "-resy="))]
-    cache = owned(project_root(), project_root() / ".runtime/UnrealProbeDDC")
+    cache = local_cache()
     cache.mkdir(parents=True, exist_ok=True)
     command.extend(("-SkyfallWorkspace", f"-SkyfallPosePort={port}", "-ResX=1100",
                     "-NoZenAutoLaunch", "-ddc=(InstalledEnginePak,Local)", "-NoAnalytics",
@@ -103,6 +129,7 @@ class WorkspaceViewer:
         self.stop = threading.Event()
         self.updates = queue.SimpleQueue()
         self.thread = None
+        self._lock = threading.Lock()
         self.selection = None
         self.generation = 1
         self.ack = -1
@@ -168,9 +195,11 @@ class WorkspaceViewer:
         self.thread.start()
 
     def select(self, selection, parts=None):
-        self.parts = parts
-        self.selection = selection
-        self.generation += 1
+        with self._lock:
+            self.parts = parts
+            self.selection = selection
+            self.generation += 1
+            self.mark("selected", generation=self.generation, show=selection is not None)
         if self.running:
             self.updates.put("Loading aircraft…" if selection else "Clearing aircraft…")
 
@@ -205,7 +234,8 @@ class WorkspaceViewer:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
         command, receipt = viewer_command(profile, directory, self.port)
-        manifest = Path(command[1]).parent / "redpoint-viewer.json"
+        from .viewer_metrics import viewer_manifest
+        manifest = viewer_manifest(command)
         capabilities = json.loads(manifest.read_bytes())
         self.finish_supported = capabilities.get("workspace_finish") == 1
         self.pause_supported = capabilities.get("workspace_pause") == 1
@@ -214,16 +244,20 @@ class WorkspaceViewer:
         drawn_supported = capabilities.get("workspace_drawn") == 1
         self.updates.put("Starting Unreal…")
         with (directory / "viewer.log").open("xb") as log:
+            self.mark("engine", mode="cooked" if os.getenv("SKYFALL_BENCH_COOKED") else "editor",
+                      cache=local_cache().name)
             self.process = subprocess.Popen(command, cwd=directory, env=viewer_environment(),
                                             stdout=log, stderr=subprocess.STDOUT)
             try:
                 self.dock.attach(self.process, self.stop, receipt)
+                self.mark("attached", pid=self.process.pid)
                 deadline = time.monotonic() + 30
                 while not _viewer_ports_ready(self.process, (self.port,)):
                     if self.stop.wait(.1):
                         return
                     if self.process.poll() is not None or time.monotonic() > deadline:
                         raise RuntimeError("Pose listener did not start.")
+                self.mark("listener", port=self.port)
                 self.running = True
                 sent = -1
                 reply = directory / "viewer-frames.csv.loaded"
@@ -233,14 +267,19 @@ class WorkspaceViewer:
                     if self.process.poll() is not None:
                         raise RuntimeError("Viewer exited. Select Restart Unreal.")
                     if sent != self.generation:
-                        sent = self.generation
+                        with self._lock:
+                            sent, selection, parts = self.generation, self.selection, self.parts
                         warmup = None
-                        request_mesh(directory, sent, self.selection, self.parts if self.parts_supported else None)
+                        self.mark("load", generation=sent)
+                        request_mesh(directory, sent, selection, parts if self.parts_supported else None)
                         deadline = time.monotonic() + 45
                     if self.ack == sent:
                         continue
                     if warmup is not None:
                         if rendering_after(frames, warmup, sent if drawn_supported else None):
+                            if sent != self.generation:
+                                continue
+                            self.mark("ready", generation=sent)
                             self.ack = sent
                             self.updates.put("Unreal Engine   -   C / 1-4 Camera   F Free   H HUD")
                         elif time.monotonic() > deadline:
@@ -256,6 +295,13 @@ class WorkspaceViewer:
                         continue
                     if response[1] != "1":
                         raise RuntimeError("Unreal rejected the display mesh.")
+                    self.mark("accepted", generation=sent)
+                    # This supervisor is the sole publisher. Stop the engine
+                    # from parsing a consumed request every 100 ms.
+                    try:
+                        frames.with_suffix(".csv.load").unlink(missing_ok=True)
+                    except PermissionError:
+                        pass
                     # Unreal has already consumed the private copy.
                     (directory / f"viewer-frames.csv.{sent}.stl").unlink(missing_ok=True)
                     (directory / f"viewer-frames.csv.{sent}.stl.parts").unlink(missing_ok=True)
