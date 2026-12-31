@@ -131,9 +131,51 @@ battery. A live board sample showed the RTX 4070 Laptop GPU at 100%
 utilization and 210 MHz. A second sample reported a 10 W power limit with
 the software power cap active. The VSync-off trial timed out before Fly
 and closed gracefully with 992 startup frames. AC state was not measured
-throughout the earlier runs. These observations do not support a like-for-like speed
-comparison or a permanent graphics change. Repeat on AC with stable
-clocks, record host load and power per run and keep the editor as default.
+throughout the earlier runs. Keep the editor as default until the staged
+game has passed sustained runs and matched cold and warm comparisons.
+
+### Repeat on AC power
+
+The same archived game was rerun on the clean #40 candidate after the
+regression suite ended. The wheel inventory and activated DLL matched
+before and after testing. Windows reported AC power and the GPU reported
+an 80 W enforced limit. During the normal-shadow 1440p run, samples
+with more than 500 MiB occupied showed 2,085 to 2,325 MHz. The system
+CPU samples for that run ranged from 62.9% to 78.2%. The load and power
+changes prevent isolating either variable as the sole cause of the
+difference. Do not compare these observations as a matched editor versus
+game speedup.
+
+| Packaged viewer | Ready s | DF-01 p95 ms | Replay p95 ms | Vulcan p95 ms | Replay p95 ms | Worst active ms | Count at close | Stop to exit s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1920 × 1080 | 7.89 | 18.76 | 19.05 | 19.30 | 19.18 | 28.12 | 2,712 | 1.19 |
+| 2560 × 1440 | 8.98 | 19.03 | 19.29 | 19.39 | 19.05 | 28.30 | 2,697 | 1.89 |
+| 2560 × 1440 without shadows | 9.05 | 18.84 | 19.10 | 19.02 | 18.95 | 28.26 | 2,695 | 1.99 |
+
+All twelve traced orbiting flight and replay windows passed. No active
+tick exceeded 33.34 ms, no active poses were stale and all three processes
+closed with a single stop request. Keep normal shadows. These are Unreal
+actor ticks. Presentation and a controlled cold and warm series are still
+open.
+
+Across the entire normal-shadow 1440p trace, Insights recorded a mean of
+3.56 ms and maximum of 75.49 ms in D3D11 Present. The local terrain scope
+averaged 0.031 ms and peaked at 2.06 ms. The earlier 168.68 ms mean
+Present call did not recur. These exports include loading and idle time.
+
+Five consecutive packaged restart cycles passed on the same clean
+candidate. Each owned a different PID and ran DF-01, replay, Vulcan and
+replay before closing on one stop request with a released port. All 20
+timing windows passed. In 13,551 total frame rows there were no stale
+active poses or active ticks over 33.34 ms. The worst active tick was
+30.66 ms. Median ready time was 9.25 s. Median close time was 2.86 s
+and the slowest close took 8.36 s.
+
+The separate embedded link check passed its four offline windows at
+626 × 442 and closed gracefully with 3,218 frames. Both installed SITL
+programs failed Cygwin initialization with `0xC0000022`. The overall
+graphics-plus-links invocation therefore failed. Preserve the independent
+graphics passes and keep the SITL gate open.
 
 ### Integration checks
 
@@ -157,7 +199,6 @@ stock EDF check reached the Unreal listener and closed with 299 frames
 before the scheduled Stop. The two automatic flights, replay, GCS
 telemetry and loss recovery remain unverified. No physical TX16S trial
 was attempted. Keep measured aircraft correlation independent.
-
 
 In the 31-file Windows regression selection, 431 checks passed, three
 failed and one was skipped. The failures were a HELIX review timeout,
