@@ -1,5 +1,9 @@
 import json
+import os
+from pathlib import Path
+import shutil
 import struct
+import subprocess
 
 import pytest
 
@@ -51,3 +55,56 @@ def test_incomplete_game_cannot_publish_manifest(archive, change):
     with pytest.raises((ValueError, OSError)):
         finalize(project, binary)
     assert not binary.with_name("redpoint-viewer.json").exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows staging uses AutomationTool.bat")
+def test_prebuilt_game_rejects_mismatch_and_restores_uat_environment(tmp_path):
+    shell = shutil.which("pwsh.exe") or "powershell.exe"
+    script = tmp_path/"scripts"/"Stage-WorkspaceViewer.ps1"
+    script.parent.mkdir()
+    shutil.copyfile(Path(__file__).resolve().parents[1]/"scripts"/script.name, script)
+    project = tmp_path/".runtime"/"viewer"
+    binaries = project/"Binaries"/"Win64"
+    binaries.mkdir(parents=True)
+    descriptor = project/"UEReferenceApp.uproject"
+    descriptor.write_text("{}")
+    (project/"redpoint-viewer.json").write_text(json.dumps(
+        {"workspace_tile_budget": 1, "workspace_reply_retry": 1}))
+    (project/"Source").mkdir()
+    plugin = project/"Plugins"/"Example"/"Source"
+    plugin.mkdir(parents=True)
+    (project/LAUNCHER).write_bytes(b"fixture")
+    engine = tmp_path/"UE"
+    build = engine/"Engine"/"Build"
+    (build/"BatchFiles").mkdir(parents=True)
+    # Stop at the UAT boundary. No SDK or Unreal assets are required.
+    (build/"BatchFiles"/"RunUAT.bat").write_text(
+        "@echo off\necho STUB %uebp_EngineSavedFolder% %*\nexit /b 42\n")
+    version = dict(MajorVersion=5, MinorVersion=9, PatchVersion=0, Changelist=17)
+    (build/"Build.version").write_text(json.dumps(version))
+    receipt = dict(TargetName="UEReferenceApp", Platform="Win64", TargetType="Game",
+                   Configuration="Development", Project="../../UEReferenceApp.uproject",
+                   Launch="$(ProjectDir)/Binaries/Win64/UEReferenceApp.exe", Version=version)
+    binary = binaries/"UEReferenceApp.exe"
+    binary.write_bytes(b"fixture")
+
+    def run(**fields):
+        (binaries/"UEReferenceApp.target").write_text(json.dumps({**receipt, **fields}))
+        ps = ("$env:uebp_EngineSavedFolder='original'; try { & $env:TEST_SCRIPT "
+              "-Project $env:TEST_DESCRIPTOR -Engine $env:TEST_ENGINE -PrebuiltGame } "
+              "catch { Write-Output $_.Exception.Message }; "
+              "if ($env:uebp_EngineSavedFolder -ne 'original') { exit 98 }")
+        result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", ps],
+                                env=dict(os.environ, TEST_SCRIPT=str(script), TEST_ENGINE=str(engine),
+                                         TEST_DESCRIPTOR=str(descriptor)), timeout=30, check=True,
+                                text=True, capture_output=True)
+        return result.stdout
+
+    assert "matching build receipt" in run(Configuration="Shipping")
+    assert "different build versions" in run(Version=dict(version, Changelist=20))
+    output = run()
+    assert "STUB " in output and "-skipbuild" in output and "-SkipZenStore" in output
+    assert "Cook or stage failed" in output and "STUB original" not in output
+    (plugin/"plugin.cpp").write_bytes(b"// newer source")
+    os.utime(binary, (1_600_000_000, 1_600_000_000))
+    assert "Rebuild the game" in run()
