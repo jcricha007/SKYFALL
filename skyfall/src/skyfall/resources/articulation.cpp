@@ -80,7 +80,7 @@ void AOxcartPlane::AnimateSkyfallParts()
     {
         const int32 Ch=SkyfallChannels[I];
         const double Value=Ch==1?Phase.Y:Ch==2?Phase.Z:Ch==6?SkyfallGear:
-            (Ch>=3 && Ch<=5)?FMath::Clamp(double(Pkt[Ch+5]),-1.,1.):0.;
+            (Ch>=3 && Ch<=5)?FMath::Clamp(RenderedControls[Ch-3],-1.,1.):0.;
         SkyfallParts[I]->SetRelativeRotation(FQuat(SkyfallAxes[I],FMath::DegreesToRadians(Value*SkyfallScales[I])));
     }
 }

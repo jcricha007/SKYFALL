@@ -26,6 +26,8 @@ def capture(command, directory):
                      f"-tracefile={directory/'workspace.utrace'}", "-statnamedevents"])
     if os.getenv("SKYFALL_BENCH_ORBIT") == "1":
         args.append("-SkyfallOrbit")
+    if os.getenv("SKYFALL_BENCH_FLAT") == "1":
+        args.append("-SkyfallFlat")
     size = viewport()
     if size:
         args = [arg for arg in args if not arg.lower().startswith(("-resx=", "-resy="))]

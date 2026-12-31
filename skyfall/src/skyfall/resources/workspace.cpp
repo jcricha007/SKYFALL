@@ -66,6 +66,7 @@ void AOxcartPlane::PollWorkspace()
     }
     const FBox Bounds = Body->Bounds.GetBox();
     WorkspaceDistance = Ok && Show ? FMath::Clamp(Bounds.GetExtent().Size() * 2.5, 60., 30000.) : 300.;
+    if (Ok && Show) WorkspaceDistance = FMath::Max(WorkspaceDistance, ChaseClearance*1.4);
     const double Height = Ok && Show ? FMath::Max(5., GetActorLocation().Z - Bounds.Min.Z + 5.) : 20.;
     // The dry-fit reference is only valid for the pinned Vulcan exterior and CG.
     // Other fixed wings float clear of the rails pending a matching fit reference.
