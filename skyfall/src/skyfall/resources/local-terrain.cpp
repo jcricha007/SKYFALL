@@ -4,11 +4,17 @@ void AOxcartPlane::StreamLocalTerrain()
 {
     if (!bSkyfallWorkspace || !Ground || bFlatLocal) return;
     TRACE_CPUPROFILER_EVENT_SCOPE(SkyfallTerrain);
+    const double BeginSlice = FPlatformTime::Seconds();
     constexpr int32 Radius = 4, Side = 2*Radius+1;
     constexpr int32 Span = 1280, Half = Span/2;
     const FVector Position = (GetActorLocation()-HomeCm)*.01;
     const int32 X0 = FMath::FloorToInt((Position.X+Half)/Span);
     const int32 Y0 = FMath::FloorToInt((Position.Y+Half)/Span);
+    auto& Job = TileBuild;
+    const FIntPoint Center(X0,Y0);
+    if (Job.Settled && Job.Center == Center) return;
+    Job.Center = Center;
+    Job.Settled = false;
     if (LocalTiles.IsEmpty())
     {
         LocalTiles.SetNumZeroed(Side*Side);
@@ -29,18 +35,42 @@ void AOxcartPlane::StreamLocalTerrain()
         const float West = Tx*Span-Half, South = Ty*Span-Half;
         const int32 Cells = Span/Step;
         const int32 Width = Cells+1;
-        TArray<FVector> Points, Normals;
-        TArray<FColor> Colors;
-        TArray<int32> Indices;
-        Points.Reserve(Width*Width);
-        Normals.Reserve(Width*Width);
-        Colors.Reserve(Width*Width);
-        Indices.Reserve(6*Cells*Cells);
-        for (int32 I=0; I<Width; ++I)
+        auto& Points = Job.Points;
+        auto& Normals = Job.Normals;
+        auto& Colors = Job.Colors;
+        auto& Indices = Job.Indices;
+        if (Job.Key != Key)
+        {
+            if (Job.Row > 0) ++Job.Discarded;
+            Job.Key = Key;
+            Job.Row = 0;
+            Points.Reset(Width*Width);
+            Normals.Reset(Width*Width);
+            Colors.Reset(Width*Width);
+            if (Job.Topology != Width)
+            {
+                Job.Topology = 0;
+                Indices.Reset(6*Cells*Cells);
+            }
+            if (Step == 20) Job.Heights.SetNumUninitialized((Width+2)*(Width+2));
+        }
+        // Cache a one-sample halo so fine-grid central differences retain
+        // exactly the same 20 m stencil as the coarse boundary normals.
+        const int32 Pitch = Width+2;
+        const int32 End = FMath::Min(Width, Job.Row + (Step == 20 ? 12 : Width));
+        if (Step == 20)
+        {
+            for (int32 I=Job.Row == 0 ? -1 : Job.Row+1; I<=End; ++I)
+            for (int32 J=-1; J<=Width; ++J)
+                Job.Heights[(I+1)*Pitch+J+1] = TerrainH(West+I*Step,South+J*Step);
+        }
+        ++Job.Slices;
+        for (int32 I=Job.Row; I<End; ++I)
         for (int32 J=0; J<Width; ++J)
         {
             const float X=West+I*Step, Y=South+J*Step;
-            float H = TerrainH(X,Y);
+            const int32 Index = (I+1)*Pitch+J+1;
+            float H = Step == 20 ? Job.Heights[Index] : TerrainH(X,Y);
             if (Step==20 && (I==0 || I==Cells) && J%4)
             {
                 const float Base=Y-(J%4)*Step;
@@ -51,19 +81,27 @@ void AOxcartPlane::StreamLocalTerrain()
                 const float Base=X-(I%4)*Step;
                 H=FMath::Lerp(TerrainH(Base,Y),TerrainH(Base+80.f,Y),float(I%4)*.25f);
             }
-            const float Hx = (TerrainH(X+20.f,Y)-TerrainH(X-20.f,Y))*.025f;
-            const float Hy = (TerrainH(X,Y+20.f)-TerrainH(X,Y-20.f))*.025f;
+            const float Hx = (Step == 20 ? Job.Heights[Index+Pitch]-Job.Heights[Index-Pitch]
+                                           : TerrainH(X+20.f,Y)-TerrainH(X-20.f,Y))*.025f;
+            const float Hy = (Step == 20 ? Job.Heights[Index+1]-Job.Heights[Index-1]
+                                           : TerrainH(X,Y+20.f)-TerrainH(X,Y-20.f))*.025f;
             const FVector Normal=FVector(-Hx,-Hy,1.).GetSafeNormal();
             const float Shade = .60f+.40f*FMath::Max(0.f,float(Normal.Z*.82+Normal.X*.45-Normal.Y*.35));
             Points.Add(FVector(I*Step,J*Step,H)*100.);
             Normals.Add(Normal);
             Colors.Add((TerrainColor(X,Y,H,FMath::Sqrt(Hx*Hx+Hy*Hy))*Shade).ToFColor(true));
-            if (I<Cells && J<Cells)
+            if (Job.Topology!=Width && I<Cells && J<Cells)
             {
                 const int32 B=I*Width+J;
                 Indices.Append({B,B+1,B+Width+1,B,B+Width+1,B+Width});
             }
         }
+        Job.Row = End;
+        const double Submit = FPlatformTime::Seconds();
+        Job.WorstSlice = FMath::Max(Job.WorstSlice, Submit - BeginSlice);
+        if (End < Width) return;
+        Job.Topology = Width;
+        TRACE_CPUPROFILER_EVENT_SCOPE(SkyfallSubmitTile);
         if (!LocalTiles[Slot])
         {
             auto* NewTile=NewObject<UProceduralMeshComponent>(this);
@@ -79,6 +117,11 @@ void AOxcartPlane::StreamLocalTerrain()
         Tile->SetWorldLocation(HomeCm + FVector(West*100.,South*100.,.3));
         Tile->CreateMeshSection(0,Points,Indices,Normals,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
         LocalKeys[Slot]=Key;
+        ++Job.Published;
+        Job.WorstSubmit = FMath::Max(Job.WorstSubmit,FPlatformTime::Seconds()-Submit);
+        Job.Row = 0;
+        Job.Key = FIntVector(0,0,-1);
         return;
     }
+    Job.Settled = true;
 }

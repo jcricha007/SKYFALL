@@ -39,3 +39,31 @@ def test_shadow_trial_preserves_resolution_and_does_not_change_defaults(tmp_path
     assert "r.ShadowQuality 0" in args[1] and "r.ScreenPercentage 100" in args[1]
     monkeypatch.delenv("SKYFALL_BENCH_NO_SHADOWS")
     assert "ShadowQuality" not in " ".join(capture(command, tmp_path))
+
+
+def test_route_counters_prove_actual_terrain_work(tmp_path):
+    import json
+    from types import SimpleNamespace
+    from skyfall.profile_capture import record_run
+
+    args = SimpleNamespace(size="1440p", orbit=True, trace=False, flat=False, no_shadows=False,
+                           route_rate=12, leg=600, swaps=0, cooked=None)
+    path = tmp_path/"viewer-frames.csv.terrain"
+    with pytest.raises(ValueError, match="counters"):
+        record_run(tmp_path, 19, args)
+    terrain = dict(pid=19, flat=False, published=100, slices=245, discarded=0,
+                   max_slice_ms=2, max_submit_ms=3, max_poll_ms=145, reply_retries=0)
+    path.write_text(json.dumps(terrain))
+    record_run(tmp_path, 19, args)
+    assert json.loads((tmp_path/"benchmark.json").read_bytes())["terrain"] == terrain
+    with pytest.raises(ValueError, match="counters"):
+        record_run(tmp_path, 20, args)
+    path.write_text(json.dumps(dict(terrain, published=81)))
+    with pytest.raises(ValueError, match="initial grid"):
+        record_run(tmp_path, 19, args)
+    args.flat = True
+    path.write_text(json.dumps(dict(terrain, flat=True)))
+    with pytest.raises(ValueError, match="Flat comparison"):
+        record_run(tmp_path, 19, args)
+    path.write_text(json.dumps(dict(terrain, flat=True, published=0, slices=0)))
+    record_run(tmp_path, 19, args)

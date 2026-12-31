@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import math
 import os
 from pathlib import Path
@@ -74,3 +75,32 @@ def presented(path, pid, chain):
                 max_ms=values[-1], over_budget=sum(ms>33.34 for ms in values),
                 intervals_in_target=p95<=18 and p99<=33.34,
                 scope="Displayed intervals only. Verify terminal poses and viewport separately.")
+
+
+def record_run(directory, pid, args):
+    """Retain actual terrain work separately from requested benchmark flags."""
+    path = directory/"viewer-frames.csv.terrain"
+    try:
+        counters = json.loads(path.read_bytes()) if path.is_file() else None
+        metadata = dict(schema_version=1, pid=pid, size=args.size, orbit=args.orbit,
+                        trace=args.trace, flat=args.flat, no_shadows=args.no_shadows,
+                        rate=args.route_rate, leg_s=args.leg if args.route_rate else None,
+                        swaps=args.swaps, viewer="game" if args.cooked else "editor",
+                        terrain=counters)
+        (directory/"benchmark.json").write_text(json.dumps(metadata, allow_nan=False, indent=2),
+                                                 encoding="ascii")
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise ValueError("Cannot preserve benchmark settings and terrain counters.") from exc
+    if counters is None and not args.route_rate:
+        return  # Older viewers still support ordinary aircraft checks.
+    if (not isinstance(counters, dict) or counters.get("pid") != pid or counters.get("flat") is not args.flat
+            or any(type(counters.get(k)) is not int or counters[k] < 0
+                   for k in ("published", "slices", "discarded", "reply_retries"))
+            or any(type(counters.get(k)) not in (int, float) or not math.isfinite(counters[k]) or counters[k] < 0
+                   for k in ("max_slice_ms", "max_submit_ms", "max_poll_ms"))):
+        raise ValueError("Missing or mismatched native terrain counters. Rebuild the workspace viewer.")
+    if args.flat:
+        if counters["slices"] or counters["published"]:
+            raise ValueError("Flat comparison generated terrain.")
+    elif args.route_rate and (counters["published"] <= 81 or counters["slices"] < counters["published"]):
+        raise ValueError("The route did not page terrain beyond the initial grid.")
