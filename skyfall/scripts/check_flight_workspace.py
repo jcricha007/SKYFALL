@@ -55,9 +55,13 @@ def main():
     parser.add_argument("--no-shadows", action="store_true", help="Isolate shadow cost in this run only.")
     parser.add_argument("--orbit", action="store_true", help="Move the camera on the rendered clock.")
     parser.add_argument("--flat", action="store_true", help="Compare the flat local ground fallback.")
+    parser.add_argument("--leg", type=int, default=600,
+                        help="Seconds in each leg at 50 m/s. Use 600 for full coverage.")
     parser.add_argument("--route-rate", type=int, choices=range(1,21),
                         help="After Vulcan, run a synthetic 30 km out and back at this clock multiplier.")
     args = parser.parse_args()
+    if not 20 <= args.leg <= 600 or (args.leg != 600 and not args.route_rate):
+        parser.error("Use a leg of 20 to 600 seconds with --route-rate.")
     if args.route_rate and (args.sitl or not args.run):
         parser.error("The visual route requires --run without --sitl.")
     os.environ["SKYFALL_BENCH_NO_SHADOWS"] = str(int(args.no_shadows))
@@ -205,7 +209,7 @@ def main():
         if args.route_rate and not failures:
             from skyfall.viewer_route import excursion
             try:
-                bounds = excursion(desk.viewer, window.update, args.route_rate)
+                bounds = excursion(desk.viewer, window.update, args.route_rate, args.leg)
                 intervals.append(("Visual out and back", desk.viewer.generation, list(bounds), None))
                 print("Route complete", args.route_rate, bounds, flush=True)
             except (OSError, RuntimeError, ValueError, TypeError) as exc:
@@ -233,8 +237,9 @@ def main():
     if len(intervals) != len(profiles) + 2*int(args.replay) + int(bool(args.route_rate)):
         failures.append("Missing flight or replay")
     result = audit(desk.viewer.directory, pid, shutdown, intervals, failures + errors)
-    from skyfall.profile_capture import verify_capture
+    from skyfall.profile_capture import verify_capture, record_run
     try:
+        record_run(desk.viewer.directory, pid, args)
         verify_capture(desk.viewer.directory, result["intervals"])
     except ValueError as exc:
         result["failures"].append(str(exc))
