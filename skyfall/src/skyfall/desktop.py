@@ -9,7 +9,7 @@ import threading
 import time
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
-from .plotting import CanvasLayer, DesktopStats, envelope
+from .plotting import CanvasLayer, DesktopStats, NumericHistory, envelope
 from .branding import ACCENT, SKY, GROUND, GRID
 from .cli import run_path
 from .inspection import inspect_run
@@ -44,6 +44,7 @@ class Workbench:
         self.pending_poses = deque(maxlen=HISTORY_LIMIT)
         self.display_pose = None
         self.stats = DesktopStats()
+        self.track_data, self.chart_data = NumericHistory(), NumericHistory()
         self.track = []
         self.samples = []
         self.stop = threading.Event()
@@ -952,7 +953,7 @@ class Workbench:
         for y in range(0,mh,50): track.put((9, y), "line", 0,y,mw,y,fill=GRID)
         track.put(10, "text", 16,18,text="GROUND TRACK  /  NORTH ↑",anchor="w",fill=MUTED)
         if self.track:
-            xy = envelope(self.track, mw, (0,1))
+            xy = envelope(self.track_data.update(self.track), mw, (0,1))
             extent=max(100,abs(xy).max())*1.2
             scale=min(mw,mh)*.42/extent
             coords = (xy * (scale, -scale) + (mw/2, mh/2)).ravel().tolist()
@@ -962,7 +963,7 @@ class Workbench:
         cw,ch=max(200,self.chart.winfo_width()),max(120,self.chart.winfo_height())
         chart.put(14, "text", 16,18,text="TIME HISTORY  /  HEIGHT/HOME (m) · AIRSPEED (m/s) — independent scales",anchor="w",fill=MUTED)
         if len(self.samples) >= 2:
-            series = envelope(self.samples, cw-100, (1,2))
+            series = envelope(self.chart_data.update(self.samples), cw-100, (1,2))
             t0,t1 = series[0,0],series[-1,0]
             x = 55+(series[:,0]-t0)/max(.01,t1-t0)*(cw-100)
         for idx,color,label in [(1,ACCENT,"HOME"),(2,TEXT,"V")]:

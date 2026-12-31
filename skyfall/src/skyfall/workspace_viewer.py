@@ -45,6 +45,11 @@ def launch_paths(profile, directory):
         command = [str(exe), *(arg for arg in command[2:] if arg.lower() != "-game")]
     from .viewer_metrics import viewer_manifest
     capability = viewer_manifest(command)
+    if not cooked:
+        # Workspace rendering uses the C++ module and loopback poses only.
+        # Leave the user's interactive editor and external Python untouched.
+        command.extend(("-DisablePython",
+                        "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False"))
     if cooked and json.loads(capability.read_bytes()).get("cooked_workspace") != 1:
         raise ValueError("Missing staged viewer manifest.")
     return command, capability

@@ -26,6 +26,38 @@ def envelope(rows, width, columns):
     return data[np.unique(np.concatenate(where))]
 
 
+class NumericHistory:
+    """Reuse a contiguous prefix across appends and rolling history eviction."""
+    def __init__(self):
+        self.rows = []
+        self.data = None
+
+    def update(self, rows):
+        import numpy as np
+        if self.rows == rows:
+            return self.data
+        count = 0
+        start = 0
+        if self.rows and rows:
+            try:
+                start = self.rows.index(rows[0])
+                size = min(len(self.rows)-start, len(rows))
+                if self.rows[start:start+size] == rows[:size]:
+                    count = size
+            except ValueError:
+                pass
+        if not count:
+            self.data = np.array(list(zip(*rows)), dtype=float).T.copy()
+        else:
+            data = np.empty((len(rows), len(rows[0])))
+            data[:count] = self.data[start:start+count]
+            if len(rows)>count:
+                data[count:] = rows[count:]
+            self.data = data
+        self.rows = list(rows)
+        return self.data
+
+
 class CanvasLayer:
     def __init__(self, canvas):
         self.canvas = canvas
@@ -36,13 +68,14 @@ class CanvasLayer:
         self.used.add(tag)
         last = self.items.get(tag)
         if last:
-            item, previous = last
-            self.canvas.coords(item, *points)
+            item, previous, old_points = last
+            if old_points != points:
+                self.canvas.coords(item, *points)
             if style != previous:
                 self.canvas.itemconfigure(item, **style)
         else:
             item = getattr(self.canvas, "create_"+shape)(*points, **style)
-        self.items[tag] = item, style
+        self.items[tag] = item, style, points
 
     def finish(self):
         for tag in self.items.keys()-self.used:
