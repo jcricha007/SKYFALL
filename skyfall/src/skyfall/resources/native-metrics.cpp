@@ -1,5 +1,6 @@
 void AOxcartPlane::FlushRedpointMetrics()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(SkyfallWriteFrames);
     FlushSampleClock();
     if (RedpointMetricsPath.IsEmpty() || RedpointMetricsBuffer.IsEmpty()) return;
     if (!FFileHelper::SaveStringToFile(RedpointMetricsBuffer, *RedpointMetricsPath,

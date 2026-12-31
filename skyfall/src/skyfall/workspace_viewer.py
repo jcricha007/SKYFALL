@@ -77,7 +77,8 @@ def viewer_command(profile, directory, port):
                     "-ResY=650", "-NoSplash", "-NoSound", "-NoLoadingScreen",
                     "-NoAutoSDK", "-NoXGE", "-NoUBA", "-NoShaderWorker", "-unattended", "-ini:Engine:[/Script/Engine.UserInterfaceSettings]:bAllowHighDpiWhenUnattended=True",
                     "-NoScreenMessages", "-NoLiveCoding"))
-    return prepare_command(instrument(command, directory), directory)
+    from .profile_capture import capture
+    return prepare_command(instrument(capture(command, directory), directory), directory)
 
 
 def request_mesh(directory, generation, selection, parts=None):

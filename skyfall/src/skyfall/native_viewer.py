@@ -64,6 +64,8 @@ def install_overlay(project):
             text = replace_once(text, "TObjectPtr<UStaticMeshComponent> Ramp;",
                                 "TObjectPtr<UProceduralMeshComponent> Launcher;")
             text = replace_once(text, "\t// ---- read by the HUD", """    void PollWorkspace();
+    bool bProfileOrbit = false;
+    TArray<uint8> PoseDatagram;
     // Actor-local storage is invalidated when this viewer build exits.
     struct FDecodedPlane
     {
@@ -147,10 +149,18 @@ def install_overlay(project):
             text += '\n' + (PACKAGE / 'resources/workspace.cpp').read_text(encoding='utf-8')
             text = replace_once(text, '\tSuper::BeginPlay();', '''\tSuper::BeginPlay();
 \tbSkyfallWorkspace = FParse::Param(FCommandLine::Get(), TEXT("SkyfallWorkspace"));
-\tbRedpointHudVisible = !bSkyfallWorkspace;''')
+\tbProfileOrbit = bSkyfallWorkspace && FParse::Param(FCommandLine::Get(), TEXT("SkyfallOrbit"));
+    bRedpointHudVisible = !bSkyfallWorkspace;''')
             text = replace_once(text, 'if (!BuildMeshFromStl())', 'if (!bSkyfallWorkspace && !BuildMeshFromStl())')
             text = replace_once(text, '\tSuper::Tick(Dt);', '\tSuper::Tick(Dt);\n\tPollWorkspace();')
             text = replace_once(text, 'const float D = Dist[CamMode] * ScaleF;', '''const float D = Dist[CamMode] * ScaleF * (bSkyfallWorkspace ? float(WorkspaceDistance / 300.) : 1.f);
+    if (bProfileOrbit && RedpointRenderedTime >= 0.)
+    {
+        const double Angle = 0.5 * RedpointRenderedTime;
+        const FVector Eye = P + WorkspaceDistance * FVector(FMath::Cos(Angle), FMath::Sin(Angle), .32);
+        Cam->SetWorldLocationAndRotation(Eye, (P-Eye).Rotation());
+        return;
+    }
 \tif (bSkyfallWorkspace && !bEverLive && CamMode == 0)
 \t{
 \t\tconst FVector Center = Launcher->IsVisible() ? P + FVector(0., 85., 0.) : P;
@@ -219,6 +229,12 @@ def install_overlay(project):
             text = text.replace(" * 0.01f", "")
             text = replace_once(text, "\tSendControls();\n", "")
             text = replace_once(text, "\telse if (bAcrobatics && !bEverLive) TickDemo(Dt);   // scripted demo only before the sim has ever connected; afterwards hold the last pose", "\t// No synthetic fallback: hold position while waiting or after telemetry stops.")
+            text = replace_once(text, 'TArray<uint8> Buf; Buf.SetNumUninitialized(FMath::Min<uint32>(Size, 65507u));',
+                'TArray<uint8>& Buf = PoseDatagram; Buf.SetNumUninitialized(FMath::Min<uint32>(Size, 65507u), EAllowShrinking::No);')
+            text = replace_once(text, '#include "OxcartPlane.h"', '#include "OxcartPlane.h"\n#include "ProfilingDebugging/CpuProfilerTrace.h"')
+            text = replace_once(text, 'if (!Sock) return false;', 'TRACE_CPUPROFILER_EVENT_SCOPE(SkyfallReceive);\n    if (!Sock) return false;')
+            text = replace_once(text, 'if (Buffer.Num() > 120) Buffer.RemoveAt(0, Buffer.Num() - 120);',
+                'if (Buffer.Num() > 120) Buffer.RemoveAt(0, Buffer.Num() - 120, EAllowShrinking::No);')
             text = replace_once(text, '|| Read < 52) continue;', '''|| Read <= 0) continue;
         if (bSkyfallWorkspace && Read == 20 && !FMemory::Memcmp(Buf.GetData(), "SFR1", 4))
         {

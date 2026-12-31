@@ -95,7 +95,9 @@ class Windows:
         if not self.owns(handle,process):return False
         rect=w.RECT()
         if not self.api.GetClientRect(parent,ctypes.byref(rect)):raise ctypes.WinError(ctypes.get_last_error())
-        if not self.api.SetWindowPos(handle,None,0,0,max(1,rect.right),max(1,rect.bottom),0x0034):
+        from .profile_capture import viewport
+        width, height = viewport() or (max(1,rect.right),max(1,rect.bottom))
+        if not self.api.SetWindowPos(handle,None,0,0,width,height,0x0034):
             raise ctypes.WinError(ctypes.get_last_error()) # NOZORDER | NOACTIVATE | FRAMECHANGED
         return True
 

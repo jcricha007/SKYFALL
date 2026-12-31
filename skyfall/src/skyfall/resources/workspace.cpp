@@ -19,6 +19,7 @@ void AOxcartPlane::PollWorkspace()
     WorkspaceLastTick = Now;
     if (Now < WorkspaceNextCheck) return;
     WorkspaceNextCheck = Now + 0.10;
+    TRACE_CPUPROFILER_EVENT_SCOPE(SkyfallMailbox);
     const FString Request = RedpointMetricsPath + TEXT(".load");
     if (!FPaths::FileExists(Request)) return;
     FString Json;
@@ -29,6 +30,7 @@ void AOxcartPlane::PollWorkspace()
     int32 Id = 0;
     if (!FJsonSerializer::Deserialize(Reader, Data) || !Data.IsValid() ||
         !Data->TryGetNumberField(TEXT("id"), Id) || Id <= WorkspaceGeneration) return;
+    TRACE_CPUPROFILER_EVENT_SCOPE(SkyfallLoadAircraft);
     WorkspaceGeneration = Id;
     WorkspaceWarmFrames = 0;
     PauseEdge = 0;
