@@ -34,6 +34,7 @@ RESOURCES = (
 NOTICES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 HELPERS = (
     "scripts/check_flight_workspace.py",
+    "scripts/check_release_candidate.py",
     "scripts/Stage-WorkspaceViewer.ps1",
     "scripts/check_viewer_series.py",
     "scripts/check_freeflight_timing.py",

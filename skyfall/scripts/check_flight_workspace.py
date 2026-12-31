@@ -43,6 +43,9 @@ def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rotary", type=Path, default=root/".runtime/samples/DF-01-SKYFALL.zip")
+    parser.add_argument("--installed", action="store_true", help="Use the isolated installed SKYFALL wheel.")
+    parser.add_argument("--endurance", action="store_true",
+                        help="Run a 600 s fixed trim and replay with periodic tool and window changes.")
     parser.add_argument("--run", action="store_true", help="Start the desktop and the configured Unreal viewer.")
     parser.add_argument("--sitl", action="store_true", help="Also check disarmed ArduHeli and ArduPlane links.")
     parser.add_argument("--replay", action="store_true",
@@ -79,7 +82,16 @@ def main():
         parser.error("Use --run with --replay.")
     if args.sitl and not args.run:
         parser.error("Use --run with --sitl.")
-    sys.path.insert(0, str(root/"src"))
+    if args.endurance and (not args.run or not args.replay or args.sitl or args.route_rate
+                           or args.size != "embedded"):
+        parser.error("Use --endurance with --run --replay and the embedded viewport.")
+    if args.installed:
+        import skyfall
+        if not sys.flags.isolated or Path(skyfall.__file__).resolve().is_relative_to(root/"src"):
+            parser.error("Use -I with an installed SKYFALL wheel.")
+        os.environ["SKYFALL_RUNTIME_ROOT"] = str(root)
+    else:
+        sys.path.insert(0, str(root/"src"))
     from skyfall.desktop import Workbench
     from skyfall.flight_case import FIXED, ROTARY, TRIM, CHECK, vulcan_aircraft, load_cad
     from skyfall.flight_workspace import available_runtimes
@@ -124,6 +136,33 @@ def main():
                 raise TimeoutError(f"{app.status.get()} / {desk.notice.get()} / {desk.dock.status.get()}")
             time.sleep(.015)
 
+    exercises = []
+
+    def finish_task(duration, phase):
+        if duration != 600 or not args.endurance:
+            wait(lambda:not app.task_active, 125 if phase=="flight" else 90)
+            return
+        started = time.monotonic()
+        switches = 0
+        def complete():
+            nonlocal switches
+            elapsed = time.monotonic()-started
+            if not app.task_active:
+                return True
+            if elapsed >= (switches+1)*30:
+                desk.toggle_tools()
+                window.geometry("1150x760" if switches%2==0 else "1250x790")
+                switches += 1
+            return False
+        wait(complete, duration+150)
+        elapsed = time.monotonic()-started
+        exercises.append(dict(phase=phase, switches=switches, elapsed_s=elapsed))
+        if desk.advanced:
+            desk.toggle_tools()
+        window.geometry("1250x790")
+        require(switches > 0 and (phase != "flight" or elapsed >= 599.),
+                "Endurance run did not cover live UI changes and wall time.")
+
     failures = []
     intervals = []
     pid = None
@@ -152,7 +191,8 @@ def main():
                     require(desk.runtimes["ArduHeli"], "Missing local ArduHeli executable.")
                 desk.use_heli.set(live and kind == ROTARY)
                 desk.planner.set(False)
-                desk.duration.set("30" if live else "10")
+                duration = 30 if live else (600 if args.endurance and kind == FIXED else 10)
+                desk.duration.set(str(duration))
                 desk.make.invoke()
                 wait(lambda: not desk.working)
                 require(desk.built, desk.notice.get())
@@ -168,7 +208,7 @@ def main():
                 print("Viewer", pid, "case", desk.built.digest, flush=True)
                 desk.fly.invoke()
                 require(app.task_active, desk.notice.get())
-                wait(lambda: not app.task_active, 125)
+                finish_task(duration, "flight")
                 desk.panel.poll(False, app.display_pose)
                 print("Recording", desk.run, flush=True)
                 require(app.status.get() == "COMPLETE", app.director_text.get())
@@ -178,7 +218,8 @@ def main():
                 if live:
                     require(desk.panel.seen and report["samples"] > 0, "Missing heartbeat or telemetry.")
                 else:
-                    require(not desk.panel.seen and report["samples"] == 500 and report["sim_time_s"] == 10.,
+                    require(not desk.panel.seen and report["samples"] == duration*50
+                            and report["sim_time_s"] == duration,
                             f"Incomplete physics recording {report}")
                 print("Passed", title, report, flush=True)
                 if args.replay and not live:
@@ -189,7 +230,7 @@ def main():
                     sequence = desk.viewer.sequence
                     desk.replay()
                     require(app.task_active,desk.notice.get())
-                    wait(lambda:not app.task_active,90)
+                    finish_task(duration, "replay")
                     require(app.status.get()=="COMPLETE",app.director_text.get())
                     require(desk.viewer.process.pid==pid and not desk.panel.seen,
                             "Viewer or autopilot ownership changed during replay.")
@@ -228,8 +269,13 @@ def main():
         shutdown = getattr(desk.viewer, "shutdown", {})
         print("Shutdown", shutdown, flush=True)
         if getattr(desk.viewer, "directory", None):
+            desktop = app.stats.report()
+            desktop["exercises"] = exercises
+            if args.endurance and (len(exercises) != 2 or not desktop["hidden_skips"]
+                                   or not desktop["draw_ms"]["n"] or desktop["draw_ms"]["p95"] >= 8):
+                failures.append("Desktop endurance evidence missing or draw budget exceeded")
             (desk.viewer.directory/"desktop-timing.json").write_text(
-                json.dumps(app.stats.report(), indent=2), encoding="ascii")
+                json.dumps(desktop, indent=2), encoding="ascii")
     if not pid or desk.viewer.process.poll() is None:
         print("Cannot verify an absent viewer or read an active writer.")
         return 1
