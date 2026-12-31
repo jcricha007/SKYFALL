@@ -39,7 +39,21 @@ void AOxcartPlane::RecordRedpointFrame(float Dt)
             FPlatformMisc::RequestExit(false);
         }
     }
-    if (RedpointMetricsPath.IsEmpty() || RedpointMetricsCount >= 2000000) return;
+    if (RedpointMetricsPath.IsEmpty()) return;
+    if (RedpointMetricsCount == 1800000)
+    {
+        FFileHelper::SaveStringToFile(TEXT("Restart before the next flight"),
+            *(RedpointMetricsPath + TEXT(".capacity")));
+    }
+    if (RedpointMetricsCount >= 2000000)
+    {
+        // Exit instead of claiming a terminal receipt for an unrecorded tick.
+        UE_LOG(LogTemp, Error, TEXT("SKYFALL: frame capacity reached. Restart the viewer."));
+        FlushRedpointMetrics();
+        RedpointMetricsPath.Reset();
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     int32 Width = 0, Height = 0;
     if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->GetViewportSize(Width, Height);
     const double Age = bEverLive ? FMath::Max(0., double(GetWorld()->GetTimeSeconds()) - LastPacketTime) : -1.;

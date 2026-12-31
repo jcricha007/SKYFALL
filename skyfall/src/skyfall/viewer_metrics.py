@@ -74,20 +74,26 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None,
     if any(type(v) not in (int,float) or not math.isfinite(v) or v<=0 for v in (p95_budget_ms,pose_age_budget_s)):
         raise ValueError('Positive finite viewer budgets required')
     path=Path(path)
-    with path.open('rb') as stream:raw=stream.read(128*1024*1024+1)
-    if len(raw)>128*1024*1024:raise ValueError('Viewer metrics exceed 128 MiB')
     if frame_range is not None:
-        # An acknowledged half-open interval in a shared viewer log. Keep
-        # every frame in the interval, including any delayed final sample.
+        # Bound allocations by this flight rather than the lifetime of the dock.
         first, end = frame_range
         if type(first) is not int or type(end) is not int or not 0 <= first < end <= 2_000_000:
             raise ValueError("Invalid viewport frame interval")
-        rows = raw.splitlines(keepends=True)
-        if len(rows) <= end or not rows[end].endswith(b'\n'):
-            raise ValueError("Incomplete viewport frame interval")
-        raw = rows[0] + b''.join(rows[first+1:end+1])
+        with path.open('rb') as stream:
+            data = bytearray(stream.readline(512))
+            for index in range(end):
+                line = stream.readline(512)
+                if not line.endswith(b'\n'):
+                    raise ValueError("Incomplete viewport frame interval")
+                if index >= first:
+                    data.extend(line)
+                    if len(data) > 128*1024*1024:
+                        raise ValueError('Viewer metrics exceed 128 MiB')
+            raw = data
     else:
         first = 0
+        with path.open('rb') as stream:raw=stream.read(128*1024*1024+1)
+        if len(raw)>128*1024*1024:raise ValueError('Viewer metrics exceed 128 MiB')
     reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig')), strict=True)
     expected=['frame','frame_s','pose_age_s','buffer_lag_s','rendered_t','camera','width','height']
     try:

@@ -200,6 +200,9 @@ def main():
                 break
         shutdown = getattr(desk.viewer, "shutdown", {})
         print("Shutdown", shutdown, flush=True)
+        if getattr(desk.viewer, "directory", None):
+            (desk.viewer.directory/"desktop-timing.json").write_text(
+                json.dumps(app.stats.report(), indent=2), encoding="ascii")
     if not pid or desk.viewer.process.poll() is None:
         print("Cannot verify an absent viewer or read an active writer.")
         return 1

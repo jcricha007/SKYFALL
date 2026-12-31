@@ -191,6 +191,8 @@ class FlightWorkspace:
                 return
             self.toggle_freeflight()
         self.advanced = not self.advanced
+        if self.advanced:
+            self.app.schedule_redraw()
         (self.setup if self.advanced else self.tools).pack_forget()
         (self.tools if self.advanced else self.setup).pack(fill="both", expand=True)
         self.page_button.configure(text="Flight setup" if self.advanced else "Advanced tools")
@@ -335,14 +337,17 @@ class FlightWorkspace:
         if self.auto_samples and load_default:
             self.sample(automatic=True)
 
-    def install(self, draft, *, linked=None):
-        selection = draft.selection()
-        rows = draft.rows()
+    @staticmethod
+    def review(draft):
+        return draft, draft.selection(), draft.rows(), available_runtimes()
+
+    def install(self, draft, *, linked=None, reviewed=None):
+        _, selection, rows, runtimes = reviewed if reviewed is not None else self.review(draft)
         # Keep the mesh first and collect the actionable input gaps directly beneath it.
         rows[1:] = sorted(rows[1:], key=lambda row: {"Missing": 0, "Fallback": 1}.get(row.state, 2))
         self.draft = draft
         self.last_link = linked
-        self.runtimes = available_runtimes()
+        self.runtimes = runtimes
         self.control_state = None
         self.kind.set(draft.kind)
         self.accept.set(False)
@@ -408,12 +413,19 @@ class FlightWorkspace:
 
     def load(self, path):
         kind, previous = self.kind.get(), self.draft
+        revision = self.link_revision()
         def read_aircraft():
             result = load_cad(path, kind)
             if previous.helix and previous.mesh is None and result.mesh and result.helix is None:
                 result = result.with_helix(previous.helix)
-            return result
-        self.submit("Reading CAD and checking revisions…", read_aircraft, self.install)
+            return self.review(result)
+        def install_if_current(review):
+            if (self.draft is not previous or self.kind.get() != kind
+                    or self.link_revision() != revision or self.closing):
+                self.notice.set("Aircraft changed during import. Select the file again.")
+                return
+            self.install(review[0], reviewed=review)
+        self.submit("Reading CAD and checking revisions…", read_aircraft, install_if_current)
 
     def sample(self, *, automatic=False):
         from .sitl_link import project_root
@@ -432,18 +444,19 @@ class FlightWorkspace:
             linked = self.last_link
             def read_inputs():
                 try:
-                    return draft.with_input(path)
+                    return self.review(draft.with_input(path))
                 except MassChoiceRequired as choice:
                     return choice
             def checked(result):
                 if isinstance(result, MassChoiceRequired):
                     if messagebox.askyesno("Select mass properties", str(result), parent=self.root):
                         self.submit("Checking structural mapping…",
-                                    lambda:draft.with_input(path, replace_helix_mass=True), checked)
+                                    lambda:self.review(draft.with_input(path, replace_helix_mass=True)), checked)
                     else:
                         self.notice.set("Retained the current HELIX mass properties.")
                 else:
-                    self.install(result, linked=linked)
+                    if self.draft is draft and self.require_current_link():
+                        self.install(result[0], linked=linked, reviewed=result)
             self.submit("Checking source evidence…", read_inputs, checked)
 
     def link_revision(self):
