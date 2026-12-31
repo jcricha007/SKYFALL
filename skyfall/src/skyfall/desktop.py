@@ -9,6 +9,7 @@ import threading
 import time
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
+from .plotting import CanvasLayer, DesktopStats, envelope
 from .branding import ACCENT, SKY, GROUND, GRID
 from .cli import run_path
 from .inspection import inspect_run
@@ -42,6 +43,7 @@ class Workbench:
         self.pose_lock = threading.Lock()
         self.pending_poses = deque(maxlen=HISTORY_LIMIT)
         self.display_pose = None
+        self.stats = DesktopStats()
         self.track = []
         self.samples = []
         self.stop = threading.Event()
@@ -149,6 +151,7 @@ class Workbench:
         self.map.grid(row=3, column=1, sticky="nsew", pady=(6, 0))
         self.chart = tk.Canvas(plots, bg=PANEL, highlightthickness=0, height=160)
         self.chart.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=(10, 0))
+        self.layers = tuple(CanvasLayer(c) for c in (self.attitude,self.map,self.chart))
         for canvas in (self.attitude, self.map, self.chart): canvas.bind("<Configure>", self.schedule_redraw)
         from .scroll_panel import ScrollPanel
         self.flight_controls = ScrollPanel(flight, width=300); self.flight_controls.grid(row=0, column=1, sticky="nsew")
@@ -824,6 +827,7 @@ class Workbench:
             bridge.state.update(geometry=None, phase='blocked', error=error)
 
     def tick(self):
+        self.stats.tick(self.events.qsize())
         self.airframe_link.poll()
         if self.control_active and self.task_active and self.root.focus_get() is self.control_pad:
             keys = self.pressed_keys
@@ -919,50 +923,69 @@ class Workbench:
         self.tick_after = self.root.after(10 if not self.events.empty() else 100, self.tick)
 
     def draw(self,p):
-        for canvas in (self.attitude,self.map,self.chart): canvas.delete("all")
-        w,h=max(100,self.attitude.winfo_width()),max(100,self.attitude.winfo_height())
-        cx,cy=w/2,h/2
-        self.attitude.create_rectangle(0,0,w,h,fill=SKY,outline="",tags="attitude-sky")
         if p:
-            slope=math.tan(max(-1.2,min(1.2,p.roll)))
-            offset=p.pitch*90
-            self.attitude.create_polygon(0,cy+offset-cx*slope,w,cy+offset+cx*slope,w,h,0,h,fill=GROUND,outline="")
-            self.attitude.create_line(0,cy+offset-cx*slope,w,cy+offset+cx*slope,fill=TEXT,width=2)
-            self.attitude.create_text(cx,h-24,text=f"ROLL {math.degrees(p.roll):+.1f}°   PITCH {math.degrees(p.pitch):+.1f}°",fill=TEXT,font=("Consolas",11))
             self.metrics.set(f"SIM {p.t:7.1f} s    AIRSPEED {p.airspeed:6.1f} m/s    HEIGHT/HOME {-p.down:7.1f} m    {PHASES[p.phase]}")
         else:
             self.metrics.set(EMPTY_METRICS)
         for variable, value in zip(self.metric_values, (f"{p.t:.1f} s", f"{p.airspeed:.1f} m/s", f"{-p.down:.1f} m", ("REFERENCE" if self.pose_source == "cayley-reference" else PHASES[p.phase])) if p else ("—", "—", "—", "READY")):
             variable.set(value)
+        if self.current_page != "flight" or (self.workspace and not self.workspace.advanced):
+            self.stats.hidden_skips += 1
+            return
+        started = time.perf_counter()
+        attitude, track, chart = self.layers
+        w,h=max(100,self.attitude.winfo_width()),max(100,self.attitude.winfo_height())
+        cx,cy=w/2,h/2
+        attitude.put(1, "rectangle", 0,0,w,h,fill=SKY,outline="",tags="attitude-sky")
+        if p:
+            slope=math.tan(max(-1.2,min(1.2,p.roll)))
+            offset=p.pitch*90
+            attitude.put(2, "polygon", 0,cy+offset-cx*slope,w,cy+offset+cx*slope,w,h,0,h,fill=GROUND,outline="")
+            attitude.put(3, "line", 0,cy+offset-cx*slope,w,cy+offset+cx*slope,fill=TEXT,width=2)
+            attitude.put(4, "text", cx,h-24,text=f"ROLL {math.degrees(p.roll):+.1f}°   PITCH {math.degrees(p.pitch):+.1f}°",fill=TEXT,font=("Consolas",11))
         marker = (cx-50, cy, cx-15, cy, cx, cy+9, cx+15, cy, cx+50, cy)
-        self.attitude.create_line(*marker, fill=BG, width=7)
-        self.attitude.create_line(*marker, fill=TEXT, width=3)
-        self.attitude.create_text(16,18,text="ATTITUDE / schematic",anchor="w",fill=MUTED)
+        attitude.put(5, "line", *marker, tags="marker", fill=BG, width=7)
+        attitude.put(6, "line", *marker, tags="marker", fill=TEXT, width=3)
+        attitude.put(7, "text", 16,18,text="ATTITUDE / schematic",anchor="w",fill=MUTED)
         mw,mh=max(100,self.map.winfo_width()),max(100,self.map.winfo_height())
-        for x in range(0,mw,50): self.map.create_line(x,0,x,mh,fill=GRID)
-        for y in range(0,mh,50): self.map.create_line(0,y,mw,y,fill=GRID)
-        self.map.create_text(16,18,text="GROUND TRACK  /  NORTH ↑",anchor="w",fill=MUTED)
+        for x in range(0,mw,50): track.put((8, x), "line", x,0,x,mh,fill=GRID)
+        for y in range(0,mh,50): track.put((9, y), "line", 0,y,mw,y,fill=GRID)
+        track.put(10, "text", 16,18,text="GROUND TRACK  /  NORTH ↑",anchor="w",fill=MUTED)
         if self.track:
-            extent=max(100,max(max(abs(e),abs(n)) for e,n in self.track))*1.2
+            xy = envelope(self.track, mw, (0,1))
+            extent=max(100,abs(xy).max())*1.2
             scale=min(mw,mh)*.42/extent
-            coords=[value for e,n in self.track for value in (mw/2+e*scale,mh/2-n*scale)]
-            if len(coords)>2: self.map.create_line(*coords,fill=ACCENT,width=2,tags="ground-track")
-            x,y=coords[-2:]; self.map.create_oval(x-5,y-5,x+5,y+5,fill=TEXT,outline=BG,width=2)
-            self.map.create_text(mw-15,mh-15,text=f"±{extent:.0f} m",anchor="e",fill=MUTED)
+            coords = (xy * (scale, -scale) + (mw/2, mh/2)).ravel().tolist()
+            if len(coords)>2: track.put(11, "line", *coords,fill=ACCENT,width=2,tags="ground-track")
+            x,y=coords[-2:]; track.put(12, "oval", x-5,y-5,x+5,y+5,fill=TEXT,outline=BG,width=2)
+            track.put(13, "text", mw-15,mh-15,text=f"±{extent:.0f} m",anchor="e",fill=MUTED)
         cw,ch=max(200,self.chart.winfo_width()),max(120,self.chart.winfo_height())
-        self.chart.create_text(16,18,text="TIME HISTORY  /  HEIGHT/HOME (m) · AIRSPEED (m/s) — independent scales",anchor="w",fill=MUTED)
+        chart.put(14, "text", 16,18,text="TIME HISTORY  /  HEIGHT/HOME (m) · AIRSPEED (m/s) — independent scales",anchor="w",fill=MUTED)
+        if len(self.samples) >= 2:
+            series = envelope(self.samples, cw-100, (1,2))
+            t0,t1 = series[0,0],series[-1,0]
+            x = 55+(series[:,0]-t0)/max(.01,t1-t0)*(cw-100)
         for idx,color,label in [(1,ACCENT,"HOME"),(2,TEXT,"V")]:
             if len(self.samples)<2: continue
-            low=min(0,min(row[idx] for row in self.samples)); high=max(1,max(row[idx] for row in self.samples))
-            t0,t1=self.samples[0][0],self.samples[-1][0]
-            points=[value for row in self.samples for value in (55+(row[0]-t0)/max(.01,t1-t0)*(cw-100),ch-35-(row[idx]-low)/max(1,high-low)*(ch-80))]
-            self.chart.create_line(*points,fill=color,width=2,dash=(6, 4) if idx == 2 else (),tags="history-series")
-            self.chart.create_line(cw-183,35+idx*20,cw-153,35+idx*20,fill=color,width=2,
+            values = series[:,idx]
+            low, high = min(0,values.min()), max(1,values.max())
+            y = ch-35-(values-low)/max(1,high-low)*(ch-80)
+            points = series[:,:2].copy()
+            points[:,0], points[:,1] = x, y
+            points = points.ravel().tolist()
+            chart.put((15, idx), "line", *points,fill=color,width=2,dash=(6, 4) if idx == 2 else (),tags="history-series")
+            chart.put((16, idx), "line", cw-183,35+idx*20,cw-153,35+idx*20,fill=color,width=2,
                                    dash=(6, 4) if idx == 2 else ())
-            self.chart.create_text(cw-20,35+idx*20,text=f"{label} [{low:.0f}, {high:.0f}]",anchor="e",fill=color)
+            chart.put((17, idx), "text", cw-20,35+idx*20,text=f"{label} [{low:.0f}, {high:.0f}]",anchor="e",fill=color)
         if self.samples:
-            self.chart.create_text(55,ch-15,text=f"{self.samples[0][0]:.1f} s",fill=MUTED)
-            self.chart.create_text(cw-55,ch-15,text=f"{self.samples[-1][0]:.1f} s",fill=MUTED)
+            chart.put(18, "text", 55,ch-15,text=f"{self.samples[0][0]:.1f} s",fill=MUTED)
+            chart.put(19, "text", cw-55,ch-15,text=f"{self.samples[-1][0]:.1f} s",fill=MUTED)
+
+        for layer in self.layers:
+            layer.finish()
+        # The horizon can be introduced after the marker on a previously empty pane.
+        self.attitude.tag_raise("marker")
+        self.stats.draws.append((time.perf_counter()-started)*1000)
 
     def open_engineering(self):
         self.show_page("engineering")

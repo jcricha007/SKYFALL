@@ -145,6 +145,7 @@ class FreeflightPanel(ttk.Frame):
         self.tick()
 
     def hide(self):
+        self.app.stats.last_poll = None
         self.visible = False
         if self.escape:
             self.app.root.unbind("<Escape>", self.escape)
@@ -348,6 +349,7 @@ class FreeflightPanel(ttk.Frame):
         if not self.visible or self.desk.closing:
             return
         try:
+            self.app.stats.poll()
             self.poll()
         except Exception as exc:
             self.pause("Input unavailable")

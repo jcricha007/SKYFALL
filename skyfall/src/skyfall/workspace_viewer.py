@@ -211,6 +211,8 @@ class WorkspaceViewer:
     def sender(self):
         if not self.ready:
             raise RuntimeError("Wait for Unreal to confirm the current aircraft.")
+        if (self.directory/"viewer-frames.csv.capacity").exists():
+            raise RuntimeError("Frame log near capacity. Restart Unreal before starting another flight.")
         channel = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         channel.connect(("127.0.0.1", self.port))
         return channel
@@ -263,7 +265,13 @@ class WorkspaceViewer:
                 reply = directory / "viewer-frames.csv.loaded"
                 frames = directory / "viewer-frames.csv"
                 warmup = None
+                next_capacity_check = 0.
                 while not self.stop.wait(.05):
+                    if time.monotonic() >= next_capacity_check:
+                        next_capacity_check = time.monotonic()+5.
+                        if frames.with_suffix(".csv.capacity").is_file():
+                            self.updates.put("Frame log near capacity. Close and reopen SKYFALL before the next flight.")
+                            next_capacity_check = float("inf")
                     if self.process.poll() is not None:
                         raise RuntimeError("Viewer exited. Select Restart Unreal.")
                     if sent != self.generation:
