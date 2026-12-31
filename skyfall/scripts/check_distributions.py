@@ -12,6 +12,7 @@ RESOURCES = (
     "skyfall/resources/local-terrain.cpp",
     "skyfall/workspace_audit.py",
     "skyfall/viewer_route.py",
+    "skyfall/viewer_package.py",
     "skyfall/pilot_timing.py",
     "skyfall/plotting.py",
     "skyfall/profile_capture.py",

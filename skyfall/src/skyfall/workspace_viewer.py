@@ -50,8 +50,9 @@ def launch_paths(profile, directory):
         # Leave the user's interactive editor and external Python untouched.
         command.extend(("-DisablePython", "-NoDDCCleanup",
                         "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False"))
-    if cooked and json.loads(capability.read_bytes()).get("cooked_workspace") != 1:
-        raise ValueError("Missing staged viewer manifest.")
+    if cooked:
+        from .viewer_package import verify_game
+        verify_game(exe)
     return command, capability
 
 
