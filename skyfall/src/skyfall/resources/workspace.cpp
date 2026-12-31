@@ -1,4 +1,20 @@
 // Session-local mailbox. Geometry is always our sibling file, never a path in a message.
+// A reader can hold the old reply open on Windows. Retain one response
+// until it is published or a newer generation supersedes it.
+void AOxcartPlane::PublishWorkspaceReply()
+{
+    if (PendingWorkspaceReply.IsEmpty()) return;
+    if (FFileHelper::SaveStringToFile(PendingWorkspaceReply, *(RedpointMetricsPath + TEXT(".loaded")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+    {
+        PendingWorkspaceReply.Reset();
+        return;
+    }
+    ++WorkspaceWriteRetries;
+    if (WorkspaceWriteRetries == 1)
+        UE_LOG(LogTemp, Warning, TEXT("SKYFALL: retrying mesh receipt %d"), WorkspaceGeneration);
+}
+
 void AOxcartPlane::PollWorkspace()
 {
     if (!bSkyfallWorkspace || RedpointMetricsPath.IsEmpty()) return;
@@ -20,6 +36,10 @@ void AOxcartPlane::PollWorkspace()
     if (Now < WorkspaceNextCheck) return;
     WorkspaceNextCheck = Now + 0.10;
     TRACE_CPUPROFILER_EVENT_SCOPE(SkyfallMailbox);
+    ++WorkspacePolls;
+    if (WorkspacePollTime > 0.) WorkspaceMaxPollGap = FMath::Max(WorkspaceMaxPollGap, Now - WorkspacePollTime);
+    WorkspacePollTime = Now;
+    PublishWorkspaceReply();
     const FString Request = RedpointMetricsPath + TEXT(".load");
     if (!FPaths::FileExists(Request)) return;
     FString Json;
@@ -31,6 +51,8 @@ void AOxcartPlane::PollWorkspace()
     if (!FJsonSerializer::Deserialize(Reader, Data) || !Data.IsValid() ||
         !Data->TryGetNumberField(TEXT("id"), Id) || Id <= WorkspaceGeneration) return;
     TRACE_CPUPROFILER_EVENT_SCOPE(SkyfallLoadAircraft);
+    UE_LOG(LogTemp, Display, TEXT("SKYFALL: mesh request %d at frame %d, polls %d, longest gap %.2f ms"),
+        Id, RedpointMetricsCount, WorkspacePolls, WorkspaceMaxPollGap * 1000.);
     WorkspaceGeneration = Id;
     WorkspaceWarmFrames = 0;
     PauseEdge = 0;
@@ -76,9 +98,8 @@ void AOxcartPlane::PollWorkspace()
     Rot = FRotator(Fit ? 7.37938 : 0., 90., 0.).Quaternion();
     CamPos = FVector::ZeroVector;
     FwdSmooth = Rot.GetForwardVector();
-    const FString Reply = FString::Printf(TEXT("%d %d"), Id, int32(Ok));
-    FFileHelper::SaveStringToFile(Reply, *(RedpointMetricsPath + TEXT(".loaded")),
-        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    PendingWorkspaceReply = FString::Printf(TEXT("%d %d"), Id, int32(Ok));
+    PublishWorkspaceReply();
 }
 
 // Mark idle only after recording the actual final interpolated sample. Never
