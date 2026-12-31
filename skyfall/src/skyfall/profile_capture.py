@@ -47,6 +47,14 @@ def verify_capture(directory, intervals):
         for item in intervals:
             if item.get("metrics", {}).get("resolutions") != [size]:
                 raise ValueError("Measured viewport does not match the requested benchmark size.")
+    evidence = directory/"benchmark.json"
+    if intervals and evidence.is_file():
+        terrain = json.loads(evidence.read_bytes()).get("terrain") or {}
+        if "first_grid_frame" in terrain and not terrain.get("flat"):
+            start = intervals[0]["frames"][0]
+            ready = terrain["first_grid_frame"]
+            if type(ready) is not int or ready < 0 or start - ready < 24:
+                raise ValueError("Flight began before terrain and 24 stable frames were ready.")
     if os.getenv("SKYFALL_BENCH_TRACE") == "1":
         path = directory/"workspace.utrace"
         if not path.is_file() or path.stat().st_size < 1024:

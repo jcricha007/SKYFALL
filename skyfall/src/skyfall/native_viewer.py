@@ -80,7 +80,7 @@ def install_overlay(project):
         FIntPoint Center = FIntPoint(0,0);
         bool Settled = false;
         int32 Row = 0, Published = 0, Slices = 0, Discarded = 0;
-        int32 Topology = 0;
+        int32 Topology = 0, Reused = 0, FirstGridFrame = -1;
         TArray<FVector> Points, Normals;
         TArray<FColor> Colors;
         TArray<int32> Indices;
@@ -465,7 +465,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_pause': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'workspace_reply_retry': 1, 'workspace_camera': 1, 'workspace_tiles': 1, 'workspace_tile_budget': 1, 'hardhome_fw05': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_pause': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'workspace_reply_retry': 1, 'workspace_camera': 1, 'workspace_tiles': 1, 'workspace_tile_budget': 1, 'workspace_scene_ready': 1, 'hardhome_fw05': 1})+'\n')
 
 
 def install_cesium_overlay(project):

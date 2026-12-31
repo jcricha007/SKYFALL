@@ -23,7 +23,10 @@ void AOxcartPlane::PollWorkspace()
     // Signal the active generation separately from the writer-owned metrics CSV.
     if (WorkspaceGeneration > 0 && WorkspaceWarmFrames >= 0)
     {
-        WorkspaceWarmFrames = (Now - WorkspaceLastTick <= .1) ? WorkspaceWarmFrames + 1 : 0;
+        // The aircraft receipt may arrive while the initial grid is still
+        // being generated. Keep those frames in the startup trace, before Fly.
+        const bool bSceneReady = bFlatLocal || TileBuild.Settled;
+        WorkspaceWarmFrames = (bSceneReady && Now - WorkspaceLastTick <= .1) ? WorkspaceWarmFrames + 1 : 0;
         if (WorkspaceWarmFrames >= 24)
         {
             const FString Ready = FString::FromInt(WorkspaceGeneration);

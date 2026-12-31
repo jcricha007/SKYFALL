@@ -67,3 +67,18 @@ def test_route_counters_prove_actual_terrain_work(tmp_path):
         record_run(tmp_path, 19, args)
     path.write_text(json.dumps(dict(terrain, flat=True, published=0, slices=0)))
     record_run(tmp_path, 19, args)
+
+
+def test_actor_start_follows_settled_terrain_and_stable_frames(tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.setenv("SKYFALL_BENCH_SIZE", "embedded")
+    monkeypatch.delenv("SKYFALL_BENCH_TRACE", raising=False)
+    path = tmp_path/"benchmark.json"
+    path.write_text(json.dumps({"terrain":{"first_grid_frame":126, "flat":False}}))
+    for tick in (38, 126, 149):
+        with pytest.raises(ValueError, match="24 stable"):
+            verify_capture(tmp_path, [{"frames":[tick, 380]}])
+    verify_capture(tmp_path, [{"frames":[150, 410]}])
+    path.write_text(json.dumps({"terrain":{"first_grid_frame":-1, "flat":True}}))
+    verify_capture(tmp_path, [{"frames":[28, 300]}])

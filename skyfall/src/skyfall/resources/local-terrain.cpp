@@ -115,7 +115,17 @@ void AOxcartPlane::StreamLocalTerrain()
         }
         auto* Tile=LocalTiles[Slot].Get();
         Tile->SetWorldLocation(HomeCm + FVector(West*100.,South*100.,.3));
-        Tile->CreateMeshSection(0,Points,Indices,Normals,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
+        // Scrolling the far ring preserves its topology.
+        // Update the existing section without recreating the scene proxy.
+        if (LocalKeys[Slot].Z == Step)
+        {
+            Tile->UpdateMeshSection(0,Points,Normals,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>());
+            ++Job.Reused;
+        }
+        else
+        {
+            Tile->CreateMeshSection(0,Points,Indices,Normals,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
+        }
         LocalKeys[Slot]=Key;
         ++Job.Published;
         Job.WorstSubmit = FMath::Max(Job.WorstSubmit,FPlatformTime::Seconds()-Submit);
@@ -123,5 +133,6 @@ void AOxcartPlane::StreamLocalTerrain()
         Job.Key = FIntVector(0,0,-1);
         return;
     }
+    if (Job.FirstGridFrame < 0) Job.FirstGridFrame = RedpointMetricsCount;
     Job.Settled = true;
 }
