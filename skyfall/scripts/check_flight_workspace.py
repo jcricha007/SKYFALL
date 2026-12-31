@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 from pathlib import Path
 import sys
@@ -72,8 +71,7 @@ def main():
             time.sleep(.015)
 
     failures = []
-    recorded = []
-    replays = []
+    intervals = []
     pid = None
     profiles = [(ROTARY, CLIMB, False), (FIXED, TRIM, False)]
     if args.sitl:
@@ -117,7 +115,8 @@ def main():
                 desk.panel.poll(False, app.display_pose)
                 print("Recording", desk.run, flush=True)
                 require(app.status.get() == "COMPLETE", app.director_text.get())
-                recorded.append(desk.run)
+                workspace = json.loads((desk.run/"workspace.json").read_bytes())
+                intervals.append((title, desk.viewer.generation, workspace["frames"], desk.run))
                 report = json.loads((desk.run/"report.json").read_bytes())
                 if live:
                     require(desk.panel.seen and report["samples"] > 0, "Missing heartbeat or telemetry.")
@@ -128,7 +127,6 @@ def main():
                 if args.replay and not live:
                     from skyfall.visual_identity import sha256
                     folder = desk.run
-                    workspace = json.loads((folder/"workspace.json").read_bytes())
                     before = {k:sha256(folder/k) for k in ("flight-case.json", "workspace.json",
                                                            "poses.jsonl", "report.json", "run.json")}
                     sequence = desk.viewer.sequence
@@ -144,7 +142,7 @@ def main():
                             workspace["frames"][1]<=start<end, "Replay reused prior frames.")
                     require(all(sha256(folder/k)==v for k,v in before.items()),
                             "Replay modified the original recording.")
-                    replays.append((kind,[start,end]))
+                    intervals.append((kind+" replay", gen, [start,end], None))
                     print("Replayed",kind,start,end,flush=True)
             except (OSError, ValueError, RuntimeError) as exc:
                 failures.append((title, str(exc)))
@@ -164,33 +162,21 @@ def main():
                 break
         shutdown = getattr(desk.viewer, "shutdown", {})
         print("Shutdown", shutdown, flush=True)
-    if failures or errors:
+    if not pid or desk.viewer.process.poll() is None:
+        print("Cannot verify an absent viewer or read an active writer.")
         return 1
-    require(shutdown.get("status") == "graceful", "Unreal shutdown was not confirmed.")
-    from skyfall.viewer_metrics import summarize
-    for directory in recorded:
-        workspace = json.loads((directory/"workspace.json").read_bytes())
-        require(workspace.get("frames"), "Rebuild the viewport for per-flight final frame receipts.")
-        metrics = summarize(desk.viewer.directory/"viewer-frames.csv", frame_range=workspace["frames"])
-        (directory/"viewport-timing.json").write_text(json.dumps(metrics, indent=2))
-        print(directory.name, metrics["status"], metrics["frame_ms"], metrics["pose_age_s"])
-        if metrics["status"] != "passed":
-            failures.append((directory.name, metrics["status"]))
-    for name, bounds in replays:
-        metrics = summarize(desk.viewer.directory/"viewer-frames.csv",frame_range=bounds)
-        print("Replay", name, metrics["status"], metrics["frame_ms"], metrics["pose_age_s"])
-        if metrics["status"]!="passed":
-            failures.append((name+" replay",metrics["status"]))
-    require(not failures, f"Frame timing or coverage failed {failures}")
-    with (desk.viewer.directory/"viewer-frames.csv").open() as stream:
-        last = -1
-        completed = 0
-        for frame in csv.DictReader(stream):
-            rendered = float(frame["rendered_t"])
-            if last < 9.9 <= rendered:
-                completed += 1
-            last = rendered
-    require(completed >= 2+len(replays), "Unreal did not render every ten-second profile to completion.")
+    from skyfall.workspace_audit import audit
+    if len(intervals) != len(profiles) + 2*int(args.replay):
+        failures.append("Missing flight or replay")
+    result = audit(desk.viewer.directory, pid, shutdown, intervals, failures + errors)
+    print("Evidence", desk.viewer.directory, flush=True)
+    for item in result["intervals"]:
+        metrics = item.get("metrics", {})
+        print(item["name"], metrics.get("status"), metrics.get("frame_ms"),
+              metrics.get("hitches"), item.get("error"))
+    if result["failures"]:
+        print("Failed", result["failures"])
+        return 1
     print("Verified both aircraft in one Unreal process. Aircraft accuracy remains unvalidated.")
     return 0
 

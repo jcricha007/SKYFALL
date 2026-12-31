@@ -85,6 +85,8 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None)
     expected=['frame','frame_s','pose_age_s','buffer_lag_s','rendered_t','camera','width','height']
     try:
         if reader.fieldnames!=expected:raise ValueError('Unsupported viewer metrics header')
+        worst_frame = None
+        worst_interval = -1.
         frames=[];age=[];lag=[];rendered=[];resolutions=set();cameras=set();count=0;previous_t=-1
         for row in reader:
             if count>=2_000_000 or None in row or any(row[k] is None for k in expected):raise ValueError('Malformed or oversized viewer metrics')
@@ -103,6 +105,10 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None)
                 frame_ms = values['frame_s'] * 1000
                 if not math.isfinite(frame_ms):
                     raise ValueError('Viewer frame milliseconds exceed the finite range')
+                if frame_ms > worst_interval:
+                    worst_frame = dict(frame=first+count-1, rendered_s=values['rendered_t'],
+                                       pose_age_s=values['pose_age_s'], ms=frame_ms)
+                    worst_interval = frame_ms
                 frames.append(frame_ms);age.append(values['pose_age_s'])
                 rendered.append(values['rendered_t'])
                 if values['buffer_lag_s']>=0:lag.append(values['buffer_lag_s'])
@@ -124,7 +130,11 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None)
         frame_ms=f,pose_age_s=a,buffer_lag_s=stats(lag),resolutions=sorted(resolutions),cameras=sorted(cameras),
         pose_age_diagnostics=dict(over_budget_frames=stale, at_final_pose=tail,
                                   before_final_pose=stale-tail, worst_at_rendered_s=worst),
-        rendered_span_s=span,
+        hitches=dict(over_33_34_ms=sum(v > 33.34 for v in frames),
+                     over_50_ms=sum(v > 50 for v in frames),
+                     over_100_ms=sum(v > 100 for v in frames),
+                     investigate=worst_interval > 100, worst=worst_frame),
+        last_rendered_s=previous_t, rendered_span_s=span,
         budgets=dict(p95_frame_ms=p95_budget_ms,max_pose_age_s=pose_age_budget_s,min_active_frames=120,min_rendered_span_s=1.),
         status='inconclusive' if len(frames)<120 or span<1. else 'passed' if f['p95']<=p95_budget_ms and a['max']<=pose_age_budget_s else 'failed',
         scope='Unreal actor tick intervals and receive-buffer age; excludes GPU-present and end-to-end input latency')

@@ -44,7 +44,9 @@ def viewer_command(profile, directory, port):
     cache.mkdir(parents=True, exist_ok=True)
     command.extend(("-SkyfallWorkspace", f"-SkyfallPosePort={port}", "-ResX=1100",
                     "-NoZenAutoLaunch", "-ddc=(InstalledEnginePak,Local)", "-NoAnalytics",
-                    f"-LocalDataCachePath={cache}", "-NoP4", "-ExecCmds=t.MaxFPS 60",
+                    f"-LocalDataCachePath={cache}", "-NoP4",
+                    "-DisablePlugins=ModelContextProtocol,EditorTelemetry,UdpMessaging,TcpMessaging",
+                    "-NoMessaging", "-NoTrace", "-ExecCmds=t.MaxFPS 60,Windows.CPUStatsUpdateRate 0",
                     "-d3d11", "-NoCrashDialog", f"-abslog={directory / 'unreal.log'}",
                     "-ResY=650", "-NoSplash", "-NoSound", "-NoLoadingScreen",
                     "-NoAutoSDK", "-NoXGE", "-NoUBA", "-NoShaderWorker", "-unattended", "-ini:Engine:[/Script/Engine.UserInterfaceSettings]:bAllowHighDpiWhenUnattended=True",
@@ -111,12 +113,17 @@ class WorkspaceViewer:
         self.parts_supported = False
         self.finish_supported = False
         self.sequence = 0
+        self.events = []
+
+    def mark(self, event, **details):
+        self.events.append(dict(event=event, monotonic_ns=time.monotonic_ns(), **details))
 
     def finish(self, channel, last_time):
         if not self.finish_supported:
             return None
         self.sequence += 1
         pair = self.generation, self.sequence
+        self.mark("finish-request", generation=pair[0], sequence=pair[1], target_s=last_time)
         channel.send(struct.pack("<4sIIf", b"SFE1", *pair, last_time))
         path = self.directory / "viewer-frames.csv.finished"
         deadline = time.monotonic() + 2.
@@ -124,6 +131,10 @@ class WorkspaceViewer:
             try:
                 values = tuple(map(int, path.read_text(encoding="ascii").split()))
                 if len(values) == 4 and values[:2] == pair and 0 <= values[2] < values[3]:
+                    with (self.directory / "intervals.jsonl").open("a", encoding="ascii") as out:
+                        print(json.dumps(dict(generation=pair[0], sequence=pair[1],
+                                              frames=values[2:], target_s=last_time)), file=out)
+                    self.mark("finished", generation=pair[0], sequence=pair[1])
                     return values[2:]
             except (OSError, ValueError):
                 pass
@@ -134,6 +145,9 @@ class WorkspaceViewer:
         if self.thread and self.thread.is_alive():
             return
         self.stop.clear()
+        self.events = []
+        self.sequence = 0
+        self.mark("start")
         self.shutdown = {}
         self.process = None
         self.updates = queue.SimpleQueue()
@@ -242,8 +256,40 @@ class WorkspaceViewer:
                     self.updates.put("Unreal Engine   ·   C / 1–4  Camera     H  HUD")
             finally:
                 self.running = False
-                self.shutdown = stop_viewer(self.process, command, directory)
+                self._shutdown(command, directory)
+
+    def _shutdown(self, command, directory):
+        seen = set()
+
+        def observe():
+            if "receipt" not in seen and (directory / "viewer-frames.csv.closed").is_file():
+                self.mark("receipt")
+                seen.add("receipt")
+            if "exit" not in seen and self.process.poll() is not None:
+                self.mark("exit", code=self.process.returncode)
+                seen.add("exit")
+            if "released" not in seen:
+                try:
+                    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                        probe.bind(("127.0.0.1", self.port))
+                except OSError:
+                    return
+                seen.add("released")
+                self.mark("released", port=self.port)
+
+        self.mark("cleanup", pid=self.process.pid)
+        try:
+            self.shutdown = stop_viewer(self.process, command, directory, self.mark, observe=observe)
+            observe()
+            self.shutdown["released"] = "released" in seen
+        finally:
+            self.mark("reaped" if self.process.poll() is not None else "unreaped")
+            (directory / "lifecycle.json").write_text(json.dumps(dict(
+                pid=self.process.pid, events=self.events, shutdown=self.shutdown), indent=2),
+                encoding="utf-8")
 
     def close(self):
+        if not self.stop.is_set():
+            self.mark("close", embedded=getattr(self.dock, "current", None) is not None)
         self.stop.set()
         return self.thread is None or not self.thread.is_alive()
