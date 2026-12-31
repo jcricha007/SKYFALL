@@ -17,19 +17,19 @@ default. Keep CPU-intensive regressions separate from performance runs.
 | --- | --- | --- |
 | 1 · First flight | #29, #33, #36. Retry Windows file contention, track mailbox stalls, finish the terrain grid before Fly and allow 24 stable ticks. | All four normal-shadow 1440p intervals passed once. Keep first-flight timing open because the flat control still starts slowly. |
 | 2 · Terrain | #30, #33. Limit fine tile generation to 12 rows per tick and update equal-resolution sections in place. | Both surfaces passed the 4 km real-time and 60 km accelerated tracks. Repeat the entire 60 km at 1× and inspect seams and camera clearance. |
-| 3 · Standalone viewer | #31, #34, #37. Stage a Win64 Development game, require dynamically loaded assets and verify the archive on launch. | The packaged game completed 1080p flights under load but missed timing and shutdown limits. At 1440p the game missed readiness. Repeat on AC before changing the default. No installer or packaged engine content ships with this stack. |
+| 3 · Standalone viewer | #31, #34, #37. Stage a Win64 Development game, require dynamically loaded assets and verify the archive on launch. | On AC all 12 graphics windows and 20 restart windows passed. Keep the earlier startup and shutdown failures in the record. Compare matched cold and warm starts before changing the default. The game remains a local build. |
 | 4 · Physical pilot | Deferred at the owner's request. | Leave TX16S calibration, channel direction, disconnect and handover checks to a hardware session. |
 | 5 · Phase L | #32, #35, #38, #39. Compare installed sources and viewer identities, record power conditions, checkpoint each result and run native math under Visual Studio. | Keep combined acceptance open for SITL, registered VALINOR, presentation, endurance and independent model validation. |
 
 **Next run order**
 
-1. Connect AC power and confirm GPU clocks and the enforced power limit
-   under load. Compare early game and render thread activity with and
-   without the editor. Retain the cold first-flight failures and run at
-   least five clean restart cycles. Repeat the full 1× terrain comparison and the 600 s
-   desktop flight and replay on the same installed revision.
-2. Run the links and stock EDF groups in a Windows session where Cygwin
-   can initialize. Check both simulated vehicles, Mission Planner,
+1. Keep the AC power and GPU samples with every comparison. Run matched
+   editor and packaged cold and warm starts. Complete the full 1× terrain
+   comparison, the 600 s desktop flight and replay and the display capture.
+   Recheck the five clean restart cycles on the integrated revision.
+2. Both simulated vehicles returned `0xC0000022` on Cygwin startup.
+   Run the links and stock EDF groups in a Windows session where both
+   runtimes can initialize. Check the two vehicles, Mission Planner,
    scheduled Stop, two automatic missions, replay and port release.
 3. Register the tool in a development VALINOR feed, then repeat the HELIX
    handoff, edit during save, freeze, resume, Stop and reopen through the
