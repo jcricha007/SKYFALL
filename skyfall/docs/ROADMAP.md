@@ -2,18 +2,25 @@
 
 ## Standalone build plan · 30 December 2026
 
-**Keep the combined Windows release on hold.** Start with frame
-stalls and shutdown. One run needed a termination request after Unreal
-closed its log. Another passed the existing timing check with a 400 ms
-tick. On the same laptop, the first two viewer starts took about 60 s
-and 202 s to become ready. A 5,000-point chart redraw cost about 42 ms
-even from Flight setup. These are the first performance problems to fix.
+**Keep the combined Windows release on hold.** The implementation stack
+now covers F–K. The release gates below still apply. For measured results,
+repeatable commands and outstanding verification see the
+[viewer performance guide](VIEWER_PERFORMANCE.md). Run integration on
+the exact merged revision before distributing it.
 
-This plan covers [main at #14](https://github.com/jcricha007/SKYFALL/commit/88d7a46a3309f0be870dcf55540e7562ec39eb43)
+| Candidate | Change | Next decision |
+| --- | --- | --- |
+| [F · #22](https://github.com/jcricha007/SKYFALL/pull/22) | Keep each finish interval and trace stop, receipt, exit and port release. Flag ticks over 100 ms separately. | Requalify all 20 windows with the final viewer. Inspect any failed window even when exit passes. |
+| [G · #23](https://github.com/jcricha007/SKYFALL/pull/23) | Acknowledge the last pose before reporting. Rebase after deliberate resume and record both input and native clocks. | Compare physical TX16S samples with the simulated reader and measure display latency separately. |
+| [H · #24](https://github.com/jcricha007/SKYFALL/pull/24) | Trace launch milestones and reuse exact aircraft bytes and transforms in a bounded cache. | Run five isolated cold and warm pairs, then compare staged game and editor. |
+| [I · #25](https://github.com/jcricha007/SKYFALL/pull/25) | Skip hidden plots, reuse canvas items, review imports in the worker and enforce the frame limit. | Check the moving chart timing during the full desktop endurance trial. |
+| [J · #26](https://github.com/jcricha007/SKYFALL/pull/26) | Capture Insights, move the camera and check requested versus observed viewport dimensions. | Collect presented intervals and VRAM separately before selecting a graphics preset. |
+| [K · #27](https://github.com/jcricha007/SKYFALL/pull/27) | Derive camera clearance from the mesh, interpolate controls and stream local terrain. | Inspect visual seams, replay alignment, rotor clearance and weather. Keep contact validation separate. |
+
+The earlier audit compares [main at #14](https://github.com/jcricha007/SKYFALL/commit/88d7a46a3309f0be870dcf55540e7562ec39eb43)
 and the combined [#20 candidate](https://github.com/jcricha007/SKYFALL/commit/2e04109e08b47dda145127025929ac86f33b3a1b).
-The measurements below refer to the candidate. PRs #15–20 were open
-during the audit. Repeat qualification on the exact integrated revision
-before distributing it.
+The original measurements remain the pre-change baseline. The follow-up
+includes rolling chart data, series and pilot probes and packaging checks.
 
 See the [performance audit](PERFORMANCE_AUDIT.md) for measurements,
 code locations, reproduction steps and limits. The [workspace guide](FLIGHT_WORKSPACE.md)
@@ -31,7 +38,7 @@ cover the separate EDF campaign. Earlier plans are retained below as history.
 | E · Studies | #10. Bounded response trials, revision comparisons and residuals. | Keep numerical verification and independent aircraft correlation open. |
 | VALINOR | #12. Standby viewer and portable fixed and rotary snapshots. | Exercise the registered tile, save failure and recovery, host focus, Stop and reopen with the updated tool. Staging alone covers only the bridge. |
 
-### Next PRs in delivery order
+### Acceptance checks in delivery order
 
 The acceptance targets below are proposed engineering goals. Preserve the
 existing evidence requirements, including every active frame, while

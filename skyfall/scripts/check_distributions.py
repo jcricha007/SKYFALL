@@ -9,6 +9,12 @@ import zipfile
 
 RESOURCES = (
     "skyfall/resources/workspace.cpp",
+    "skyfall/resources/local-terrain.cpp",
+    "skyfall/workspace_audit.py",
+    "skyfall/viewer_route.py",
+    "skyfall/pilot_timing.py",
+    "skyfall/plotting.py",
+    "skyfall/profile_capture.py",
     "skyfall/resources/articulation.cpp",
     "skyfall/studies.py",
     "skyfall/flight_assets.py",
@@ -27,6 +33,9 @@ RESOURCES = (
 NOTICES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 HELPERS = (
     "scripts/check_flight_workspace.py",
+    "scripts/Stage-WorkspaceViewer.ps1",
+    "scripts/check_viewer_series.py",
+    "scripts/check_freeflight_timing.py",
     "scripts/flight_study.py",
     "scripts/export_flight_inputs.py",
     "scripts/export_heli_plant.py",
