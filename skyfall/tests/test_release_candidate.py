@@ -17,6 +17,12 @@ def test_matching_terrain_and_shadow_cases():
         detail = terrain[f"{rate}x-streamed"]
         assert terrain[f"{rate}x-flat"] == detail+["--flat"]
         assert detail[-3:] == [str(rate),"--leg","600"]
+    mixed = dict(runner.cases(["terrain"], 40, 600))
+    for mode in ("flat", "streamed"):
+        assert mixed[f"12x-{mode}"] == terrain[f"12x-{mode}"]
+        assert "40" in mixed[f"1x-{mode}"]
+    with pytest.raises(ValueError):
+        list(runner.cases(["terrain"], 40, 601))
     graphics = dict(runner.cases(["graphics"], 600))
     assert graphics["1440p-low-shadows"] == graphics["1440p"] + ["--no-shadows"]
     assert len(list(runner.cases(["cycles"], 600))) == 5
@@ -41,3 +47,22 @@ def test_audit_keeps_independent_cleanup_and_performance_verdicts(tmp_path, fail
     row = runner.read_result(tmp_path, int(failure=="command"), 2 if failure=="partial" else 1)
     assert row["clean"] == (failure not in ("forced", "wrong-pid", "count"))
     assert (row["status"] == "passed") == (failure == "none")
+
+
+def test_staged_comparison_requires_matching_overlay_and_launcher(tmp_path, monkeypatch):
+    from skyfall import viewer_package
+    local = tmp_path/viewer_package.LAUNCHER
+    local.write_bytes(b"asset")
+    caps = {"workspace_scene_ready": 1, "workspace_finish": 1}
+    (tmp_path/"redpoint-viewer.json").write_text(json.dumps(caps))
+    game = {"launcher": {"sha256": runner.digest(local)}}
+    staged = {**caps, "game": game}
+    monkeypatch.setattr(viewer_package, "verify_game", lambda path: staged)
+    assert runner.game_identity("test", tmp_path) == game
+    staged.pop("workspace_finish")
+    with pytest.raises(ValueError, match="capabilities"):
+        runner.game_identity("test", tmp_path)
+    staged.update(caps)
+    local.write_bytes(b"new")
+    with pytest.raises(ValueError, match="launcher"):
+        runner.game_identity("test", tmp_path)
