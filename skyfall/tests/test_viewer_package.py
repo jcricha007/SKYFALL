@@ -4,10 +4,11 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 
 import pytest
 
-from skyfall.viewer_package import LAUNCHER, REQUIRED, finalize, verify_game
+from skyfall.viewer_package import ENGINE_ASSETS, LAUNCHER, MAP, REQUIRED, finalize, verify_game
 
 
 @pytest.fixture
@@ -23,6 +24,9 @@ def archive(tmp_path):
     paks = game/"Content"/"Paks"
     paks.mkdir(parents=True)
     (paks/"game.pak").write_bytes(b"test content")
+    files = tmp_path/"Automation/Logs/FinalCopyWin64_UFSFiles.txt"
+    files.parent.mkdir(parents=True)
+    files.write_text("".join(f'"local source" "{name}"\n' for name in (MAP, *ENGINE_ASSETS)))
     return project, binary, game
 
 
@@ -31,6 +35,7 @@ def test_stage_and_detect_changed_game_files(archive, change):
     project, binary, game = archive
     result = finalize(project, binary)
     assert verify_game(binary) == result
+    assert result["staged_assets"] == [MAP, *ENGINE_ASSETS]
     assert (game/LAUNCHER).read_bytes() == (project/LAUNCHER).read_bytes()
     assert str(project) not in json.dumps(result)
     target = {"launcher":game/LAUNCHER, "binary":binary, "content":game/"Content/Paks/game.pak"}[change]
@@ -63,6 +68,9 @@ def test_prebuilt_game_rejects_mismatch_and_restores_uat_environment(tmp_path):
     script = tmp_path/"scripts"/"Stage-WorkspaceViewer.ps1"
     script.parent.mkdir()
     shutil.copyfile(Path(__file__).resolve().parents[1]/"scripts"/script.name, script)
+    tool = tmp_path/"src/skyfall/viewer_package.py"
+    tool.parent.mkdir(parents=True)
+    shutil.copyfile(Path(__file__).resolve().parents[1]/"src/skyfall/viewer_package.py", tool)
     project = tmp_path/".runtime"/"viewer"
     binaries = project/"Binaries"/"Win64"
     binaries.mkdir(parents=True)
@@ -91,12 +99,12 @@ def test_prebuilt_game_rejects_mismatch_and_restores_uat_environment(tmp_path):
     def run(**fields):
         (binaries/"UEReferenceApp.target").write_text(json.dumps({**receipt, **fields}))
         ps = ("$env:uebp_EngineSavedFolder='original'; try { & $env:TEST_SCRIPT "
-              "-Project $env:TEST_DESCRIPTOR -Engine $env:TEST_ENGINE -PrebuiltGame } "
+              "-Project $env:TEST_DESCRIPTOR -Engine $env:TEST_ENGINE -Python $env:TEST_PYTHON -PrebuiltGame } "
               "catch { Write-Output $_.Exception.Message }; "
               "if ($env:uebp_EngineSavedFolder -ne 'original') { exit 98 }")
         result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", ps],
                                 env=dict(os.environ, TEST_SCRIPT=str(script), TEST_ENGINE=str(engine),
-                                         TEST_DESCRIPTOR=str(descriptor)), timeout=30, check=True,
+                                         TEST_DESCRIPTOR=str(descriptor), TEST_PYTHON=sys.executable), timeout=30, check=True,
                                 text=True, capture_output=True)
         return result.stdout
 
@@ -104,7 +112,20 @@ def test_prebuilt_game_rejects_mismatch_and_restores_uat_environment(tmp_path):
     assert "different build versions" in run(Version=dict(version, Changelist=20))
     output = run()
     assert "STUB " in output and "-skipbuild" in output and "-SkipZenStore" in output
+    assert "/Engine/EngineDebugMaterials/VertexColorMaterial" in output
+    assert "/Engine/BasicShapes/Cone" in output and "/Engine/BasicShapes/Cube" in output
     assert "Cook or stage failed" in output and "STUB original" not in output
     (plugin/"plugin.cpp").write_bytes(b"// newer source")
     os.utime(binary, (1_600_000_000, 1_600_000_000))
     assert "Rebuild the game" in run()
+
+
+@pytest.mark.parametrize("missing", (MAP, *ENGINE_ASSETS))
+def test_archive_requires_exact_runtime_asset_in_stage_destinations(archive, tmp_path, missing):
+    project, binary, _ = archive
+    files = tmp_path/"Automation/Logs/FinalCopyWin64_UFSFiles.txt"
+    files.write_text(files.read_text().replace(
+        f'"local source" "{missing}"', f'"{missing}" "Editor/Widget{missing}"'))
+    with pytest.raises(ValueError, match="Missing runtime asset"):
+        finalize(project, binary)
+    assert not binary.with_name("redpoint-viewer.json").exists()
