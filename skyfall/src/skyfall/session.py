@@ -243,7 +243,7 @@ def request_viewer_stop(proc, command, output):
     return supported, False
 
 
-def stop_viewer(proc, command, output, on_action=None, *, pending=None):
+def stop_viewer(proc, command, output, on_action=None, *, pending=None, observe=None):
     """Reap only the owned viewer. EndPlay and process exit are separate events."""
     from .viewer_metrics import verify_shutdown
     frames = Path(output) / "viewer-frames.csv"
@@ -255,17 +255,31 @@ def stop_viewer(proc, command, output, on_action=None, *, pending=None):
         if on_action:
             on_action(method)
 
+    def wait_exit(seconds):
+        if observe is None:
+            return proc.wait(timeout=seconds)
+        deadline = time.monotonic() + seconds
+        while True:
+            observe()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired("viewer", seconds)
+            try:
+                return proc.wait(timeout=min(.05, remaining))
+            except subprocess.TimeoutExpired:
+                pass
+
     if requested:
         if pending is None and on_action:
             on_action("stop-file")
         try:
-            proc.wait(timeout=12)
+            wait_exit(12)
         except subprocess.TimeoutExpired:
             # Unreal can finish the frame log well before Windows unloads the
             # editor. Grant extra time only after checking the actual receipt.
             try:
                 verify_shutdown(frames, proc.pid)
-                proc.wait(timeout=18)
+                wait_exit(18)
             except (OSError, ValueError, subprocess.TimeoutExpired):
                 pass
         except OSError:
