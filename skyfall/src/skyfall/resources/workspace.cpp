@@ -31,6 +31,8 @@ void AOxcartPlane::PollWorkspace()
         !Data->TryGetNumberField(TEXT("id"), Id) || Id <= WorkspaceGeneration) return;
     WorkspaceGeneration = Id;
     WorkspaceWarmFrames = 0;
+    PauseEdge = 0;
+    bRebaseNextPose = false;
     WorkspaceEnd = 0;
     WorkspaceFirstFrame = -1;
     Buffer.Reset();
@@ -91,9 +93,44 @@ void AOxcartPlane::FinishWorkspaceFlight()
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return;
     WorkspaceFirstFrame = -1;
     RotorFrames.Reset();
+    CompletedFlight = WorkspaceEnd;
+    PauseEdge = 0;
+    bRebaseNextPose = false;
     WorkspaceEnd = 0;
     Buffer.Reset();
     ClockOffset = 1.e9;
     LastPacketTime = -100.;
     RedpointRenderedTime = -1.;
+}
+
+// Only an explicit, ordered edge for this flight can freeze or rebase time.
+// Unknown silence stays visible in the unmodified frame log.
+void AOxcartPlane::MarkPause(const uint8* Data)
+{
+    int32 Gen;
+    uint32 Flight, Edge;
+    float Last;
+    FMemory::Memcpy(&Gen, Data+4, 4);
+    FMemory::Memcpy(&Flight, Data+8, 4);
+    FMemory::Memcpy(&Edge, Data+12, 4);
+    FMemory::Memcpy(&Last, Data+16, 4);
+    if (Gen != WorkspaceGeneration || Flight != CompletedFlight + 1 || WorkspaceEnd ||
+        Edge != PauseEdge + 1 || !Buffer.Num() || double(Last) != Buffer.Last().T ||
+        RedpointMetricsPath.IsEmpty() || RedpointMetricsCount >= 2000000) return;
+    const FString Row = FString::Printf(TEXT("%d %u %u %d %.9f\n"), Gen, Flight, Edge,
+        RedpointMetricsCount, double(Last));
+    if (!FFileHelper::SaveStringToFile(Row, *(RedpointMetricsPath + TEXT(".pauses")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append)) return;
+    PauseEdge = Edge;
+    bRebaseNextPose = !(Edge & 1);
+}
+
+void AOxcartPlane::FlushSampleClock()
+{
+    if (SampleClock.IsEmpty()) return;
+    if (!RedpointMetricsPath.IsEmpty() && !FFileHelper::SaveStringToFile(SampleClock,
+        *(RedpointMetricsPath + TEXT(".samples")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+        &IFileManager::Get(), FILEWRITE_Append))
+        UE_LOG(LogTemp, Error, TEXT("SKYFALL: control sample timing write failed"));
+    SampleClock.Reset();
 }

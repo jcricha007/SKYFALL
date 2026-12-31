@@ -60,6 +60,7 @@ def install_overlay(project):
     for path in (VENDOR / "unreal/Source").iterdir():
         text = path.read_text(encoding="utf-8")
         if path.name == "OxcartPlane.h":
+            text = replace_once(text, "struct FSample { double T;", "struct FSample { double T, Received;")
             text = replace_once(text, "TObjectPtr<UStaticMeshComponent> Ramp;",
                                 "TObjectPtr<UProceduralMeshComponent> Launcher;")
             text = replace_once(text, "\t// ---- read by the HUD", """    void PollWorkspace();
@@ -67,7 +68,11 @@ def install_overlay(project):
     bool bSkyfallWorkspace = false;
     double WorkspaceNextCheck = 0., WorkspaceDistance = 300.;
     int32 WorkspaceGeneration = 0, WorkspaceFirstFrame = -1;
-    uint32 WorkspaceEnd = 0;
+    uint32 WorkspaceEnd = 0, CompletedFlight = 0, PauseEdge = 0;
+    bool bRebaseNextPose = false;
+    FString SampleClock;
+    void MarkPause(const uint8* Data);
+    void FlushSampleClock();
     int32 WorkspaceWarmFrames = 0;
     double WorkspaceLastTick = 0.;
     float WorkspaceTarget = -1.f;
@@ -213,6 +218,11 @@ def install_overlay(project):
             }
             continue;
         }
+        if (bSkyfallWorkspace && Read == 20 && !FMemory::Memcmp(Buf.GetData(), "SFP1", 4))
+        {
+            MarkPause(Buf.GetData());
+            continue;
+        }
         // Private viewport only. Pose packets retain the original wire format.
         if (bSkyfallWorkspace && Read == 16 && !FMemory::Memcmp(Buf.GetData(), "SFE1", 4))
         {
@@ -220,14 +230,36 @@ def install_overlay(project):
             FMemory::Memcpy(&Id, Buf.GetData()+4, 4);
             FMemory::Memcpy(&Seq, Buf.GetData()+8, 4);
             FMemory::Memcpy(&Target, Buf.GetData()+12, 4);
-            if (Id == WorkspaceGeneration && Seq && FMath::IsFinite(Target) && Target >= 0 && Buffer.Num())
+            if (Id == WorkspaceGeneration && Seq == CompletedFlight + 1 && FMath::IsFinite(Target) && Target >= 0 && Buffer.Num())
             {
                 WorkspaceEnd = Seq;
                 WorkspaceTarget = Target;
             }
             continue;
         }
-        if (Read < 52) continue;''')
+        if (Read < 52 || (PauseEdge & 1)) continue;''')
+            text = replace_once(text, 'if (!bFin) continue;', '''if (!bFin) continue;
+        if (bRebaseNextPose)
+        {
+            if (!Buffer.Num() || Tmp[0] <= Buffer.Last().T) continue;
+            ClockOffset = 1.e9;
+            bRebaseNextPose = false;
+        }''')
+            text = replace_once(text, 'S.T = Pkt[0];', '''S.T = Pkt[0];
+        S.Received = FPlatformTime::ToSeconds64(FPlatformTime::Cycles64());''')
+            text = replace_once(text, 'const double Tr = (Now - ClockOffset) - PlaybackDelayS;',
+                '''const double Tr = ((PauseEdge & 1) || bRebaseNextPose)
+            ? Buffer.Last().T : FMath::Max(bSkyfallWorkspace ? RedpointRenderedTime : -1.e9,
+                double((Now - ClockOffset) - PlaybackDelayS));''')
+            text = replace_once(text, 'RedpointRenderedTime = S.T;', '''RedpointRenderedTime = S.T;
+        if (bSkyfallWorkspace && RedpointMetricsCount < 2000000)
+        {
+            // Windows QPC, same epoch as Python perf_counter_ns. Sample the
+            // selected lower interpolation endpoint, not the newest packet.
+            SampleClock += FString::Printf(TEXT("%d,%u,%d,%.9f,%.9f,%.9f,%.9f\\n"),
+                WorkspaceGeneration, CompletedFlight + 1, RedpointMetricsCount, Buffer[i].T,
+                S.Received, FPlatformTime::ToSeconds64(FPlatformTime::Cycles64()), S.T);
+        }''')
             text = replace_once(text, 'RecordRedpointFrame(Dt);', 'RecordRedpointFrame(Dt);\n\tFinishWorkspaceFlight();')
             text += '\n' + (PACKAGE / 'resources/articulation.cpp').read_text(encoding='utf-8')
             text = replace_once(text, 'Body->CreateMeshSection(0, Verts,',
@@ -275,7 +307,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'hardhome_fw05': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_pause': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'hardhome_fw05': 1})+'\n')
 
 
 def install_cesium_overlay(project):

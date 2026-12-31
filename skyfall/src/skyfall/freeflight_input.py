@@ -44,7 +44,9 @@ class Radio:
                 if identity(self.reader.capabilities()) != identity(self.caps):
                     raise ValueError("Device changed. Scan and verify the radio.")
                 self.next_check = now + .5
+            begin = time.perf_counter_ns()
             self.raw = checked_axes(self.reader.read(), self.caps["axes"])
+            self.read_ns = (begin, time.perf_counter_ns())
             if self.bindings and not self.guide:
                 return normalize(self.raw, self.bindings)
         except (OSError, ValueError, KeyError, TypeError) as exc:

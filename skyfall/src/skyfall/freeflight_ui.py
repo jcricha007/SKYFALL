@@ -299,7 +299,7 @@ class FreeflightPanel(ttk.Frame):
         if self.link:
             if self.link.status()[0]:
                 try:
-                    self.link.resume(sticks)
+                    self.link.resume(sticks, getattr(self.radio, "read_ns", None))
                 except ValueError as exc:
                     self.message.configure(text=str(exc))
             return
@@ -307,7 +307,7 @@ class FreeflightPanel(ttk.Frame):
             return
         link = PilotLink(self.source, self.rate.get(), self.target())
         try:
-            link.resume(sticks)
+            link.resume(sticks, getattr(self.radio, "read_ns", None))
         except ValueError as exc:
             self.message.configure(text=str(exc))
             return
@@ -379,7 +379,7 @@ class FreeflightPanel(ttk.Frame):
             elif self.source == KEYBOARD and self.focus_get() is not self.display:
                 self.pause("Keyboard focus lost")
             else:
-                self.link.update(sticks)
+                self.link.update(sticks, getattr(self.radio, "read_ns", None))
 
         target = self.target()
         radio = self.radio

@@ -130,7 +130,7 @@ def test_jsbsim_responds_to_each_input(airborne, tmp_path, key, field):
 
 def test_stopping_a_paused_flight(airborne, tmp_path):
     point = airborne["trim"]
-    link = PilotLink(KEYBOARD, "Normal", point["throttle_norm"])
+    link = PilotLink(KEYBOARD, "Normal", point["throttle_norm"], clock=lambda:0.)
     link.resume(Sticks(0, 0, 0, point["throttle_norm"]))
     stop = threading.Event()
     def pause(_):
@@ -140,3 +140,15 @@ def test_stopping_a_paused_flight(airborne, tmp_path):
                       pause, realtime=False, pilot=link)
     assert json.loads((path/"run.json").read_text())["state"] == "stopped"
     assert json.loads((path/"report.json").read_text())["samples"] == 1
+
+
+def test_finish_once_before_validation_even_when_report_fails(airborne, tmp_path, monkeypatch):
+    events = []
+    def fail(run):
+        events.append("report")
+        raise ValueError("bad recording")
+    monkeypatch.setattr(screen, "report", fail)
+    with pytest.raises(ValueError, match="bad recording"):
+        screen.fly(airborne["scenario"], airborne["trim"], tmp_path/"run", threading.Event(),
+                   lambda p:events.append("pose"), finish=lambda:events.append("finish"), realtime=False)
+    assert events == ["pose"]*50 + ["finish", "report"]

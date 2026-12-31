@@ -1,5 +1,6 @@
 void AOxcartPlane::FlushRedpointMetrics()
 {
+    FlushSampleClock();
     if (RedpointMetricsPath.IsEmpty() || RedpointMetricsBuffer.IsEmpty()) return;
     if (!FFileHelper::SaveStringToFile(RedpointMetricsBuffer, *RedpointMetricsPath,
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append))
