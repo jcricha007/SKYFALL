@@ -60,10 +60,17 @@ def install_overlay(project):
     for path in (VENDOR / "unreal/Source").iterdir():
         text = path.read_text(encoding="utf-8")
         if path.name == "OxcartPlane.h":
-            text = replace_once(text, "struct FSample { double T;", "struct FSample { double T, Received;")
+            text = replace_once(text, "struct FSample { double T;", "struct FSample { FVector Controls; double T, Received;")
             text = replace_once(text, "TObjectPtr<UStaticMeshComponent> Ramp;",
                                 "TObjectPtr<UProceduralMeshComponent> Launcher;")
             text = replace_once(text, "\t// ---- read by the HUD", """    void PollWorkspace();
+    bool bFlatLocal = false;
+    void StreamLocalTerrain();
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> LocalTiles;
+    TArray<FIntVector> LocalKeys;
+    FVector FpvAnchor = FVector(34.,0.,9.);
+    FVector RenderedControls = FVector::ZeroVector;
+    double ChaseClearance = 40.;
     bool bProfileOrbit = false;
     TArray<uint8> PoseDatagram;
     // Actor-local storage is invalidated when this viewer build exits.
@@ -150,6 +157,7 @@ def install_overlay(project):
             text = replace_once(text, '\tSuper::BeginPlay();', '''\tSuper::BeginPlay();
 \tbSkyfallWorkspace = FParse::Param(FCommandLine::Get(), TEXT("SkyfallWorkspace"));
 \tbProfileOrbit = bSkyfallWorkspace && FParse::Param(FCommandLine::Get(), TEXT("SkyfallOrbit"));
+    bFlatLocal = bSkyfallWorkspace && FParse::Param(FCommandLine::Get(), TEXT("SkyfallFlat"));
     bRedpointHudVisible = !bSkyfallWorkspace;''')
             text = replace_once(text, 'if (!BuildMeshFromStl())', 'if (!bSkyfallWorkspace && !BuildMeshFromStl())')
             text = replace_once(text, '\tSuper::Tick(Dt);', '\tSuper::Tick(Dt);\n\tPollWorkspace();')
@@ -279,12 +287,14 @@ def install_overlay(project):
             bRebaseNextPose = false;
         }''')
             text = replace_once(text, 'S.T = Pkt[0];', '''S.T = Pkt[0];
+        S.Controls = FVector(Pkt[8], Pkt[9], Pkt[10]);
         S.Received = FPlatformTime::ToSeconds64(FPlatformTime::Cycles64());''')
             text = replace_once(text, 'const double Tr = (Now - ClockOffset) - PlaybackDelayS;',
                 '''const double Tr = ((PauseEdge & 1) || bRebaseNextPose)
             ? Buffer.Last().T : FMath::Max(bSkyfallWorkspace ? RedpointRenderedTime : -1.e9,
                 double((Now - ClockOffset) - PlaybackDelayS));''')
             text = replace_once(text, 'RedpointRenderedTime = S.T;', '''RedpointRenderedTime = S.T;
+        RenderedControls = S.Controls;
         if (bSkyfallWorkspace && RedpointMetricsCount < 2000000)
         {
             // Windows QPC, same epoch as Python perf_counter_ns. Sample the
@@ -337,6 +347,20 @@ def install_overlay(project):
         }
     }
     const double Smoothed = FPlatformTime::Seconds();
+    if (bSkyfallWorkspace)
+    {
+        // Compute in body coordinates before separating rotors and surfaces.
+        if (Verts.IsEmpty()) return false;
+        const FBox Box(Verts);
+        const FVector Min = Box.Min * ScaleF, Max = Box.Max * ScaleF;
+        const FVector Extent(FMath::Max(FMath::Abs(Min.X),FMath::Abs(Max.X)),
+                             FMath::Max(FMath::Abs(Min.Y),FMath::Abs(Max.Y)),
+                             FMath::Max(FMath::Abs(Min.Z),FMath::Abs(Max.Z)));
+        ChaseClearance = Extent.Size();
+        if (!FMath::IsFinite(ChaseClearance) || ChaseClearance < .01 || ChaseClearance > 100000.) return false;
+        ChaseClearance += 25.;
+        FpvAnchor = FVector(Max.X + 20., FMath::Clamp(0., Min.Y, Max.Y), FMath::Lerp(Min.Z, Max.Z, .65));
+    }
     Body->CreateMeshSection(0, Verts,''')
             text = replace_once(text, 'Body->CreateMeshSection(0, Verts,',
                 '''if (!PartitionSkyfallMesh(Verts, Normals, Tris)) return false;
@@ -352,8 +376,37 @@ def install_overlay(project):
             text = replace_once(text, '\tApplyCamera(Dt);', '''\tSkyfallGear = FMath::FInterpConstantTo(SkyfallGear, bSkyfallGearDown ? 1.0 : 0.0, double(Dt), 0.5);
 \tAnimateSkyfallParts();
 \tif (!bSkyfallFree) ApplyCamera(Dt);''')
+            text = replace_once(text, 'S.T = FMath::Lerp(Buffer[i].T, Buffer[i + 1].T, A);',
+                'S.T = FMath::Lerp(Buffer[i].T, Buffer[i + 1].T, A);\n            S.Controls = FMath::Lerp(Buffer[i].Controls, Buffer[i + 1].Controls, A);')
+            text = replace_once(text, 'FVector(34.f, 0.f, 9.f) * ScaleF',
+                                '(bSkyfallWorkspace ? FpvAnchor : FVector(34.f, 0.f, 9.f) * ScaleF)')
+            text = replace_once(text, 'const FVector Target = P - FwdSmooth * D + FVector(0, 0, D * 0.3f);',
+                '''const double Follow = bSkyfallWorkspace ? FMath::Max(double(D), ChaseClearance) : double(D);
+    const FVector Target = P - FwdSmooth * Follow + FVector(0, 0, Follow * 0.3);''')
+            text = replace_once(text, 'Cam->SetWorldLocationAndRotation(CamPos, (P - CamPos).Rotation());',
+                '''if (bSkyfallWorkspace && FVector::DistSquared(CamPos,P)<FMath::Square(ChaseClearance))
+    {
+        const FVector Delta=CamPos-P;
+        CamPos=P+(Delta.IsNearlyZero() ? FVector::UpVector : Delta.GetSafeNormal())*ChaseClearance;
+    }
+    Cam->SetWorldLocationAndRotation(CamPos, (P - CamPos).Rotation());''')
+            text = replace_once(text, 'const int32 N = 200;', 'const int32 N = bSkyfallWorkspace ? 0 : 200;')
+            text = replace_once(text, 'Ground->CreateMeshSection(0, V,', 'if (!bSkyfallWorkspace) Ground->CreateMeshSection(0, V,')
+            text = replace_once(text, 'const float R = 2000000.f;', 'const float R = bSkyfallWorkspace ? 16000000.f : 2000000.f;')
+            text = replace_once(text, '// ---- instanced trees and buildings',
+                                'if (bFlatLocal) return;\n    // ---- instanced trees and buildings')
+            # Keep the horizon below all detailed valleys. Flat mode uses home height.
+            text = replace_once(text, 'Ground->CreateMeshSection(1,', 'const float FloorZ = bSkyfallWorkspace ? (bFlatLocal ? 0.f : -750.f) : -300.f;\n    Ground->CreateMeshSection(1,')
+            if text.count('R, -300)') != 4:
+                raise ValueError("Pinned ground plane changed")
+            text = text.replace('R, -300)', 'R, FloorZ)')
+            text = replace_once(text, 'if (!bSkyfallFree) ApplyCamera(Dt);',
+                                'StreamLocalTerrain();\n    if (!bSkyfallFree) ApplyCamera(Dt);')
+            text += '\n' + (PACKAGE / 'resources/local-terrain.cpp').read_text(encoding='utf-8')
             text = replace_once(text, 'if (Pressed(EKeys::C))', '''if (bSkyfallWorkspace)
         {
+            if (Pressed(EKeys::LeftBracket)) Cam->SetFieldOfView(FMath::Max(45.f,Cam->FieldOfView-5.f));
+            if (Pressed(EKeys::RightBracket)) Cam->SetFieldOfView(FMath::Min(115.f,Cam->FieldOfView+5.f));
             if (Pressed(EKeys::G)) bSkyfallGearDown = !bSkyfallGearDown;
             if (Pressed(EKeys::F)) bSkyfallFree = !bSkyfallFree;
             if (bSkyfallFree)
@@ -392,7 +445,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_pause': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'hardhome_fw05': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_pause': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'workspace_camera': 1, 'workspace_tiles': 1, 'hardhome_fw05': 1})+'\n')
 
 
 def install_cesium_overlay(project):

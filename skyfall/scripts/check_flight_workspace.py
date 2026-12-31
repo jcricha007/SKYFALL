@@ -53,7 +53,13 @@ def main():
     parser.add_argument("--size", choices=("embedded","1080p","1440p"), default="embedded")
     parser.add_argument("--trace", action="store_true", help="Retain a local Unreal Insights file.")
     parser.add_argument("--orbit", action="store_true", help="Move the camera on the rendered clock.")
+    parser.add_argument("--flat", action="store_true", help="Compare the flat local ground fallback.")
+    parser.add_argument("--route-rate", type=int, choices=range(1,21),
+                        help="After Vulcan, run a synthetic 30 km out and back at this clock multiplier.")
     args = parser.parse_args()
+    if args.route_rate and (args.sitl or not args.run):
+        parser.error("The visual route requires --run without --sitl.")
+    os.environ["SKYFALL_BENCH_FLAT"] = str(int(args.flat))
     os.environ["SKYFALL_BENCH_SIZE"] = args.size
     os.environ["SKYFALL_BENCH_TRACE"] = str(int(args.trace))
     os.environ["SKYFALL_BENCH_ORBIT"] = str(int(args.orbit))
@@ -147,6 +153,7 @@ def main():
                 wait(lambda: desk.viewer.ready and desk.fly.instate(["!disabled"]), 600)
                 if not pid and args.swaps:
                     swaps(desk.viewer, (fixed, helicopter), args.swaps, wait)
+                    wait(lambda: desk.viewer.ready and desk.fly.instate(["!disabled"]), 60)
                 pid = pid or desk.viewer.process.pid
                 require(desk.viewer.process.pid == pid, "Unreal was replaced during an aircraft change.")
                 require(desk.dock.current and desk.dock.current["process"].pid == pid,
@@ -193,6 +200,14 @@ def main():
                 print("Failed", title, str(exc), flush=True)
                 if app.task_active or not desk.viewer.running:
                     break
+        if args.route_rate and not failures:
+            from skyfall.viewer_route import excursion
+            try:
+                bounds = excursion(desk.viewer, window.update, args.route_rate)
+                intervals.append(("Visual out and back", desk.viewer.generation, list(bounds), None))
+                print("Route complete", args.route_rate, bounds, flush=True)
+            except (OSError, RuntimeError, ValueError, TypeError) as exc:
+                failures.append(("Visual route", str(exc)))
     finally:
         app.close()
         end = time.monotonic()+60
@@ -213,7 +228,7 @@ def main():
         print("Cannot verify an absent viewer or read an active writer.")
         return 1
     from skyfall.workspace_audit import audit
-    if len(intervals) != len(profiles) + 2*int(args.replay):
+    if len(intervals) != len(profiles) + 2*int(args.replay) + int(bool(args.route_rate)):
         failures.append("Missing flight or replay")
     result = audit(desk.viewer.directory, pid, shutdown, intervals, failures + errors)
     from skyfall.profile_capture import verify_capture
