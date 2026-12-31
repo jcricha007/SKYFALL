@@ -31,6 +31,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true',
                         help='Start Unreal and local ArduPlane SITL for Stop, two simulated missions and replay')
+    parser.add_argument("--evidence", type=Path, help="Fresh output within this checkout's .runs folder.")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root / 'src'))
@@ -46,6 +47,10 @@ def main():
         if not capture_build(root)['exact_clean_source']:
             raise ValueError('Use a clean git checkout for simulated mission acceptance.')
         output = root / '.runs' / ('acceptance-' + uuid.uuid4().hex)
+        if args.evidence is not None:
+            output = args.evidence.resolve()
+            if not output.is_relative_to(root/'.runs') or output.exists() or output == root/'.runs':
+                raise ValueError("Choose a fresh acceptance directory under .runs.")
         print('Acceptance report:', output / 'acceptance.json', flush=True)
         result = run(scenario, root, output)
     except (KeyError, IndexError, TypeError, OSError, RuntimeError, ValueError) as exc:
