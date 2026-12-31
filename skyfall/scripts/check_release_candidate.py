@@ -13,14 +13,15 @@ import time
 import uuid
 
 
-def cases(groups, leg):
-    if not 20 <= leg <= 600:
+def cases(groups, leg, accelerated_leg=None):
+    if not 20 <= leg <= 600 or (accelerated_leg is not None and not 20 <= accelerated_leg <= 600):
         raise ValueError("Each route leg must be 20 to 600 seconds.")
     for group in groups:
         if group == "terrain":
             for rate, modes in ((1, (False, True)), (12, (True, False))):
+                seconds = accelerated_leg if rate == 12 and accelerated_leg is not None else leg
                 for flat in modes:
-                    options = ["--size", "1080p", "--orbit", "--route-rate", str(rate), "--leg", str(leg)]
+                    options = ["--size", "1080p", "--orbit", "--route-rate", str(rate), "--leg", str(seconds)]
                     yield f"{rate}x-{'flat' if flat else 'streamed'}", options + (["--flat"] if flat else [])
         elif group == "graphics":
             for label, extra in (("1080p", []), ("1440p", []), ("1440p-low-shadows", ["--no-shadows"])):
@@ -43,7 +44,19 @@ def digest(file):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def candidate(root):
+def game_identity(binary, project):
+    from skyfall.viewer_package import verify_game, LAUNCHER
+    archive = verify_game(binary)
+    overlay = json.loads((project/"redpoint-viewer.json").read_bytes())
+    if overlay.get("workspace_scene_ready") != 1 or any(
+            archive.get(key) != value for key, value in overlay.items()):
+        raise ValueError("The staged game and editor have different viewer capabilities.")
+    if archive["game"]["launcher"]["sha256"] != digest(project/LAUNCHER):
+        raise ValueError("The staged launcher differs from the editor project.")
+    return archive["game"]
+
+
+def candidate(root, cooked=None):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(root), *args], text=True, timeout=60).strip()
 
@@ -73,7 +86,8 @@ def candidate(root):
         raise ValueError("The activated DLL differs from the compiled viewer.")
     return dict(tree=git("rev-parse", "HEAD^{tree}"), source_files=len(inventory),
                 viewer=profile["native_setup"]["viewer_sha256"],
-                overlay=digest(project/"redpoint-viewer.json"))
+                overlay=digest(project/"redpoint-viewer.json"),
+                game=game_identity(cooked, project) if cooked else None)
 
 
 def memory():
@@ -117,20 +131,28 @@ def main():
     parser.add_argument("--checks", nargs="+", required=True, choices=(
         "terrain", "graphics", "cycles", "links", "endurance", "campaign"))
     parser.add_argument("--leg", type=int, default=600)
+    parser.add_argument("--accelerated-leg", type=int,
+                        help="Override only the 12x terrain leg length, for example 600 for a 60 km round trip.")
+    parser.add_argument("--cooked", type=Path, help="Run workspace checks against a verified staged game.")
     args = parser.parse_args()
+    if args.cooked and "campaign" in args.checks:
+        parser.error("The EDF campaign uses its own editor profile. Run it separately.")
+    if "terrain" not in args.checks and (args.accelerated_leg is not None or args.leg != 600):
+        parser.error("Route lengths require the terrain group.")
     if len(set(args.checks)) != len(args.checks):
         parser.error("Request each group once.")
     root = Path(__file__).resolve().parents[1]
     os.environ["SKYFALL_RUNTIME_ROOT"] = str(root)
     try:
-        sequence = list(cases(args.checks, args.leg))
-        build = candidate(root)
+        sequence = list(cases(args.checks, args.leg, args.accelerated_leg))
+        game = args.cooked.resolve(strict=True) if args.cooked else None
+        build = candidate(root, game)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     output = root/".runs"/("phase-l-"+uuid.uuid4().hex)
     output.mkdir(parents=True)
     report = dict(candidate=build, requested=[n for n,_ in sequence], checks={},
-                  full_route="terrain" in args.checks and args.leg == 600,
+                  full_route="terrain" in args.checks and args.leg == 600 and args.accelerated_leg in (None, 600),
                   status="incomplete", release="unqualified")
     def checkpoint():
         temp = output/"pending.json"
@@ -151,6 +173,8 @@ def main():
             cmd += ["scripts/check_simulated_missions.py", "--run", "--evidence", str(target/"edf")]
         else:
             cmd += ["scripts/check_flight_workspace.py", "--installed", "--run", *flags]
+            if game:
+                cmd += ["--cooked", str(game)]
         start = time.monotonic()
         print("Running", name, flush=True)
         try:
@@ -166,6 +190,9 @@ def main():
                 viewport, = target.glob("viewport-*")
                 count = 2 + 2*int("--replay" in flags) + 2*int("--sitl" in flags) + int("--route-rate" in flags)
                 row.update(read_result(viewport, row["exit"], count))
+                if row["benchmark"].get("viewer") != ("game" if game else "editor"):
+                    row["status"] = "failed"
+                    row["failures"].append("The requested viewer was not recorded.")
         except (OSError, KeyError, ValueError, TypeError) as exc:
             row.update(status="incomplete", error=str(exc))
         row.update(end_memory=memory(), elapsed_s=round(time.monotonic()-start, 3))
@@ -174,7 +201,10 @@ def main():
         if not row.get("clean"):
             print("Stopped after unverified cleanup. Earlier evidence was retained.")
             break
-    report["unchanged"] = candidate(root) == build
+    try:
+        report["unchanged"] = candidate(root, game) == build
+    except (ValueError, OSError, subprocess.SubprocessError) as exc:
+        report.update(unchanged=False, verification_error=str(exc))
     if len(report["checks"]) == len(sequence):
         report["status"] = "passed" if report["unchanged"] and all(
             r["status"] == "passed" for r in report["checks"].values()) else "failed"
