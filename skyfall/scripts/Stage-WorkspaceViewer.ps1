@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Engine,
     [Parameter(Mandatory=$true)][string]$Project,
     [string]$Python,
+    [Parameter(ParameterSetName='Game')][string]$AutomationTool,
     [Parameter(ParameterSetName='Map')][switch]$CookOnly,
     [Parameter(ParameterSetName='Game')][switch]$PrebuiltGame
 )
@@ -23,18 +24,27 @@ if ($Capabilities.workspace_tile_budget -ne 1 -or $Capabilities.workspace_reply_
     throw 'Rebuild the editor overlay before staging the comparison.'
 }
 $Output = Join-Path $Runtime ('cooked-' + [guid]::NewGuid().ToString('N').Substring(0,8))
-$Run = Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
+$Run = if ($AutomationTool) { (Resolve-Path -LiteralPath $AutomationTool).Path } else {
+    Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
+}
 if (!(Test-Path -LiteralPath $Run -PathType Leaf)) { throw 'Missing AutomationTool.' }
 New-Item -ItemType Directory -Path $Output | Out-Null
 $ProjectRoot = Split-Path $Descriptor -Parent
 $Launcher = Join-Path $ProjectRoot 'SkyfallFW05.stl'
 if (!(Test-Path -LiteralPath $Launcher -PathType Leaf)) { throw 'Stage the local HARDHOME launcher before cooking.' }
+# Runtime LoadObject calls do not create asset references in StartupLevel.
+$PackageTool = Join-Path $Root 'src\skyfall\viewer_package.py'
+$Assets = @(& $Python -I -B $PackageTool --engine-assets)
+if ($LASTEXITCODE -ne 0 -or !$Assets.Count) { throw 'Cannot determine required game assets.' }
+$Packages = '-Package=' + (($Assets | ForEach-Object {
+    $_.Replace('Engine/Content/', '/Engine/').Replace('.uasset', '')
+}) -join '+')
 if ($CookOnly) {
     # A cook checks the map without requiring a compiled Development game.
     # Isolate output so yesterday's map cannot satisfy this check.
     $Editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
     $Cooked = Join-Path $Output 'Cooked'
-    & $Editor $Descriptor -run=Cook -TargetPlatform=Windows -Map=/Game/Levels/StartupLevel `
+    & $Editor $Descriptor -run=Cook -TargetPlatform=Windows -Map=/Game/Levels/StartupLevel $Packages `
         "-OutputDir=$Cooked" -NoP4 -Unattended -NoSound -NullRHI -NoAnalytics -DisablePython `
         -NoDDCCleanup -NoZenAutoLaunch -SkipZenStore '-ddc=(InstalledEnginePak,Local)' `
         "-LocalDataCachePath=$Runtime\UnrealProbeDDC" "-abslog=$Output\cook.log"
@@ -42,6 +52,12 @@ if ($CookOnly) {
     $Maps = @(Get-ChildItem -LiteralPath $Cooked -Recurse -File -Filter StartupLevel.umap |
         Where-Object { $_.FullName.EndsWith('\UEReferenceApp\Content\Levels\StartupLevel.umap', [StringComparison]::OrdinalIgnoreCase) -and $_.Length -gt 0 })
     if ($Maps.Count -ne 1) { throw "Expected exactly one fresh StartupLevel map in $Cooked." }
+    $CookRoot = $Maps[0].Directory.Parent.Parent.Parent.FullName
+    foreach ($Asset in $Assets) {
+        if (!(Test-Path -LiteralPath (Join-Path $CookRoot $Asset) -PathType Leaf)) {
+            throw "Missing runtime asset from the map cook. Check $Asset."
+        }
+    }
     [pscustomobject]@{Stage='MapOnly'; Map=$Maps[0].FullName; Executable=$null}
     return
 }
@@ -77,7 +93,7 @@ if ($PrebuiltGame) {
     }
     $BuildAction = '-skipbuild'
 }
-$CookOptions = "-AdditionalCookerOptions=-NoDDCCleanup -NoAnalytics -DisablePython -NoZenAutoLaunch -SkipZenStore -ddc=(InstalledEnginePak,Local) -LocalDataCachePath=$Runtime\UnrealProbeDDC"
+$CookOptions = "-AdditionalCookerOptions=$Packages -NoDDCCleanup -NoAnalytics -DisablePython -NoZenAutoLaunch -SkipZenStore -ddc=(InstalledEnginePak,Local) -LocalDataCachePath=$Runtime\UnrealProbeDDC"
 # Keep UAT's commandlet scratch and logs beside the generated project.
 $LocalUat = Join-Path $Output 'Automation'
 $Previous = @{}
@@ -100,7 +116,7 @@ try {
 }
 $Binary = Join-Path $Output 'Windows\UEReferenceApp\Binaries\Win64\UEReferenceApp.exe'
 if (!(Test-Path -LiteralPath $Binary -PathType Leaf)) { throw 'Direct staged executable missing.' }
-& $Python -I -B (Join-Path $Root 'src\skyfall\viewer_package.py') --project $ProjectRoot --binary $Binary
+& $Python -I -B $PackageTool --project $ProjectRoot --binary $Binary
 if ($LASTEXITCODE) { throw "Game archive verification failed in $Output." }
 [pscustomobject]@{
     Executable = $Binary

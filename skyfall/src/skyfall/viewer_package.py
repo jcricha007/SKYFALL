@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -9,7 +10,14 @@ import shutil
 import struct
 
 LAUNCHER = "SkyfallFW05.stl"
-REQUIRED = ("workspace_version", "workspace_finish", "workspace_pause", "workspace_drawn",
+MAP = "UEReferenceApp/Content/Levels/StartupLevel.umap"
+ENGINE_ASSETS = (
+    "Engine/Content/EngineDebugMaterials/VertexColorMaterial.uasset",
+    "Engine/Content/BasicShapes/BasicShapeMaterial.uasset",
+    "Engine/Content/BasicShapes/Cone.uasset",
+    "Engine/Content/BasicShapes/Cube.uasset",
+)
+REQUIRED = ("workspace_scene_ready", "workspace_version", "workspace_finish", "workspace_pause", "workspace_drawn",
             "workspace_parts", "workspace_tiles", "workspace_tile_budget", "workspace_reply_retry",
             "hardhome_fw05", "window_receipt_version", "shutdown_version")
 
@@ -55,9 +63,26 @@ def inventory(binary):
             "containers": {p.name:file_pin(p) for p in files}}
 
 
+def staged_assets(root):
+    # The UAT inventory records a local source and an archive destination.
+    # Match only the latter and retain no machine paths in the manifest.
+    path = root.parent.parent/"Automation/Logs/FinalCopyWin64_UFSFiles.txt"
+    if not path.is_file():
+        raise ValueError("Missing Win64 stage inventory.")
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        entries = {row[1].replace("\\", "/") for row in
+                   csv.reader(stream, delimiter=" ", skipinitialspace=True) if len(row) == 2}
+    assets = [MAP, *ENGINE_ASSETS]
+    for asset in assets:
+        if asset not in entries:
+            raise ValueError(f"Missing runtime asset from the stage. Check {asset}.")
+    return assets
+
+
 def verify_game(binary):
     manifest = json.loads(binary.with_name("redpoint-viewer.json").read_bytes())
     if (not isinstance(manifest, dict) or manifest.get("cooked_workspace") != 1
+            or manifest.get("staged_assets") != [MAP, *ENGINE_ASSETS]
             or any(manifest.get(key) != 1 for key in REQUIRED)):
         raise ValueError("Missing or outdated staged viewer manifest. Restage the Development game.")
     if manifest.get("game") != inventory(binary):
@@ -72,6 +97,7 @@ def finalize(project, binary):
     manifest = json.loads((project/"redpoint-viewer.json").read_bytes())
     if any(manifest.get(key) != 1 for key in REQUIRED):
         raise ValueError("Rebuild the viewer overlay before packaging.")
+    assets = staged_assets(root)
     # FW05 is read with FPaths::ProjectDir and is not a cooked Unreal asset.
     launcher = project/LAUNCHER
     source = launcher_pin(launcher)
@@ -81,7 +107,7 @@ def finalize(project, binary):
             shutil.copyfileobj(inp, out)
     if launcher_pin(target) != source:
         raise ValueError("Launcher differs from the prepared project.")
-    manifest.update(cooked_workspace=1, game=inventory(binary))
+    manifest.update(cooked_workspace=1, staged_assets=assets, game=inventory(binary))
     with binary.with_name("redpoint-viewer.json").open("x", encoding="utf-8") as stream:
         json.dump(manifest, stream, sort_keys=True, indent=2)
     return manifest
@@ -90,8 +116,13 @@ def finalize(project, binary):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path)
-    parser.add_argument("--binary", required=True, type=Path)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--binary", type=Path)
+    action.add_argument("--engine-assets", action="store_true")
     args = parser.parse_args()
+    if args.engine_assets:
+        print(*ENGINE_ASSETS, sep="\n")
+        return
     try:
         if args.project:
             finalize(args.project.resolve(strict=True), args.binary.resolve(strict=True))
