@@ -4,6 +4,7 @@ from __future__ import annotations
 from contextlib import ExitStack
 from pathlib import Path
 import shutil
+import time
 
 from .flight_case import FIXED, MISSION, TRIM, FREEFLIGHT, FEEDBACK
 from .model import write_json
@@ -46,8 +47,26 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
             if not viewer.ready or viewer.generation != generation:
                 raise RuntimeError("Unreal disconnected or the selected aircraft changed.")
             channel.send(pose.encode())
+            sent_ns = time.perf_counter_ns()
+            if last_time is None and hasattr(viewer, "mark"):
+                viewer.mark("first-pose", generation=generation, sequence=viewer.sequence+1)
             last_time = pose.t
             receive(pose)
+            return sent_ns
+
+        requested = False
+        def finish():
+            nonlocal requested, interval
+            if requested or last_time is None:
+                return
+            requested = True
+            if not viewer.ready or viewer.generation != generation:
+                raise RuntimeError("Viewer disconnected before the last pose was acknowledged.")
+            interval = viewer.finish(channel, last_time)
+
+        def pause(held):
+            if last_time is not None and getattr(viewer, "pause_supported", False):
+                viewer.pause(channel, generation, last_time, held)
 
         try:
             if data["kind"] == FIXED:
@@ -55,7 +74,8 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
                     from .fixed_screen import fly
                     mode = f"Freeflight · {pilot.source}" if manual else "JSBSim trim"
                     emit(f"{mode} at {data['trim']['speed_mps']:g} m/s, 100 m above home. No autopilot is connected.")
-                    return fly(data["scenario"], data["trim"], run, stop, receive_live, pilot=pilot)
+                    return fly(data["scenario"], data["trim"], run, stop, receive_live, pilot=pilot,
+                               pause=pause, finish=finish)
                 # The native bridge owns the FDM. The desktop forwards the recorded
                 # pose to the private workspace listener without launching a second UE.
                 scenario = local_sitl_scenario(data["scenario"])
@@ -80,7 +100,7 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
                 if data.get("parts") and viewer.parts_supported:
                     channel.send(angles.packet(generation, t, rpm))
             return simulate(data["rotary"], data["profile"], data["duration_s"], run, stop,
-                            receive_live, link=link, on_rotors=rotors)
+                            receive_live, link=link, on_rotors=rotors, finish=finish)
         except Exception as exc:
             if run.is_dir() and not (run / "run.json").exists():
                 write_json(run / "run.json", dict(schema_version=1, mode=data["profile"],
@@ -88,8 +108,8 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
             raise
         finally:
             try:
-                if last_time is not None and viewer.ready and viewer.generation == generation:
-                    interval = viewer.finish(channel, last_time)
+                if viewer.ready and viewer.generation == generation:
+                    finish()
             finally:
                 if run.is_dir():
                     save_workspace(run, case, data, viewer, generation, interval)

@@ -63,7 +63,7 @@ def clean_shutdown(outcome, process):
                     and item.get("stop_requests") == ["stop-file"] for item in (outcome, process)))
 
 
-def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None):
+def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None,_holds=()):
     if any(type(v) not in (int,float) or not math.isfinite(v) or v<=0 for v in (p95_budget_ms,pose_age_budget_s)):
         raise ValueError('Positive finite viewer budgets required')
     path=Path(path)
@@ -85,6 +85,7 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None)
     expected=['frame','frame_s','pose_age_s','buffer_lag_s','rendered_t','camera','width','height']
     try:
         if reader.fieldnames!=expected:raise ValueError('Unsupported viewer metrics header')
+        hold_index = held = 0
         worst_frame = None
         worst_interval = -1.
         frames=[];age=[];lag=[];rendered=[];resolutions=set();cameras=set();count=0;previous_t=-1
@@ -99,6 +100,13 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None)
                 if values['rendered_t']<previous_t:raise ValueError('Rendered clock regressed')
                 previous_t=values['rendered_t']
             count+=1;resolutions.add((int(values['width']),int(values['height'])));cameras.add(int(values['camera']))
+            while hold_index < len(_holds) and first+count-1 >= _holds[hold_index][1]:
+                hold_index += 1
+            if hold_index < len(_holds) and first+count-1 >= _holds[hold_index][0]:
+                if not math.isclose(values['rendered_t'], _holds[hold_index][2], abs_tol=1.e-6, rel_tol=0.):
+                    raise ValueError('Aircraft moved during explicit pause')
+                held += 1
+                continue
             # Report active telemetry frames separately from loading/waiting frames.
             if (values['rendered_t']>=0 and values['pose_age_s']>=0 and values['buffer_lag_s']>=0
                     and values['width']>0 and values['height']>0):
@@ -134,7 +142,7 @@ def summarize(path,*,p95_budget_ms=33.34,pose_age_budget_s=.25,frame_range=None)
                      over_50_ms=sum(v > 50 for v in frames),
                      over_100_ms=sum(v > 100 for v in frames),
                      investigate=worst_interval > 100, worst=worst_frame),
-        last_rendered_s=previous_t, rendered_span_s=span,
+        held_frames=held, last_rendered_s=previous_t, rendered_span_s=span,
         budgets=dict(p95_frame_ms=p95_budget_ms,max_pose_age_s=pose_age_budget_s,min_active_frames=120,min_rendered_span_s=1.),
         status='inconclusive' if len(frames)<120 or span<1. else 'passed' if f['p95']<=p95_budget_ms and a['max']<=pose_age_budget_s else 'failed',
         scope='Unreal actor tick intervals and receive-buffer age; excludes GPU-present and end-to-end input latency')

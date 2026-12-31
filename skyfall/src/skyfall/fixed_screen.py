@@ -27,7 +27,7 @@ def equilibrium(directory, scenario, speed=25.):
     return dict(result, speed_mps=speed, altitude_msl_m=altitude)
 
 
-def fly(scenario, point, run, stop, receive, *, realtime=True, pilot=None):
+def fly(scenario, point, run, stop, receive, *, realtime=True, pilot=None, finish=None, pause=None):
     from .physics_cases import engine, initialize
     run = prepare(scenario, run)
     meta = json.loads((run/"run.json").read_bytes())
@@ -53,18 +53,25 @@ def fly(scenario, point, run, stop, receive, *, realtime=True, pilot=None):
                     break
                 if pilot is not None and step % 5 == 1:
                     # Only simulation time advances the flight. Never catch up paused time.
-                    sticks = pilot.read()
+                    sticks, timing = pilot.command()
+                    held = sticks is None
+                    if held and pause:
+                        pause(True)
                     while sticks is None and not stop.wait(.02):
-                        deadline = time.monotonic()
-                        sticks = pilot.read()
+                        sticks, timing = pilot.command()
                     if stop.is_set():
                         break
+                    if held:
+                        deadline = time.monotonic()
+                        if pause:
+                            pause(False)
                     aileron, elevator, rudder, throttle = sticks.commands(
                         point["elevator_norm"], RATES[pilot.rate])
                     f["fcs/aileron-cmd-norm"] = aileron
                     f["fcs/elevator-cmd-norm"] = elevator
                     f["fcs/rudder-cmd-norm"] = rudder
                     f["edf/throttle-cmd-norm"] = throttle
+                    timing["applied_ns"] = time.perf_counter_ns()
                 if not f.run():
                     raise RuntimeError("JSBSim stopped during flight.")
                 check_envelope(f, scenario.get("aircraft_definition"), model["reference"]["cbar_m"])
@@ -84,13 +91,15 @@ def fly(scenario, point, run, stop, receive, *, realtime=True, pilot=None):
                     pose = replace(pose, down=0., phase=3)
                     meta["end_reason"] = "ground-contact"
                 Pose.decode(pose.encode())
+                out.write(json.dumps(pose.dict(), allow_nan=False)+"\n")
+                sent_ns = receive(pose)
                 if pilot is not None:
+                    if type(sent_ns) is int:
+                        timing["pose_sent_ns"] = sent_ns
                     log.write(json.dumps(dict(t=pose.t, roll=sticks.roll, pitch=sticks.pitch,
                         yaw=sticks.yaw, throttle=throttle, aileron_cmd=aileron,
-                        elevator_cmd=elevator, rudder_cmd=rudder), allow_nan=False)+"\n")
-                out.write(json.dumps(pose.dict(), allow_nan=False)+"\n")
-                receive(pose)
-                if pose.phase == 3:
+                        elevator_cmd=elevator, rudder_cmd=rudder, timing=timing), allow_nan=False)+"\n")
+                if pose.phase == 3 or step == round(scenario['duration_s']*250):
                     break
                 if realtime:
                     now = time.monotonic()
@@ -104,6 +113,10 @@ def fly(scenario, point, run, stop, receive, *, realtime=True, pilot=None):
         if pilot is not None:
             meta["pauses"] = pilot.status()[2]
             pilot.close()
-        write_json(run/"run.json", meta)
-        report(run)
+        try:
+            if finish:
+                finish()
+        finally:
+            write_json(run/"run.json", meta)
+            report(run)
     return run

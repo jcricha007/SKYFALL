@@ -133,6 +133,7 @@ class PilotLink:
         self._sticks = Sticks(0., 0., 0., throttle)
         self._reason = "Ready for handover"
         self._last = 0.
+        self._timing = {}
         self._pauses = 0
         self._closed = False
 
@@ -141,7 +142,12 @@ class PilotLink:
             self._reason = "Input timed out"
             self._pauses += 1
 
-    def resume(self, sticks):
+    def _stamp(self, read_ns):
+        self._timing = dict(accepted_ns=time.perf_counter_ns())
+        if self.source == USB and read_ns:
+            self._timing.update(winmm_begin_ns=read_ns[0], winmm_end_ns=read_ns[1])
+
+    def resume(self, sticks, read_ns=None):
         with self._lock:
             if self._closed or not self._reason:
                 raise ValueError("Start a new flight or pause before resuming.")
@@ -149,13 +155,15 @@ class PilotLink:
             if warning:
                 raise ValueError(warning)
             self._sticks, self._last, self._reason = sticks, self._clock(), ""
+            self._stamp(read_ns)
 
-    def update(self, sticks):
+    def update(self, sticks, read_ns=None):
         with self._lock:
             now = self._clock()
             self._expire(now)
             if not self._reason:
                 self._sticks, self._last = sticks, now
+                self._stamp(read_ns)
 
     def pause(self, reason="Paused by pilot"):
         with self._lock:
@@ -169,9 +177,12 @@ class PilotLink:
             return self._reason, self._sticks.throttle, self._pauses
 
     def read(self):
+        return self.command()[0]
+
+    def command(self):
         with self._lock:
             self._expire(self._clock())
-            return self._sticks if not self._reason else None
+            return (self._sticks if not self._reason else None), dict(self._timing)
 
     def close(self):
         with self._lock:

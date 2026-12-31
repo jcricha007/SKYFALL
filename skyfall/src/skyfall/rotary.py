@@ -210,7 +210,7 @@ class RotorFlight:
                     3 if self.position[2] >= 0 else 2)
 
 
-def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=True, link=None, on_rotors=None):
+def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=True, link=None, on_rotors=None, finish=None):
     from .heli_dynamics import FEEDBACK
     flight = RotorFlight(model, profile)
     feedback = profile == FEEDBACK
@@ -255,7 +255,7 @@ def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=Tru
                     if on_rotors:
                         on_rotors(pose.t, flight.rpm)
                     on_pose(pose)
-                if flight.halted:
+                if flight.halted or frame == steps:
                     break
                 if realtime:
                     stop.wait(max(0., start + flight.time - time.monotonic()))
@@ -265,6 +265,10 @@ def simulate(model, profile, duration, directory, stop, on_pose, *, realtime=Tru
         meta["state"] = "failed"
         raise
     finally:
-        write_json(directory / "run.json", meta)
-        report(directory)
+        try:
+            if finish:
+                finish()
+        finally:
+            write_json(directory / "run.json", meta)
+            report(directory)
     return flight.halted or directory

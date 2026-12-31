@@ -112,11 +112,21 @@ class WorkspaceViewer:
         self.parts = None
         self.parts_supported = False
         self.finish_supported = False
+        self.pause_supported = False
+        self.pause_edge = 0
         self.sequence = 0
         self.events = []
 
     def mark(self, event, **details):
         self.events.append(dict(event=event, monotonic_ns=time.monotonic_ns(), **details))
+
+    def pause(self, channel, generation, last_time, held):
+        if not self.ready or self.generation != generation or bool(self.pause_edge % 2) == held:
+            raise RuntimeError("Invalid viewer pause transition.")
+        self.pause_edge += 1
+        channel.send(struct.pack("<4sIIIf", b"SFP1", generation, self.sequence+1,
+                                 self.pause_edge, last_time))
+        self.mark("pause" if held else "resume", generation=generation, sequence=self.sequence+1)
 
     def finish(self, channel, last_time):
         if not self.finish_supported:
@@ -133,7 +143,9 @@ class WorkspaceViewer:
                 if len(values) == 4 and values[:2] == pair and 0 <= values[2] < values[3]:
                     with (self.directory / "intervals.jsonl").open("a", encoding="ascii") as out:
                         print(json.dumps(dict(generation=pair[0], sequence=pair[1],
-                                              frames=values[2:], target_s=last_time)), file=out)
+                                              frames=values[2:], target_s=last_time,
+                                              pause_edges=self.pause_edge)), file=out)
+                    self.pause_edge = 0
                     self.mark("finished", generation=pair[0], sequence=pair[1])
                     return values[2:]
             except (OSError, ValueError):
@@ -196,6 +208,8 @@ class WorkspaceViewer:
         manifest = Path(command[1]).parent / "redpoint-viewer.json"
         capabilities = json.loads(manifest.read_bytes())
         self.finish_supported = capabilities.get("workspace_finish") == 1
+        self.pause_supported = capabilities.get("workspace_pause") == 1
+        self.pause_edge = 0
         self.parts_supported = capabilities.get("workspace_parts") == 1
         drawn_supported = capabilities.get("workspace_drawn") == 1
         self.updates.put("Starting Unreal…")
