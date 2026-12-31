@@ -18,10 +18,14 @@ def test_alternate_launch_uses_direct_binary_and_sibling_manifest(tmp_path, monk
     manifest.write_text("{}")
     with pytest.raises(ValueError, match="manifest"):
         viewer_command(profile, tmp_path, 12345)
+    # Isolate command construction. test_viewer_package checks real archive layout and file hashes.
     manifest.write_text(json.dumps(dict(workspace_version=1, shutdown_version=1,
                                         cooked_workspace=1, window_receipt_version=1)))
+    checked = []
+    monkeypatch.setattr("skyfall.viewer_package.verify_game", checked.append)
     cmd, _ = viewer_command(profile, tmp_path, 12345)
     assert cmd[:2] == [str(exe), "/Game/Levels/StartupLevel"] and "-game" not in cmd
+    assert checked == [exe.resolve()]
     assert supports_shutdown(cmd)
     assert f"-LocalDataCachePath={tmp_path/'.runtime/BenchmarkDDC/reference5'}" in cmd
     monkeypatch.setenv("SKYFALL_BENCH_CACHE", "../user")
@@ -36,6 +40,7 @@ def test_workspace_editor_does_not_need_engine_python(tmp_path, monkeypatch):
     (tmp_path/"redpoint-viewer.json").write_text('{"workspace_version":1,"window_receipt_version":1}')
     actual, _ = viewer_command(dict(viewer_command=command), tmp_path, 4001)
     assert "-DisablePython" in actual and "-DisablePython" not in command
+    assert "-NoDDCCleanup" in actual
 
 
 def test_series_continues_gpu_samples_without_optional_process_counters(tmp_path, monkeypatch):
