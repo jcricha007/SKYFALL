@@ -1,12 +1,44 @@
 # SKYFALL roadmap
 
-## Standalone build plan · 30 December 2026
+## Standalone build plan · 31 December 2026
 
 **Keep the combined Windows release on hold.** The implementation stack
-now covers F–K. The release gates below still apply. For measured results,
+now covers F–K and part of L. The release gates below still apply. For measured results,
 repeatable commands and outstanding verification see the
 [viewer performance guide](VIEWER_PERFORMANCE.md). Run integration on
 the exact merged revision before distributing it.
+
+### Follow-up work · 31 December 2026
+
+The current Windows candidate is stacked on #28. The editor remains the
+default. Keep CPU-intensive regressions separate from performance runs.
+
+| Work | Candidate changes | Decision |
+| --- | --- | --- |
+| 1 · First flight | #29, #33, #36. Retry Windows file contention, track mailbox stalls, finish the terrain grid before Fly and allow 24 stable ticks. | All four normal-shadow 1440p intervals passed once. Keep first-flight timing open because the flat control still starts slowly. |
+| 2 · Terrain | #30, #33. Limit fine tile generation to 12 rows per tick and update equal-resolution sections in place. | Both surfaces passed the 4 km real-time and 60 km accelerated tracks. Repeat the entire 60 km at 1× and inspect seams and camera clearance. |
+| 3 · Standalone viewer | #31, #34, #37. Stage a Win64 Development game, require dynamically loaded assets and verify the archive on launch. | The packaged game completed 1080p flights under load but missed timing and shutdown limits. At 1440p the game missed readiness. Repeat on AC before changing the default. No installer or packaged engine content ships with this stack. |
+| 4 · Physical pilot | Deferred at the owner's request. | Leave TX16S calibration, channel direction, disconnect and handover checks to a hardware session. |
+| 5 · Phase L | #32, #35, #38, #39. Compare installed sources and viewer identities, record power conditions, checkpoint each result and run native math under Visual Studio. | Keep combined acceptance open for SITL, registered VALINOR, presentation, endurance and independent model validation. |
+
+**Next run order**
+
+1. Connect AC power and confirm GPU clocks and the enforced power limit
+   under load. Compare early game and render thread activity with and
+   without the editor. Retain the cold first-flight failures and run at
+   least five clean restart cycles. Repeat the full 1× terrain comparison and the 600 s
+   desktop flight and replay on the same installed revision.
+2. Run the links and stock EDF groups in a Windows session where Cygwin
+   can initialize. Check both simulated vehicles, Mission Planner,
+   scheduled Stop, two automatic missions, replay and port release.
+3. Register the tool in a development VALINOR feed, then repeat the HELIX
+   handoff, edit during save, freeze, resume, Stop and reopen through the
+   host. Record linked airframe revisions and overrides.
+4. Rebuild from the integrated revision before qualification. Keep
+   presentation timing, real controller input and physical correlation
+   independent of the offline software checks.
+
+### F–K candidates
 
 | Candidate | Change | Next decision |
 | --- | --- | --- |

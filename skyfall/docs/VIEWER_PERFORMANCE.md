@@ -5,6 +5,173 @@ freshly generated UE 5.9 overlay, local Vulcan and DF-01 samples, and the
 same viewer profile. Keep a single checker open at a time. The editor is
 the default viewer. VALINOR standby still waits for a flight request.
 
+## Windows qualification on 31 December 2026
+
+This is an open PR stack on the same RTX 4070 Laptop GPU system. These
+are individual observations under variable desktop load. Use the 30
+December results below as history. No timing here measures the display
+or qualifies the flight model.
+
+### First flight and aircraft changes
+
+The first 2560 × 1440 DF-01 session produced 94 ticks over 33.34 ms.
+Of those, 92 occurred before frame 150. Disabling shadows left the first
+flight over budget. A control run with three measured warm switches and
+normal shadows cleared all four timing windows. Its switch p95 was 1.190 s.
+The updated viewer now waits for the initial grid and 24 stable ticks
+before enabling flight. It keeps every active tick and the existing
+receipt and shutdown deadlines. Failed mesh confirmations retry until
+accepted or superseded. A temporary Windows sharing violation on the
+window handle file can retry for up to one second inside the existing
+attachment deadline.
+
+| Editor in game mode, 2560 × 1440 | DF-01 p95 ms | Replay p95 ms | Vulcan p95 ms | Replay p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Before the readiness fix | 64.69 | 30.00 | 29.55 | 28.78 |
+| Same build, shadows off | 54.75 | 25.13 | 26.00 | 26.00 |
+| Same build, warm switches | 27.70 | 27.48 | 28.65 | 27.65 |
+| Readiness fix, normal shadows, no warm switches | 27.48 | 25.89 | 29.44 | 28.23 |
+
+The last run used a moving camera, tracing and D3D11. The grid settled
+at frame 126 and the first interval began at frame 162. Ready took
+49.55 s from the engine mark. The worst tick was 48.70 ms and the
+largest active pose age was 66 ms. The viewer exited after a single
+stop in 3.66 s with 2,210 verified frames and released its port. No
+reply retries occurred. The original load timeout has not recurred in
+this sample. Its cause remains open. A separate first launch took
+250.19 s to reach ready. Collect isolated cold and warm pairs before
+drawing conclusions about startup.
+
+Unreal Insights exported the following inclusive timings for the last
+session. Startup and idle time are included. A long Present call can occur
+outside the active intervals. These numbers do not identify a GPU bottleneck.
+
+| Scope | Calls | Mean ms | Max ms |
+| --- | ---: | ---: | ---: |
+| Pose reception | 2,210 | 0.071 | 1.234 |
+| Local terrain | 2,210 | 0.061 | 2.438 |
+| Tile submission | 81 | 0.886 | 2.172 |
+| Metrics flush | 24 | 2.759 | 3.808 |
+| Aircraft load | 3 | 346.30 | 698.26 |
+| D3D11 Present | 2,212 | 7.947 | 168.432 |
+
+### Terrain comparisons
+
+One clean installed revision ran these 1920 × 1080 checks with an orbiting
+camera. The two 1× legs each lasted 40 simulated seconds. The two 12×
+legs each lasted 600 simulated seconds. Both traveled at 50 m/s in
+simulation time. These are visual tracks at a constant 750 m above the
+local origin. Each process flew DF-01 and Vulcan before starting its route.
+
+| Round trip | Ground | DF-01 p95 ms | Vulcan p95 ms | Route p95 ms | Worst route tick ms | Tiles published / reused |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 4 km at 1× | Streamed | 25.83 | 20.70 | 21.64 | 59.64 | 141 / 36 |
+| 4 km at 1× | Flat | 44.88 | 21.18 | 20.80 | 47.52 | 0 / 0 |
+| 60 km at 12× | Flat | 48.74 | 21.13 | 21.80 | 56.20 | 0 / 0 |
+| 60 km at 12× | Streamed | 24.03 | 22.96 | 22.43 | 86.31 | 771 / 414 |
+
+All four routes passed with zero active stale frames and no active ticks
+over 100 ms. All four processes stopped gracefully with 25,453 verified
+frames in total. The long streamed run needed 1,506 construction slices
+and discarded none. The largest construction slice was 3.64 ms and the
+largest submission 4.99 ms. The earlier 51.95 ms p95 stress run included
+other workloads and tracing, so this comparison does not isolate the
+cost of any single change.
+
+The overall matrix **failed**. Both flat runs missed first-flight timing,
+with 67 of 68 and 78 of 80 slow ticks before frame 150. The first active
+frames were 37 and 40. Neither run generated terrain. This rules out tile
+generation as the sole explanation for the initial stalls. Keep the raw
+first-flight verdicts. Compare editor and staged game startup, then
+inspect the early render and GPU timelines against the same camera and
+host load. The grid wait must not be treated as a general first-frame fix.
+Keep full 1× coverage, visual seam review and displayed timing open.
+
+A previous attempt stopped before the first flight when the window receipt
+was temporarily locked. The process released its port and exited with
+three idle frames. None of those frames counted toward this comparison.
+
+### Development game
+
+UE 5.9 compiled and linked the Win64 Development target. The installed
+engine tree was read-only. Workspace-local builds of the Unreal tools
+placed generated headers and the stage marker in the project and resolved
+the installed engine root. No installed engine files were edited. Those
+private helpers are outside this repository. On an ordinary build host
+use writable engine intermediates and the stock AutomationTool.
+
+The first stage omitted the ground vertex-color material. Requesting all
+four dynamically loaded engine assets explicitly produced a 734-package
+cook. The corrected Windows directory was 1,110,371,647 bytes including
+development files. The UAT destinations include all four assets and
+StartupLevel. The launcher preflight verified the archive, restored the
+prior viewer selection and left the editor profile intact.
+
+The initial traced 1080p game opened inside SKYFALL, loaded the articulated
+DF-01, Vulcan and the 206,574-triangle HARDHOME launcher. It completed
+both flights and replays. The first mesh poll gap reached 12.13 s. System
+CPU utilization sampled during the run reached 99.2% and the GPU sample
+was 34%. Regression checks were running concurrently. The flight and replay
+p95 values were 63.06, 64.73, 57.62 and 51.19 ms, respectively. The first
+two windows contained six and seven over-age frames. The final receipt and
+all 3,777 CSV rows matched. EndPlay and port release arrived in 0.219 s
+and 0.235 s. The supervisor requested termination at 30.047 s. The exit
+code was zero and a new socket could bind the same port. This remains a
+failed lifecycle result. The integrated runner stopped before the next case.
+
+At 2560 × 1440 the same game loaded its mesh but did not reach the
+24-tick readiness requirement in 240 s. It stopped gracefully with 1,135
+startup frames. There were no active flight frames. The median actor tick
+after grid completion was 211.80 ms. The Insights trace showed a mean
+D3D11 Present duration of 168.68 ms, compared with 0.285 ms for local
+terrain and 0.088 ms for pose reception.
+
+During the subsequent diagnostic with VSync off, the machine was on
+battery. A live board sample showed the RTX 4070 Laptop GPU at 100%
+utilization and 210 MHz. A second sample reported a 10 W power limit with
+the software power cap active. The VSync-off trial timed out before Fly
+and closed gracefully with 992 startup frames. AC state was not measured
+throughout the earlier runs. These observations do not support a like-for-like speed
+comparison or a permanent graphics change. Repeat on AC with stable
+clocks, record host load and power per run and keep the editor as default.
+
+### Integration checks
+
+The clean installed wheel matched 278 tracked source files and the
+activated editor DLL matched its configured digest. The wheel and
+source archive passed distribution checks. A local no-index install,
+dependency check, smoke run and installed launcher check passed.
+
+The .NET 10 bridge was staged against the installed VALINOR Projects
+assembly and the staged copy matched its hash. The installed HELIX
+package supplied the native producer and its baseline configuration.
+This covers project transfer and revision behavior. The installed host
+feed had no registered SKYFALL tile. Host installation, focus, save and
+restart still need a registered session.
+
+The initial link run passed four offline flight and replay windows. It
+closed with 3,591 frames. ArduPlane failed Cygwin initialization with
+`0xC0000022`. The first run did not find ArduHeli. A separate local probe
+then found its executable and also failed Cygwin initialization. The
+stock EDF check reached the Unreal listener and closed with 299 frames
+before the scheduled Stop. The two automatic flights, replay, GCS
+telemetry and loss recovery remain unverified. No physical TX16S trial
+was attempted. Keep measured aircraft correlation independent.
+
+
+In the 31-file Windows regression selection, 431 checks passed, three
+failed and one was skipped. The failures were a HELIX review timeout,
+a missing replay load observation and a simulated Freeflight pause
+timeout. All three passed on an isolated rerun after the viewer closed,
+with the original assertions and time limits. The full run remains a
+failure. Repeat it separately from the native performance tests. Windows
+symlink creation was unavailable. The weather and geographic math probes
+compiled and passed with MSVC. All 15 power, candidate and viewer
+benchmark checks passed separately after adding power context.
+
+The candidate stack remains open. Repeat on the exact integrated revision
+before any release decision.
+
 ## Candidate evidence from 30 December 2026
 
 These measurements were taken on the Windows RTX 4070 Laptop GPU system
@@ -109,7 +276,7 @@ native mailbox checks, the last received generation and game-thread
 stalls. Repeat with matched host load before attributing a change to the
 editor flags. Keep both receipt and shutdown timeouts unchanged.
 
-### Remaining acceptance work
+### Acceptance work identified on 30 December
 
 1. Repeat the five clean cycles on one exact integrated wheel. Keep the
    raw and pause-aware results, compare default and flat terrain under
@@ -126,15 +293,14 @@ editor flags. Keep both receipt and shutdown timeouts unchanged.
    correlation in their own release gates. No release is qualified by
    this benchmark.
 
-### Development package comparison
+### Original Development package attempt on 30 December
 
 AutomationTool accepted the map and project. A retry with a workspace-local
 Unreal Build Accelerator cache reached the game target. The installed
 UE 5.9 build requires write access under
 `Engine/Intermediate/Build/Win64/x64/UnrealGame/Development/RHI/Gen`
-for generated module files. This workspace lacks that access. No cooked
-binary, startup advantage or packaged asset coverage was verified. Retry
-the staging command on a build machine with writable engine intermediates.
+for generated module files. This workspace lacks that access. That attempt ended before cooking. See the 31 December update for the
+subsequent Windows build using workspace-local tools.
 
 ### Verification scope
 
@@ -173,6 +339,7 @@ for the internal shading resolution. Only compare like-for-like runs.
 | `intervals.jsonl`, `viewer-frames.csv.finished`, `viewer-frames.csv.closed` | The journal retains each successful generation and flight sequence. The two native files contain the most recent finish and the final PID and count. |
 | `workspace-audit.json` | Review the lifecycle, each raw timing window, its last pose and the maximum tick independently. A tick over 100 ms requires investigation even when p95 passes. |
 | `swaps.json`, `unreal.log` | The swap timer includes publishing a preloaded mesh, native processing and stable frame acknowledgement. CAD conversion is excluded. The log splits decoding, smoothing and cache work, partitioning and render submission. |
+| `benchmark.json`, `viewer-frames.csv.terrain` | Compare requested flags with native mode, first settled frame, slices, discarded work, reused geometry, mesh receipt retries and the longest poll gap. |
 | `desktop-timing.json` | Rolling Tk draw, queue and tick statistics. Poll samples require an active Freeflight panel. Separate a 100 ms desktop status timer from the 20 ms input timer. |
 | `workspace.utrace` | Open locally in Unreal Insights. Compare game, render and available GPU tracks with the SKYFALL scopes and hitch timestamps. Tracing adds overhead. |
 | `viewer-frames.csv.samples`, `viewer-frames.csv.pauses` | Match the lower interpolation endpoint and every deliberate hold to a frame, generation and flight sequence. The raw CSV remains unchanged. |
@@ -190,6 +357,32 @@ Samples can be skipped between rendered frames. No stage measures photons
 on the screen. A physical TX16S still needs calibration, handover,
 direction, drift, disconnect and wrong-device checks.
 
+### Integrated Windows runner
+
+Use an isolated installed wheel, a clean checkout and a matching activated
+viewer. Run groups serially. Each invocation prints its local evidence
+directory and checkpoints `phase-l.json` after every case. Review the
+recorded start and end power states. Missing readings are unknown.
+A warning on battery leaves the normal verdicts in place. A timing failure
+with clean shutdown can be compared with later cases. Unverified cleanup
+stops the group. A successful selection alone never qualifies a release.
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+& $python -I -B scripts/check_release_candidate.py --run --checks graphics
+& $python -I -B scripts/check_release_candidate.py --run --checks terrain --leg 40 --accelerated-leg 600
+& $python -I -B scripts/check_release_candidate.py --run --checks terrain
+& $python -I -B scripts/check_release_candidate.py --run --checks cycles endurance
+& $python -I -B scripts/check_release_candidate.py --run --checks links
+& $python -I -B scripts/check_release_candidate.py --run --checks campaign
+```
+
+The first terrain command is a focused comparison. The second covers the
+full route at both rates. To repeat a workspace group on the staged game,
+append `--cooked` and the direct executable returned by the stage. The
+EDF campaign requires its own editor profile. The link and campaign checks
+need a Windows session where both configured simulators can start.
+
 ## Startup, capacity and presentation
 
 ```powershell
@@ -202,8 +395,10 @@ This isolates the local DDC only. Record the engine install, driver, power
 mode, current workload and exact wheel. Each process retains its own
 resource samples when psutil can inspect the process. On NVIDIA systems
 with the standard Windows utility, `gpu.jsonl` also records board name,
-driver, used and total MiB, temperature in °C and utilization percentage
-about every five seconds. These totals include other applications.
+driver, used and total MiB, temperature in °C, utilization percentage,
+performance state, graphics clock in MHz, draw in W and enforced limit
+in W about every five seconds. Each row has a column list. These totals
+include other applications.
 The aggregate reports
 median and slowest readiness. Count failed trials even if later runs pass.
 
@@ -213,6 +408,29 @@ same checks with `--cooked` and its returned direct executable. Verify the
 startup map, engine materials, both geometries, animated parts and launcher,
 the actual viewport, focus and exit before comparing timings. Keep the
 editor profile until the comparison passes.
+
+The default stage uses the installed engine's AutomationTool and requires
+writable build intermediates. `-PrebuiltGame` accepts a separately built
+UEReferenceApp Win64 Development target. It verifies the engine version,
+project, executable and receipt and rejects newer source files. This
+freshness check cannot prove binary provenance. Rebuild after any source
+change. `-AutomationTool` can select a trusted compatible local runner.
+Use `-CookOnly` for a standalone map and material diagnostic.
+
+```powershell
+# Set $engine and $project to your engine root and generated .uproject file.
+$result = & .\scripts\Stage-WorkspaceViewer.ps1 -Engine $engine -Project $project
+$game = ($result | Where-Object { $_.Executable } | Select-Object -Last 1).Executable
+& .\scripts\Start-Skyfall.ps1 -UseInstalled -CookedViewer $game -Check
+& .\scripts\Start-Skyfall.ps1 -UseInstalled -CookedViewer $game
+```
+
+Use the direct executable inside the Windows archive. Keep the entire
+archive together. SKYFALL checks the executable, container files and
+external launcher against their recorded hashes. The checked destinations
+must include the startup map, vertex-color material, shape material,
+cone and cube. These checks detect accidental changes. Use only builds
+from a trusted source. Keep the editor configured for other modes.
 
 The viewer warns at 1.8 million ticks and refuses another sender. Close
 and reopen before the next flight. At two million ticks the viewer exits
@@ -237,8 +455,11 @@ distance accounts for the full unpartitioned bounding box. Check the
 swept volume of moving parts on custom rigs. Body attitude, surface
 commands and rotor phase use the selected simulation time.
 
-The local workspace generates one tile per tick, with up to 81 reusable
-components, 1.28 km per tile and 20 m or 80 m spacing. Boundary vertices
+The local workspace publishes at most one tile per tick, with up to 81
+reusable components, 1.28 km per tile and 20 m or 80 m spacing. Fine
+tiles generate up to twelve rows per tick. Equal-resolution replacements
+reuse their existing mesh sections. Motion inside the settled center tile
+skips the grid search. Boundary vertices
 follow the same coarse height profile. The base plane covers missing
 detail. Use `--flat` to compare the low-cost floor. The optional route
 uses 600 simulated seconds north at 50 m/s, then 600 seconds south, at
