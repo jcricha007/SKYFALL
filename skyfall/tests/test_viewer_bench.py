@@ -72,3 +72,6 @@ def test_series_continues_gpu_samples_without_optional_process_counters(tmp_path
     samples = list((tmp_path/".runs").glob("series-*/*/gpu.jsonl"))
     assert len(samples) == 2
     assert all(len(p.read_text().splitlines()) == 2 for p in samples)
+    for path in samples:
+        columns = json.loads(path.read_text().splitlines()[0])["columns"]
+        assert columns[-4:] == ["pstate", "clocks.gr", "power.draw", "enforced.power.limit"]

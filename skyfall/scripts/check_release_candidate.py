@@ -90,6 +90,21 @@ def candidate(root, cooked=None):
                 game=game_identity(cooked, project) if cooked else None)
 
 
+def system_power():
+    """Report power context without inferring AC from a missing laptop battery."""
+    try:
+        import psutil
+    except ImportError:
+        return {}
+    try:
+        sample = psutil.sensors_battery()
+    except (AttributeError, OSError, NotImplementedError, psutil.Error):
+        return {}
+    if sample is None:
+        return {}
+    return dict(ac=sample.power_plugged, percent=sample.percent)
+
+
 def memory():
     if os.name != "nt":
         return {}
@@ -163,7 +178,10 @@ def main():
     for name, flags in sequence:
         target = output/name
         target.mkdir()
-        row = report["checks"][name] = dict(status="incomplete", start_memory=memory())
+        row = report["checks"][name] = dict(status="incomplete", start_memory=memory(),
+                                              start_power=system_power())
+        if row["start_power"].get("ac") is False:
+            print("On battery power. Repeat on AC before comparing performance.", flush=True)
         checkpoint()
         env = {k:v for k,v in os.environ.items() if not k.startswith("SKYFALL_BENCH_")}
         env["SKYFALL_RUNS"] = str(target)
@@ -195,7 +213,8 @@ def main():
                     row["failures"].append("The requested viewer was not recorded.")
         except (OSError, KeyError, ValueError, TypeError) as exc:
             row.update(status="incomplete", error=str(exc))
-        row.update(end_memory=memory(), elapsed_s=round(time.monotonic()-start, 3))
+        row.update(end_memory=memory(), end_power=system_power(),
+                   elapsed_s=round(time.monotonic()-start, 3))
         checkpoint()
         print(name, row["status"], flush=True)
         if not row.get("clean"):
