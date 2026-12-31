@@ -137,6 +137,9 @@ def test_prepared_native_copy_preserves_sources_and_requires_a_new_build(install
     assert "BoundToAddress(FIPv4Address(127, 0, 0, 1))" in cpp
     assert 'TEXT("OxcartCaptions")' not in cpp
     assert "FQuat::Slerp" in cpp and "BuildTerrain();" in cpp and "BuildMeshFromStl()" in cpp
+    assert "bSceneReady = bFlatLocal || TileBuild.Settled" in cpp
+    assert "WorkspaceWarmFrames = (bSceneReady &&" in cpp
+    assert "LocalKeys[Slot].Z == Step" in cpp and "Tile->UpdateMeshSection(" in cpp
     assert 'TEXT("RedpointStatus")' in cpp and 'BoundToPort(9006)' in cpp
     assert ' * 0.01f' not in cpp  # Metre-sized engine meshes retain metre dimensions.
     assert "Session != RedpointSession" in cpp and "Sequence <= StatusSequence" in cpp

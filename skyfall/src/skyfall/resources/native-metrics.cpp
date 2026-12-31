@@ -20,9 +20,11 @@ void AOxcartPlane::FinishSkyfallMetrics()
     {
         const FString TerrainStats = FString::Printf(
             TEXT("{\"pid\":%u,\"flat\":%s,\"published\":%d,\"slices\":%d,\"discarded\":%d,")
+            TEXT("\"reused\":%d,\"first_grid_frame\":%d,")
             TEXT("\"max_slice_ms\":%.6f,\"max_submit_ms\":%.6f,\"max_poll_ms\":%.6f,\"reply_retries\":%d}"),
             FPlatformProcess::GetCurrentProcessId(), bFlatLocal ? TEXT("true") : TEXT("false"),
-            TileBuild.Published, TileBuild.Slices, TileBuild.Discarded, TileBuild.WorstSlice*1000.,
+            TileBuild.Published, TileBuild.Slices, TileBuild.Discarded, TileBuild.Reused, TileBuild.FirstGridFrame,
+            TileBuild.WorstSlice*1000.,
             TileBuild.WorstSubmit*1000., WorkspaceMaxPollGap*1000., WorkspaceWriteRetries);
         FFileHelper::SaveStringToFile(TerrainStats, *(RedpointMetricsPath + TEXT(".terrain")),
             FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_NoReplaceExisting);

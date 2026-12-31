@@ -328,7 +328,10 @@ class WorkspaceViewer:
                         # Never let a cold shader stall consume the beginning of a flight.
                         warmup = frame_cursor(frames)
                         deadline = time.monotonic() + 240
-                        self.updates.put("Aircraft loaded. Waiting for Unreal frames.")
+                        self.updates.put("Aircraft loaded. Waiting for terrain and stable frames."
+                                         if capabilities.get("workspace_scene_ready") == 1
+                                         and os.getenv("SKYFALL_BENCH_FLAT") != "1"
+                                         else "Aircraft loaded. Waiting for Unreal frames.")
                         continue
                     self.ack = sent
                     self.updates.put("Unreal Engine   ·   C / 1–4  Camera     H  HUD")
