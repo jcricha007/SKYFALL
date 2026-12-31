@@ -50,7 +50,13 @@ def main():
     parser.add_argument("--swaps", type=int, default=0, help="Alternating warm preset selections.")
     parser.add_argument("--cache", help="Isolated alphanumeric cache label. Reuse for a warm run.")
     parser.add_argument("--cooked", type=Path, help="Staged direct Win64 binary with sibling manifest.")
+    parser.add_argument("--size", choices=("embedded","1080p","1440p"), default="embedded")
+    parser.add_argument("--trace", action="store_true", help="Retain a local Unreal Insights file.")
+    parser.add_argument("--orbit", action="store_true", help="Move the camera on the rendered clock.")
     args = parser.parse_args()
+    os.environ["SKYFALL_BENCH_SIZE"] = args.size
+    os.environ["SKYFALL_BENCH_TRACE"] = str(int(args.trace))
+    os.environ["SKYFALL_BENCH_ORBIT"] = str(int(args.orbit))
     if not 0 <= args.swaps <= 100:
         parser.error("Use up to 100 swaps.")
     if args.cache:
@@ -210,6 +216,13 @@ def main():
     if len(intervals) != len(profiles) + 2*int(args.replay):
         failures.append("Missing flight or replay")
     result = audit(desk.viewer.directory, pid, shutdown, intervals, failures + errors)
+    from skyfall.profile_capture import verify_capture
+    try:
+        verify_capture(desk.viewer.directory, result["intervals"])
+    except ValueError as exc:
+        result["failures"].append(str(exc))
+        result["status"] = "failed"
+        (desk.viewer.directory/"workspace-audit.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print("Evidence", desk.viewer.directory, flush=True)
     for item in result["intervals"]:
         metrics = item.get("metrics", {})
