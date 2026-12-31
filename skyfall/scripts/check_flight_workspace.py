@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -14,6 +15,30 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def swaps(viewer, drafts, count, wait):
+    """Measure request through first stable frames with preloaded geometry."""
+    import math
+    choices = [(d.selection(), d.parts) for d in drafts]
+    original = viewer.selection, viewer.parts
+    times = []
+    try:
+        for i in range(count+2):
+            start = time.perf_counter()
+            viewer.select(*choices[i%2])
+            expected = viewer.generation
+            wait(lambda: viewer.ready and viewer.ack == expected, 60)
+            if i >= 2:
+                times.append((time.perf_counter()-start)*1000)
+        result = dict(ms=times, p95_ms=sorted(times)[math.ceil(len(times)*.95)-1],
+                      max_ms=max(times), scope="preloaded mesh to generation drawn")
+        (viewer.directory/"swaps.json").write_text(json.dumps(result, indent=2), encoding="ascii")
+        print("Swaps", result, flush=True)
+        require(result["p95_ms"] < 2000, "Preset switch p95 reached 2 s.")
+    finally:
+        viewer.select(*original)
+        wait(lambda: viewer.ready, 60)
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -22,7 +47,16 @@ def main():
     parser.add_argument("--sitl", action="store_true", help="Also check disarmed ArduHeli and ArduPlane links.")
     parser.add_argument("--replay", action="store_true",
                         help="Replay each offline recording and verify independent frame receipts.")
+    parser.add_argument("--swaps", type=int, default=0, help="Alternating warm preset selections.")
+    parser.add_argument("--cache", help="Isolated alphanumeric cache label. Reuse for a warm run.")
+    parser.add_argument("--cooked", type=Path, help="Staged direct Win64 binary with sibling manifest.")
     args = parser.parse_args()
+    if not 0 <= args.swaps <= 100:
+        parser.error("Use up to 100 swaps.")
+    if args.cache:
+        os.environ["SKYFALL_BENCH_CACHE"] = args.cache
+    if args.cooked:
+        os.environ["SKYFALL_BENCH_COOKED"] = str(args.cooked)
     if args.replay and not args.run:
         parser.error("Use --run with --replay.")
     if args.sitl and not args.run:
@@ -52,9 +86,11 @@ def main():
 
     prepare_process()
     window = tk.Tk()
+    desktop_start = time.monotonic_ns()
     app = Workbench(window)
     desk = app.flight_workspace()
     window.geometry("1250x790")
+    window.after_idle(lambda:desk.viewer.mark("desktop-usable", construction_ns=desktop_start))
     errors = []
     window.report_callback_exception = lambda _, exc, tb: errors.append(str(exc))
 
@@ -103,6 +139,8 @@ def main():
                 wait(lambda: not desk.working)
                 require(desk.built, desk.notice.get())
                 wait(lambda: desk.viewer.ready and desk.fly.instate(["!disabled"]), 600)
+                if not pid and args.swaps:
+                    swaps(desk.viewer, (fixed, helicopter), args.swaps, wait)
                 pid = pid or desk.viewer.process.pid
                 require(desk.viewer.process.pid == pid, "Unreal was replaced during an aircraft change.")
                 require(desk.dock.current and desk.dock.current["process"].pid == pid,

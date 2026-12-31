@@ -64,6 +64,23 @@ def install_overlay(project):
             text = replace_once(text, "TObjectPtr<UStaticMeshComponent> Ramp;",
                                 "TObjectPtr<UProceduralMeshComponent> Launcher;")
             text = replace_once(text, "\t// ---- read by the HUD", """    void PollWorkspace();
+    // Actor-local storage is invalidated when this viewer build exits.
+    struct FDecodedPlane
+    {
+        FVector Cg;
+        float Scale = 0.f;
+        FString Rig;
+        TArray<uint8> Bytes;
+        TArray<FVector> Points, Normals;
+        TArray<int32> Faces;
+        int64 Cost() const
+        {
+            return Bytes.GetAllocatedSize() + Points.GetAllocatedSize() + Normals.GetAllocatedSize()
+                + Faces.GetAllocatedSize() + Rig.GetAllocatedSize();
+        }
+    };
+    TArray<FDecodedPlane> PlaneCache;
+    FString RigSource;
     bool ShowHardhome();
     bool bSkyfallWorkspace = false;
     double WorkspaceNextCheck = 0., WorkspaceDistance = 300.;
@@ -262,8 +279,60 @@ def install_overlay(project):
         }''')
             text = replace_once(text, 'RecordRedpointFrame(Dt);', 'RecordRedpointFrame(Dt);\n\tFinishWorkspaceFlight();')
             text += '\n' + (PACKAGE / 'resources/articulation.cpp').read_text(encoding='utf-8')
+            text = replace_once(text, 'TArray<FVector> FaceN;', '''const double Started = FPlatformTime::Seconds();
+    double Decoded = Started;
+    RigSource.Reset();
+    if (bSkyfallWorkspace && bSkyfallRig)
+    {
+        const FString Path = StlPath + TEXT(".parts");
+        if (IFileManager::Get().FileSize(*Path) > 16384 ||
+            !FFileHelper::LoadFileToString(RigSource, *Path) || RigSource.IsEmpty()) return false;
+    }
+    const auto* Cached = PlaneCache.FindByPredicate([&](const FDecodedPlane& Entry)
+    {
+        return Entry.Scale == ScaleF && Entry.Cg == CgStlMm && Entry.Rig.Equals(RigSource, ESearchCase::CaseSensitive)
+            && Entry.Bytes == Data;
+    });
+    const bool Reused = Cached != nullptr;
+    if (Cached)
+    {
+        Verts = Cached->Points;
+        Normals = Cached->Normals;
+        Tris = Cached->Faces;
+        Decoded = FPlatformTime::Seconds();
+    }
+    else
+    {
+    TArray<FVector> FaceN;''')
+            text = replace_once(text, '// Smooth shading:', 'Decoded = FPlatformTime::Seconds();\n    // Smooth shading:')
+            text = replace_once(text, 'Body->CreateMeshSection(0, Verts,', '''// Repartition against the checked source even on a warm selection.
+        constexpr int64 Limit = 128LL << 20;
+        const int64 Bytes = Data.GetAllocatedSize()+Verts.GetAllocatedSize()+Normals.GetAllocatedSize()
+            +Tris.GetAllocatedSize()+RigSource.GetAllocatedSize();
+        if (bSkyfallWorkspace && Bytes <= Limit)
+        {
+            FDecodedPlane Entry{CgStlMm, ScaleF, RigSource, MoveTemp(Data), Verts, Normals, Tris};
+            if (Entry.Cost() <= Limit)
+            {
+                while (!PlaneCache.IsEmpty() && (PlaneCache.Num() >= 2 ||
+                       PlaneCache.Last().Cost()+Entry.Cost() > Limit)) PlaneCache.RemoveAt(0);
+                PlaneCache.Add(MoveTemp(Entry));
+            }
+        }
+    }
+    const double Smoothed = FPlatformTime::Seconds();
+    Body->CreateMeshSection(0, Verts,''')
             text = replace_once(text, 'Body->CreateMeshSection(0, Verts,',
-                'if (!PartitionSkyfallMesh(Verts, Normals, Tris)) return false;\n\tBody->CreateMeshSection(0, Verts,')
+                '''if (!PartitionSkyfallMesh(Verts, Normals, Tris)) return false;
+    const double Split = FPlatformTime::Seconds();
+    Body->CreateMeshSection(0, Verts,''')
+            text = replace_once(text, 'Body->SetRelativeScale3D(FVector(ScaleF));', '''Body->SetRelativeScale3D(FVector(ScaleF));
+    if (bSkyfallWorkspace)
+    {
+        UE_LOG(LogTemp, Display, TEXT("SKYFALL mesh gen=%d hit=%d decode_ms=%.3f normals_cache_ms=%.3f partition_ms=%.3f submit_ms=%.3f"),
+            WorkspaceGeneration, int32(Reused), (Decoded-Started)*1.e3, (Smoothed-Decoded)*1.e3,
+            (Split-Smoothed)*1.e3, (FPlatformTime::Seconds()-Split)*1.e3);
+    }''')
             text = replace_once(text, '\tApplyCamera(Dt);', '''\tSkyfallGear = FMath::FInterpConstantTo(SkyfallGear, bSkyfallGearDown ? 1.0 : 0.0, double(Dt), 0.5);
 \tAnimateSkyfallParts();
 \tif (!bSkyfallFree) ApplyCamera(Dt);''')

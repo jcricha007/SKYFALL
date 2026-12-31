@@ -13,11 +13,18 @@ def instrument(command,output):
     return [arg for arg in command if not arg.lower().startswith('-redpointmetrics=')]+['-RedpointMetrics='+str((Path(output)/'viewer-frames.csv').resolve())]
 
 
+def viewer_manifest(command):
+    # Cooked comparisons use the direct executable with a sibling manifest.
+    if Path(command[0]).name.lower() == "uereferenceapp.exe":
+        return Path(command[0]).parent / "redpoint-viewer.json"
+    return Path(command[1]).parent / "redpoint-viewer.json"
+
+
 def supports_shutdown(command):
     """Read the viewer overlay capability without assuming old projects support it."""
     if len(command) < 2:
         return False
-    manifest = Path(command[1]).parent / "redpoint-viewer.json"
+    manifest = viewer_manifest(command)
     try:
         with manifest.open("rb") as stream:
             raw = stream.read(65537)
