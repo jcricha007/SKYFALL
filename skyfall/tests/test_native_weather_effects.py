@@ -1,6 +1,5 @@
 """Behavioral source contract plus portable native math, not UE visual acceptance."""
 from copy import deepcopy
-import shutil
 import subprocess
 import re
 
@@ -13,18 +12,14 @@ from skyfall.weather_visuals import weather_visuals
 from test_forecast_weather import snapshot
 
 
-def test_json_forward_declaration_matches_unreal_class_key(tmp_path):
+def test_json_forward_declaration_matches_unreal_class_key(tmp_path, compile_cpp):
     """UE 5.7/MSVC treats a class/struct mismatch here as build error C4099."""
     header = (PACKAGE / 'resources/RedpointWorld.h').read_text()
     declaration = re.findall(r'^(?:class|struct) FJsonObject;$', header, re.MULTILINE)
     assert declaration == ['class FJsonObject;']
-    compiler = shutil.which('g++') or shutil.which('clang++')
-    if not compiler:
-        return  # Source contract checked; actual Unreal compile is separate.
     source = tmp_path / 'json-class.cpp'
     source.write_text('class FJsonObject {};\n' + declaration[0] + '\nint main() {}\n')
-    subprocess.run([compiler, '-std=c++17', '-Wmismatched-tags', '-Werror',
-                    '-fsyntax-only', str(source)], check=True)
+    compile_cpp(source, syntax_only=True)
 
 
 def test_native_forecast_intent_is_frozen_and_does_not_mutate_physics():
@@ -84,10 +79,7 @@ def test_native_source_contract_budget_ownership_and_legacy_boundary():
     assert 'Sky->' not in tick
 
 
-def test_portable_native_weather_math(tmp_path):
-    compiler = shutil.which('g++') or shutil.which('clang++')
-    if not compiler:
-        pytest.skip('C++ compiler unavailable; Unreal compile is separate acceptance')
+def test_portable_native_weather_math(tmp_path, compile_cpp):
     source = tmp_path / 'weather.cpp'
     source.write_text(r'''
 #include "RedpointWeatherMath.h"
@@ -128,8 +120,7 @@ int main() {
     }
 }
 ''')
-    executable = tmp_path / 'weather'
-    subprocess.run([compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror', '-I', str(PACKAGE / 'resources'), str(source), '-o', str(executable)], check=True)
+    executable = compile_cpp(source)
     subprocess.run([str(executable)], check=True)
 
 

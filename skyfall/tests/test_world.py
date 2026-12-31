@@ -53,9 +53,7 @@ def test_invalid_scene_cannot_be_saved(field, value):
     with pytest.raises(ValueError): resolve(scenario)
 
 
-def test_cpp_position_and_attitude_axes_match_known_geographic_displacements(tmp_path):
-    compiler = shutil.which('g++') or shutil.which('clang++')
-    if not compiler: pytest.skip('Portable C++ compiler unavailable; Unreal build remains the Windows gate')
+def test_cpp_position_and_attitude_axes_match_known_geographic_displacements(tmp_path, compile_cpp):
     source = tmp_path / 'geo.cpp'
     source.write_text('''#include "RedpointGeoMath.h"
 #include <iomanip>
@@ -69,8 +67,7 @@ int main() {
                   << " " << std::cos(yaw) << " " << std::sin(yaw) << "\\n";
     }
 }''')
-    exe = tmp_path / 'geo-test'
-    subprocess.run([compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror', '-I', str(PACKAGE / 'resources'), str(source), '-o', str(exe)], check=True, capture_output=True)
+    exe = compile_cpp(source)
     vectors = []
     for site in world.sites().values():
         lat, lon = site['home']['lat'], site['home']['lon']
