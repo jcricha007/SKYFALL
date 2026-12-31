@@ -1,10 +1,11 @@
 # An opt-in local staging comparison. Leave the editor profile unchanged.
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Game')]
 param(
     [Parameter(Mandatory=$true)][string]$Engine,
     [Parameter(Mandatory=$true)][string]$Project,
     [string]$Python,
-    [switch]$CookOnly
+    [Parameter(ParameterSetName='Map')][switch]$CookOnly,
+    [Parameter(ParameterSetName='Game')][switch]$PrebuiltGame
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
@@ -35,7 +36,7 @@ if ($CookOnly) {
     $Cooked = Join-Path $Output 'Cooked'
     & $Editor $Descriptor -run=Cook -TargetPlatform=Windows -Map=/Game/Levels/StartupLevel `
         "-OutputDir=$Cooked" -NoP4 -Unattended -NoSound -NullRHI -NoAnalytics -DisablePython `
-        -NoDDCCleanup -NoZenAutoLaunch -NoZenStore '-ddc=(InstalledEnginePak,Local)' `
+        -NoDDCCleanup -NoZenAutoLaunch -SkipZenStore '-ddc=(InstalledEnginePak,Local)' `
         "-LocalDataCachePath=$Runtime\UnrealProbeDDC" "-abslog=$Output\cook.log"
     if ($LASTEXITCODE) { throw "Map cook failed. Check $Output\cook.log" }
     $Maps = @(Get-ChildItem -LiteralPath $Cooked -Recurse -File -Filter StartupLevel.umap |
@@ -44,13 +45,64 @@ if ($CookOnly) {
     [pscustomobject]@{Stage='MapOnly'; Map=$Maps[0].FullName; Executable=$null}
     return
 }
-& $Run BuildCookRun "-project=$Descriptor" -noP4 -installed -unattended -utf8output -platform=Win64 -clientconfig=Development -NoCompileEditor -build -cook -map=/Game/Levels/StartupLevel -stage -pak -archive "-archivedirectory=$Output" "-ubtargs=-MaxParallelActions=2 -NoUBA -NoUBALocal -UBARootDir=`"$Runtime\CookUBA`""
-if ($LASTEXITCODE -ne 0) { throw "Cook or stage failed. Check the local AutomationTool log and $Output." }
+$BuildAction = '-build'
+if ($PrebuiltGame) {
+    # Builds performed separately by UBT must match this Development project.
+    $Binaries = Join-Path $ProjectRoot 'Binaries\Win64'
+    $Receipt = Get-Content -LiteralPath (Join-Path $Binaries 'UEReferenceApp.target') -Raw | ConvertFrom-Json
+    $Version = Get-Content -LiteralPath (Join-Path $EngineRoot 'Engine\Build\Build.version') -Raw | ConvertFrom-Json
+    $Built = Get-Item -LiteralPath (Join-Path $Binaries 'UEReferenceApp.exe')
+    if ($Receipt.TargetName -ne 'UEReferenceApp' -or $Receipt.Platform -ne 'Win64' -or
+        $Receipt.TargetType -ne 'Game' -or $Receipt.Configuration -ne 'Development' -or
+        $Receipt.Launch -ne '$(ProjectDir)/Binaries/Win64/UEReferenceApp.exe' -or
+        $Receipt.Project -ne '../../UEReferenceApp.uproject' -or $Built.Length -eq 0) {
+        throw 'Expected a Win64 Development executable and matching build receipt.'
+    }
+    foreach ($Field in 'MajorVersion', 'MinorVersion', 'PatchVersion', 'Changelist') {
+        if ($null -eq $Version.$Field -or $Receipt.Version.$Field -ne $Version.$Field) {
+            throw 'The game and selected Unreal installation have different build versions.'
+        }
+    }
+    $Inputs = @(Get-Item -LiteralPath $Descriptor, $Manifest)
+    $Inputs += Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'Source') -Recurse -File
+    foreach ($Plugin in (Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'Plugins') -Directory)) {
+        $Inputs += Get-ChildItem -LiteralPath $Plugin.FullName -File -Filter '*.uplugin'
+        $Source = Join-Path $Plugin.FullName 'Source'
+        if (Test-Path -LiteralPath $Source) {
+            $Inputs += Get-ChildItem -LiteralPath $Source -Recurse -File
+        }
+    }
+    if ($Inputs | Where-Object { $_.LastWriteTimeUtc -gt $Built.LastWriteTimeUtc }) {
+        throw 'Rebuild the game after updating its source or overlay.'
+    }
+    $BuildAction = '-skipbuild'
+}
+$CookOptions = "-AdditionalCookerOptions=-NoDDCCleanup -NoAnalytics -DisablePython -NoZenAutoLaunch -SkipZenStore -ddc=(InstalledEnginePak,Local) -LocalDataCachePath=$Runtime\UnrealProbeDDC"
+# Keep UAT's commandlet scratch and logs beside the generated project.
+$LocalUat = Join-Path $Output 'Automation'
+$Previous = @{}
+try {
+    foreach ($Name in 'uebp_EngineSavedFolder', 'uebp_LogFolder', 'uebp_FinalLogFolder') {
+        $Previous[$Name] = [Environment]::GetEnvironmentVariable($Name)
+        $Folder = if ($Name -eq 'uebp_EngineSavedFolder') { $LocalUat } else { Join-Path $LocalUat 'Logs' }
+        [void][IO.Directory]::CreateDirectory($Folder)
+        [Environment]::SetEnvironmentVariable($Name, $Folder)
+    }
+    & $Run BuildCookRun "-project=$Descriptor" -noP4 -installed -unattended -utf8output `
+        -platform=Win64 -clientconfig=Development -NoCompileEditor $BuildAction -cook $CookOptions `
+        -map=/Game/Levels/StartupLevel -SkipZenStore -stage -pak -archive "-archivedirectory=$Output" `
+        "-ubtargs=-MaxParallelActions=2 -NoUBA -NoUBALocal -UBARootDir=`"$Runtime\CookUBA`""
+    if ($LASTEXITCODE -ne 0) { throw "Cook or stage failed. Check $LocalUat\Logs." }
+} finally {
+    foreach ($Name in $Previous.Keys) {
+        [Environment]::SetEnvironmentVariable($Name, $Previous[$Name])
+    }
+}
 $Binary = Join-Path $Output 'Windows\UEReferenceApp\Binaries\Win64\UEReferenceApp.exe'
 if (!(Test-Path -LiteralPath $Binary -PathType Leaf)) { throw 'Direct staged executable missing.' }
 & $Python -I -B (Join-Path $Root 'src\skyfall\viewer_package.py') --project $ProjectRoot --binary $Binary
 if ($LASTEXITCODE) { throw "Game archive verification failed in $Output." }
 [pscustomobject]@{
     Executable = $Binary
-    StagedBytes = (Get-ChildItem -LiteralPath $Output -Recurse -File | Measure-Object -Property Length -Sum).Sum
+    StagedBytes = (Get-ChildItem -LiteralPath (Join-Path $Output 'Windows') -Recurse -File | Measure-Object -Property Length -Sum).Sum
 }
