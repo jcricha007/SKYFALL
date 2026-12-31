@@ -27,6 +27,10 @@ def score(directory):
                 windows=len(verdict["intervals"]), shutdown=life["shutdown"])
 
 
+GPU_FIELDS = ("name", "driver_version", "memory.used", "memory.total",
+              "temperature.gpu", "utilization.gpu", "pstate", "clocks.gr", "power.draw", "enforced.power.limit")
+
+
 def gpu_sample():
     """One board-wide snapshot for context, never attributed to one process."""
     utility = Path(os.environ.get("SystemRoot", ""))/"System32"/"nvidia-smi.exe"
@@ -34,7 +38,7 @@ def gpu_sample():
         return None
     try:
         cmd = [str(utility), "--format=csv,noheader,nounits",
-               "--query-gpu=name,driver_version,memory.used,memory.total,temperature.gpu,utilization.gpu"]
+               "--query-gpu=" + ",".join(GPU_FIELDS)]
         data = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=3,
                               creationflags=subprocess.CREATE_NO_WINDOW)
         return data.stdout.strip().splitlines()
@@ -78,7 +82,8 @@ def main():
                         snapshot = gpu_sample()
                         if snapshot:
                             with (target/"gpu.jsonl").open("a", encoding="ascii") as stream:
-                                print(json.dumps(dict(at=time.monotonic(), boards=snapshot)),file=stream)
+                                print(json.dumps(dict(at=time.monotonic(), columns=GPU_FIELDS,
+                                                      boards=snapshot)), file=stream)
                         next_gpu = time.monotonic()+5.
                     try:
                         import psutil

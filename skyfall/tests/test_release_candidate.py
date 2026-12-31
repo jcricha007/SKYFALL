@@ -1,6 +1,8 @@
 """Stop independent release runs if the previous native process was not verified."""
 import importlib.util
 import json
+import sys
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -66,3 +68,16 @@ def test_staged_comparison_requires_matching_overlay_and_launcher(tmp_path, monk
     local.write_bytes(b"new")
     with pytest.raises(ValueError, match="launcher"):
         runner.game_identity("test", tmp_path)
+
+
+def test_power_metadata_distinguishes_battery_ac_and_unavailable(monkeypatch):
+    sensor = SimpleNamespace(Error=RuntimeError)
+    monkeypatch.setitem(sys.modules, "psutil", sensor)
+    assert runner.system_power() == {}
+    sensor.sensors_battery = lambda: None
+    assert runner.system_power() == {}
+    for ac in (True, False):
+        sensor.sensors_battery = lambda: SimpleNamespace(percent=22.5, power_plugged=ac)
+        assert runner.system_power() == {"ac": ac, "percent": 22.5}
+    monkeypatch.setitem(sys.modules, "psutil", None)
+    assert runner.system_power() == {}
