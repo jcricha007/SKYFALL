@@ -52,6 +52,7 @@ def main():
     parser.add_argument("--cooked", type=Path, help="Staged direct Win64 binary with sibling manifest.")
     parser.add_argument("--size", choices=("embedded","1080p","1440p"), default="embedded")
     parser.add_argument("--trace", action="store_true", help="Retain a local Unreal Insights file.")
+    parser.add_argument("--no-shadows", action="store_true", help="Isolate shadow cost in this run only.")
     parser.add_argument("--orbit", action="store_true", help="Move the camera on the rendered clock.")
     parser.add_argument("--flat", action="store_true", help="Compare the flat local ground fallback.")
     parser.add_argument("--route-rate", type=int, choices=range(1,21),
@@ -59,6 +60,7 @@ def main():
     args = parser.parse_args()
     if args.route_rate and (args.sitl or not args.run):
         parser.error("The visual route requires --run without --sitl.")
+    os.environ["SKYFALL_BENCH_NO_SHADOWS"] = str(int(args.no_shadows))
     os.environ["SKYFALL_BENCH_FLAT"] = str(int(args.flat))
     os.environ["SKYFALL_BENCH_SIZE"] = args.size
     os.environ["SKYFALL_BENCH_TRACE"] = str(int(args.trace))

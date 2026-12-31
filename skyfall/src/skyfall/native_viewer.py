@@ -64,6 +64,10 @@ def install_overlay(project):
             text = replace_once(text, "TObjectPtr<UStaticMeshComponent> Ramp;",
                                 "TObjectPtr<UProceduralMeshComponent> Launcher;")
             text = replace_once(text, "\t// ---- read by the HUD", """    void PollWorkspace();
+    void PublishWorkspaceReply();
+    FString PendingWorkspaceReply;
+    double WorkspaceMaxPollGap = 0., WorkspacePollTime = 0.;
+    int32 WorkspacePolls = 0, WorkspaceWriteRetries = 0;
     bool bFlatLocal = false;
     void StreamLocalTerrain();
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> LocalTiles;
@@ -445,7 +449,7 @@ def install_overlay(project):
     if plugin is None: plugins.append({"Name": "ProceduralMeshComponent", "Enabled": True})
     else: plugin["Enabled"] = True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_pause': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'workspace_camera': 1, 'workspace_tiles': 1, 'hardhome_fw05': 1})+'\n')
+    (project / 'redpoint-viewer.json').write_text(json.dumps({'schema_version': 1, 'fidelity_version': 1, 'vulcan_visual_version': 1, 'window_receipt_version': 1, 'shutdown_version': 1, 'workspace_version': 1, 'workspace_finish': 1, 'workspace_pause': 1, 'workspace_parts': 1, 'workspace_drawn': 1, 'workspace_reply_retry': 1, 'workspace_camera': 1, 'workspace_tiles': 1, 'hardhome_fw05': 1})+'\n')
 
 
 def install_cesium_overlay(project):

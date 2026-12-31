@@ -28,6 +28,9 @@ def capture(command, directory):
         args.append("-SkyfallOrbit")
     if os.getenv("SKYFALL_BENCH_FLAT") == "1":
         args.append("-SkyfallFlat")
+    if os.getenv("SKYFALL_BENCH_NO_SHADOWS") == "1":
+        # One variable at a time. Never reduce internal rendering resolution.
+        args = [arg+",r.ShadowQuality 0" if arg.startswith("-ExecCmds=") else arg for arg in args]
     size = viewport()
     if size:
         args = [arg for arg in args if not arg.lower().startswith(("-resx=", "-resy="))]

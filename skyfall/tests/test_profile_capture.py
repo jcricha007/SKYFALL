@@ -28,3 +28,14 @@ def test_presentation_requires_matching_process_and_display_change(tmp_path):
     result = presented(path,1,"abc")
     assert result["displayed"] == 120 and result["p99_ms"] == 42
     assert result["over_budget"] == 2 and not result["intervals_in_target"]
+
+
+def test_shadow_trial_preserves_resolution_and_does_not_change_defaults(tmp_path, monkeypatch):
+    command = ["Editor", "-ExecCmds=t.MaxFPS 60", "-ResX=1100"]
+    monkeypatch.setenv("SKYFALL_BENCH_SIZE", "1440p")
+    monkeypatch.setenv("SKYFALL_BENCH_NO_SHADOWS", "1")
+    args = capture(command, tmp_path)
+    assert "-ResX=2560" in args and "-ResY=1440" in args
+    assert "r.ShadowQuality 0" in args[1] and "r.ScreenPercentage 100" in args[1]
+    monkeypatch.delenv("SKYFALL_BENCH_NO_SHADOWS")
+    assert "ShadowQuality" not in " ".join(capture(command, tmp_path))

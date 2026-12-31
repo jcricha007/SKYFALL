@@ -16,6 +16,11 @@ void AOxcartPlane::FinishSkyfallMetrics()
 {
     FlushRedpointMetrics();
     if (!bSkyfallStopRequested || RedpointMetricsPath.IsEmpty()) return;
+    if (bSkyfallWorkspace)
+    {
+        UE_LOG(LogTemp, Display, TEXT("SKYFALL: closing generation %d, frames %d, polls %d, longest gap %.2f ms, write retries %d"),
+            WorkspaceGeneration, RedpointMetricsCount, WorkspacePolls, WorkspaceMaxPollGap * 1000., WorkspaceWriteRetries);
+    }
     const FString Receipt = FString::Printf(TEXT("{\"pid\":%u,\"frames\":%d}"),
         FPlatformProcess::GetCurrentProcessId(), RedpointMetricsCount);
     if (!FFileHelper::SaveStringToFile(Receipt, *(RedpointMetricsPath + TEXT(".closed")),

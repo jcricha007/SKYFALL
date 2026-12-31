@@ -300,7 +300,10 @@ class WorkspaceViewer:
                             raise TimeoutError("Mesh loaded but Unreal did not start rendering regularly.")
                         continue
                     if time.monotonic() > deadline:
-                        raise TimeoutError("No aircraft receipt. Check the viewer build.")
+                        self.mark("load-timeout", generation=sent, last_ready=self.ack,
+                                  pending=frames.with_suffix(".csv.load").is_file(),
+                                  frame_bytes=frame_cursor(frames))
+                        raise TimeoutError(f"No aircraft receipt for generation {sent} after 45 s. Check the viewer log.")
                     try:
                         response = reply.read_text(encoding="ascii").split()
                     except (FileNotFoundError, PermissionError):
