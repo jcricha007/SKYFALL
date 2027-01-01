@@ -303,7 +303,7 @@ def report(run_dir):
 
 def run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=None, on_pose=None, emit=None,
                 pilot_commands=None, on_observation=None, on_director_event=None, connect_only=False, on_viewer=None,
-                on_planner=None, workspace_relay=False):
+                on_planner=None, workspace_relay=False, on_workspace_end=None):
     from .session_contract import SessionContract
     output_existed=Path(run_dir).exists()
     contract=SessionContract('engine-smoke' if smoke else 'native',dict(scenario=scenario))
@@ -313,7 +313,8 @@ def run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=No
         if on_pose:on_pose(pose)
     try:
         result=_run_session(scenario,run_dir,smoke,fly_mission,stop_event,receive,emit,
-                            pilot_commands,on_observation,on_director_event,connect_only,on_viewer,on_planner,workspace_relay)
+                            pilot_commands,on_observation,on_director_event,connect_only,on_viewer,on_planner,
+                            workspace_relay,on_workspace_end)
         meta=json.loads((Path(run_dir)/'run.json').read_text())
         contract.transition('failed' if meta['state']=='failed' else 'stopped' if meta['state']=='stopped' else 'completed')
         return result
@@ -326,7 +327,7 @@ def run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=No
 
 def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=None, on_pose=None, emit=None,
                 pilot_commands=None, on_observation=None, on_director_event=None, connect_only=False, on_viewer=None,
-                on_planner=None, workspace_relay=False):
+                on_planner=None, workspace_relay=False, on_workspace_end=None):
     if connect_only and (smoke or fly_mission):
         raise ValueError('Connect SITL runs independently of smoke and mission control')
     stop_event = stop_event or threading.Event()
@@ -458,9 +459,13 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
                                    frame_log=run / "viewer-frames.csv"): return run
             event("Unreal pose listener is ready")
         # The bridge already sends a copy to Unreal. Never echo it a second time.
-        recorder = Recorder(run, pose_received, viewer_port=None)
-        recorder.start()
         command = [sys.executable, "-m", "skyfall.worker", str(run)]
+        if workspace_relay and on_workspace_end is not None:
+            recorder = Recorder(run, pose_received, viewer_port=None, on_stream_end=on_workspace_end)
+            command.extend(["--stream-id", recorder.stream_id.hex])
+        else:
+            recorder = Recorder(run, pose_received, viewer_port=None)
+        recorder.start()
         if not workspace_relay:
             command.extend(["--viewer-port", "9003"])
         if smoke: command += ["--smoke"]

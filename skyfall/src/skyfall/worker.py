@@ -8,10 +8,11 @@ import signal
 import socket
 import sys
 import time
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 from .model import load_module
-from .protocol import Pose, servo_packet
+from .protocol import Pose, STREAM_END, servo_packet
 from .scenario import VENDOR
 from .network import DatagramSender
 from .snapshot import verify_snapshot
@@ -41,13 +42,17 @@ class PoseOutput:
         self.last_send, self.last_t = now, pose.t
         return self.recorder.sendto(packet, destination)
 
+    def finish(self, destination, stream_id):
+        if self.last_t >= 0:
+            self.recorder.sendto(STREAM_END.pack(b"END1", stream_id.bytes, self.last_t), destination)
+
     def close(self):
         self.recorder.close()
         if self.viewer:
             self.viewer.close()
 
 
-def run_worker(run_dir, port=9002, viz_port=19003, smoke=False, viewer_port=None):
+def run_worker(run_dir, port=9002, viz_port=19003, smoke=False, viewer_port=None, stream_id=None):
     verify_snapshot()
     run = Path(run_dir).resolve()
     helpers = load_module("jsb_model", VENDOR / "sim/jsb_model.py")
@@ -178,7 +183,15 @@ def run_worker(run_dir, port=9002, viz_port=19003, smoke=False, viewer_port=None
     finally:
         if sensor_log: sensor_log.close()
         bridge.sock.close()
-        if bridge.viz: bridge.viz[1].close()
+        if bridge.viz:
+            destination, output = bridge.viz
+            try:
+                # Complete the workspace interval on the same socket as the poses.
+                # Interpreter shutdown and reporting can take several hundred ms.
+                if stream_id is not None and status != "failed":
+                    output.finish(destination, stream_id)
+            finally:
+                output.close()
         if use_physics_adapter and physics_dt is not None and bridge.fdm.faults:
             bridge.fdm.faults.close()
         (run / "bridge-result.json").write_text(json.dumps({"status": status, "sim_time_s": bridge.t,
@@ -205,9 +218,10 @@ def main():
     parser.add_argument("--port", type=int, default=9002)
     parser.add_argument("--viz-port", type=int, default=19003)
     parser.add_argument("--viewer-port", type=int)
+    parser.add_argument("--stream-id", type=uuid.UUID)
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
-    return run_worker(args.run, args.port, args.viz_port, args.smoke, args.viewer_port)
+    return run_worker(args.run, args.port, args.viz_port, args.smoke, args.viewer_port, args.stream_id)
 
 
 if __name__ == "__main__": raise SystemExit(main())

@@ -4,6 +4,8 @@ import math
 import struct
 
 POSE = struct.Struct("<12fi")
+# Private worker -> recorder message. Never sent to Unreal or saved as a pose.
+STREAM_END = struct.Struct("<4s16sf")
 PHASES = ("HOLD", "RAMP", "FLIGHT", "CRASHED")
 
 

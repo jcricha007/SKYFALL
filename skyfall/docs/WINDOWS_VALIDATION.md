@@ -142,13 +142,25 @@ aircraft type and telemetry with the disarmed connection tests below.
 | `0xC000007B` | Check the architecture of the executable and its support files. |
 | `0xC0000142` alone | A DLL failed to initialize. Look for the specific cause before changing runtimes. |
 
-The managed session on 31 December 2026 rejected both ArduPlane 4.7.4-beta1
-and ArduHeli 4.8.0-dev during Cygwin initialization. The five support DLLs
-in both bundles matched the existing ArduPlane staging receipt. The same
-ArduPlane executable passed a previous desktop heartbeat test. Each launch
-still needs its own check. Both the flight path and the `links` runner now
-record startup failures before committing to the simulation. A blocked run
-cannot earn a flight or rendering pass.
+### Windows desktop results on 31 December 2026
+
+The managed terminal denied Cygwin named-object creation for both ArduPlane
+4.7.4-beta1 and ArduHeli 4.8.0-dev. Both executables ran from the regular
+Windows desktop with the existing DLLs and account permissions. The separate
+ArduPlane check recorded three advancing disarmed heartbeats and 189 JSBSim
+samples. The packaged workspace then recorded 31 heartbeats per vehicle
+over 30 simulated seconds each. ArduHeli observed the rotary model and
+ArduPlane stayed in connection mode. These checks exclude mission control,
+Mission Planner and hardware input.
+
+The first desktop run passed five of six rendering intervals. All 28 late
+frames in the fixed-wing connection interval occurred at the final pose.
+Maximum pose age rose from 67 ms during the stream to 808 ms during cleanup.
+The worker now signals completion on the recorder socket before cleanup.
+Two separate real-time replays of all 1,801 recorded poses through the
+updated relay and packaged Unreal held the producer open for an extra
+second. Neither exceeded the unchanged 250 ms limit. Peak ages were 52 ms
+and 51 ms. Repeat the live desktop check to verify the full path.
 
 [ArduPilot recommends WSL for development](https://ardupilot.org/dev/docs/building-setup-windows.html).
 A Linux SITL build would need a separate launch and shutdown path plus

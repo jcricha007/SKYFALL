@@ -222,6 +222,13 @@ The third command runs both profiles and adds two passive SITL checks.
 Mission Planner stays disabled during these checks. A Cygwin startup denial such as
 `0xC0000022` happens before a heartbeat and is a failed SITL check.
 
+For fixed-wing SITL, the worker signals the end of its pose stream to the
+recorder over the same loopback socket. The recorder checks the run ID,
+sender and final timestamp before asking Unreal to acknowledge the last
+pose. This lets the viewer finish the interval while SKYFALL closes the
+simulator and writes the report. A missing final pose fails the check.
+The end signal stays out of the recording and the Unreal pose protocol.
+
 The default output directory is `%USERPROFILE%\SKYFALL\runs` unless
 `SKYFALL_RUNS` is set. Each flight has a separate folder with
 `flight-case.json`, `workspace.json`, `poses.jsonl`, `run.json` and
