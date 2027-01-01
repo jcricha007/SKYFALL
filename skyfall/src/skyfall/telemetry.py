@@ -7,15 +7,18 @@ import socket
 import struct
 import threading
 import time
+import uuid
 from pathlib import Path
-from .protocol import Pose
+from .protocol import Pose, STREAM_END
 from .network import DatagramSender
 
 
 class Recorder:
-    def __init__(self, run_dir, callback=None, port=19003, viewer_port=9003):
+    def __init__(self, run_dir, callback=None, port=19003, viewer_port=9003, *, on_stream_end=None):
         self.run = Path(run_dir)
         self.callback = callback or (lambda pose: None)
+        self.on_stream_end = on_stream_end
+        self.stream_id = uuid.uuid4() if on_stream_end is not None else None
         self.viewer_port = viewer_port
         self.viewer = None
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -39,13 +42,22 @@ class Recorder:
         try:
             with (self.run / "poses.jsonl").open("w", buffering=1) as output:
                 last_t = -1
+                last_peer = None
                 while not self.stop_event.is_set():
-                    try: packet, _ = self.sock.recvfrom(512)
+                    try: packet, peer = self.sock.recvfrom(512)
                     except socket.timeout: continue
+                    if self.stream_id is not None and len(packet) == STREAM_END.size:
+                        tag, identity, final_t = STREAM_END.unpack(packet)
+                        if tag != b"END1" or identity != self.stream_id.bytes or peer != last_peer:
+                            continue
+                        if final_t != last_t:
+                            raise ValueError("The recorder missed the final workspace pose")
+                        self.on_stream_end()
+                        return
                     try: pose = Pose.decode(packet)
                     except ValueError: continue
                     if pose.t < last_t: raise ValueError("Pose clock moved backwards")
-                    last_t = pose.t
+                    last_t, last_peer = pose.t, peer
                     output.write(json.dumps(pose.dict(), allow_nan=False) + "\n")
                     if self.viewer: self.viewer.sendto(packet, ("127.0.0.1", self.viewer_port))
                     self.callback(pose)
@@ -53,7 +65,8 @@ class Recorder:
 
     def close(self):
         self.stop_event.set()
-        if self.thread.ident is not None: self.thread.join(timeout=2)
+        # A workspace finish can wait up to two seconds for Unreal's receipt.
+        if self.thread.ident is not None: self.thread.join(timeout=3 if self.on_stream_end else 2)
         self.sock.close()
         if self.viewer: self.viewer.close()
 

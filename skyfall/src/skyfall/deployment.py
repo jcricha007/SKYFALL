@@ -85,7 +85,8 @@ def deploy(case, run, viewer, stop, receive, emit, panel, *, planner=False, heli
                 mission = data["profile"] == MISSION
                 return run_session(scenario, run, fly_mission=mission, connect_only=not mission,
                                    stop_event=stop, on_pose=receive_live, emit=emit,
-                                   on_observation=panel.observe, on_planner=panel.own, workspace_relay=True)
+                                   on_observation=panel.observe, on_planner=panel.own,
+                                   workspace_relay=True, on_workspace_end=finish)
             link = None
             if heli:
                 from .heli_sitl import HelicopterObserver

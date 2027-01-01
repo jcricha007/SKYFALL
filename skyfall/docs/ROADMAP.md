@@ -27,12 +27,13 @@ default. Keep CPU-intensive regressions separate from performance runs.
    editor and packaged cold and warm starts. Complete the full 1× terrain
    comparison, the 600 s desktop flight and replay and the display capture.
    Recheck the five clean restart cycles on the integrated revision.
-2. Run [Check SITL](WINDOWS_VALIDATION.md#check-sitl-startup) for each
-   aircraft from the Windows desktop. The managed terminal denied Cygwin
-   named-object creation for both. Keep the Windows runtime bundles together.
-   Once both startup checks pass, run the links and stock EDF groups.
-   Check the two vehicles, Mission Planner,
-   scheduled Stop, two automatic missions, replay and port release.
+2. Repeat the [desktop SITL checks](WINDOWS_VALIDATION.md#check-sitl-startup)
+   with the fixed-wing stream completion change. Both Cygwin autopilots
+   reported live disarmed heartbeats on Windows. The original fixed-wing
+   rendering check failed during cleanup. Two recorded replays passed.
+   Verify all six live workspace and replay intervals in one process, then
+   check Mission Planner and the stock EDF campaign with scheduled Stop,
+   two automatic missions, replay and port release.
 3. Register the tool in a development VALINOR feed, then repeat the HELIX
    handoff, edit during save, freeze, resume, Stop and reopen through the
    host. Record linked airframe revisions and overrides.

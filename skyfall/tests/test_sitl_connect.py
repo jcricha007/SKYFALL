@@ -277,7 +277,13 @@ while True:
     timeout.start()
     try:
         if vehicle == 1:
-            session.run_session(config, run, connect_only=True, stop_event=stop, on_pose=on_pose, emit=message)
+            workspace = ending == "duration"
+            finished = []
+            def finish():
+                finished.append(not (run / "report.json").exists())
+            session.run_session(config, run, connect_only=True, stop_event=stop, on_pose=on_pose, emit=message,
+                                workspace_relay=workspace, on_workspace_end=finish if workspace else None)
+            assert finished == ([True] if workspace else [])
             if extra_client:
                 assert len(extra_peers) == 1 and extra_heartbeat.is_set()
         else:

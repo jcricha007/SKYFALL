@@ -39,6 +39,57 @@ def test_workspace_windows_do_not_hide_stale_samples_or_mix_clocks(tmp_path):
             summarize(csv, frame_range=bounds)
 
 
+def test_workspace_end_on_pose_socket_requires_this_run_sender_and_time(tmp_path):
+    import socket
+    import threading
+    import uuid
+    from skyfall.protocol import Pose, STREAM_END
+    from skyfall.telemetry import Recorder, read_poses
+    from skyfall.worker import PoseOutput
+
+    seen = []
+    completed = threading.Event()
+    recorder = Recorder(tmp_path, lambda pose: seen.append(pose.t), port=0, viewer_port=None,
+                        on_stream_end=completed.set)
+    stream = PoseOutput(None)
+    target = recorder.sock.getsockname()
+    recorder.start()
+    try:
+        for t in (.25, .50):
+            stream.sendto(Pose(t, 0, 0, -3, 0, 0, 0, 10, 0, 0, 0, .5, 2).encode(), target)
+            if t == .25:
+                stream.finish(target, uuid.uuid4())
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+                    other.sendto(STREAM_END.pack(b"END1", recorder.stream_id.bytes, t), target)
+        stream.finish(target, recorder.stream_id)
+        assert completed.wait(2) and seen == [.25, .5]
+    finally:
+        stream.close()
+        recorder.close()
+    assert recorder.error is None and not recorder.thread.is_alive()
+    assert [pose.t for pose in read_poses(tmp_path/"poses.jsonl")] == seen
+
+
+def test_workspace_missing_last_pose_never_earns_finish(tmp_path):
+    from skyfall.protocol import Pose, STREAM_END
+    from skyfall.telemetry import Recorder
+    from skyfall.worker import PoseOutput
+
+    finished = []
+    recorder = Recorder(tmp_path, port=0, viewer_port=None, on_stream_end=lambda: finished.append(True))
+    stream = PoseOutput(None)
+    target = recorder.sock.getsockname()
+    recorder.start()
+    try:
+        stream.sendto(Pose(.25, 0, 0, -3, 0, 0, 0, 10, 0, 0, 0, .5, 2).encode(), target)
+        stream.recorder.sendto(STREAM_END.pack(b"END1", recorder.stream_id.bytes, .5), target)
+        recorder.thread.join(timeout=2)
+    finally:
+        stream.close()
+        recorder.close()
+    assert not finished and "missed the final" in str(recorder.error)
+
+
 def test_mesh_receipt_is_not_a_frame_receipt(tmp_path,monkeypatch):
     from skyfall.workspace_viewer import frame_cursor, rendering_after
     path = tmp_path/"viewer-frames.csv"
