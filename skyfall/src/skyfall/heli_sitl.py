@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextlib import ExitStack
 import json
 import math
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -16,7 +17,8 @@ import time
 
 from .mission import ObservedConnection
 from .protocol import servo_packet
-from .session import ports_available, sitl_startup_error, stop_process
+from .session import ports_available, stop_process
+from .sitl_runtime import probe_startup, sitl_startup_error
 from .sitl_link import planner_launch
 from .visual_identity import sha256
 
@@ -44,8 +46,22 @@ class HelicopterObserver:
 
     def __enter__(self):
         try:
+            if self.stop.is_set():
+                raise InterruptedError("ArduHeli startup cancelled.")
             ports_available()
             self.folder.mkdir(parents=True, exist_ok=False)
+            if os.name == "nt":
+                from .sitl_discovery import runtime_dependencies
+                required, missing = runtime_dependencies(self.exe)
+                if missing:
+                    raise FileNotFoundError("Missing beside ArduHeli: " + ", ".join(missing))
+                if "cygwin1.dll" in required:
+                    startup = probe_startup(self.exe, "ArduHeli")
+                    (self.folder / "startup.json").write_text(json.dumps(startup), encoding="utf-8")
+                    if startup["status"] != "started":
+                        raise RuntimeError(startup["error"])
+            if self.stop.is_set():
+                raise InterruptedError("ArduHeli startup cancelled.")
             self.sock = self.stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
             self.sock.bind(("127.0.0.1", 9002))
             self.sock.settimeout(.12)

@@ -27,9 +27,11 @@ default. Keep CPU-intensive regressions separate from performance runs.
    editor and packaged cold and warm starts. Complete the full 1× terrain
    comparison, the 600 s desktop flight and replay and the display capture.
    Recheck the five clean restart cycles on the integrated revision.
-2. Both simulated vehicles returned `0xC0000022` on Cygwin startup.
-   Run the links and stock EDF groups in a Windows session where both
-   runtimes can initialize. Check the two vehicles, Mission Planner,
+2. Run [Check SITL](WINDOWS_VALIDATION.md#check-sitl-startup) for each
+   aircraft from the Windows desktop. The managed terminal denied Cygwin
+   named-object creation for both. Keep the Windows runtime bundles together.
+   Once both startup checks pass, run the links and stock EDF groups.
+   Check the two vehicles, Mission Planner,
    scheduled Stop, two automatic missions, replay and port release.
 3. Register the tool in a development VALINOR feed, then repeat the HELIX
    handoff, edit during save, freeze, resume, Stop and reopen through the

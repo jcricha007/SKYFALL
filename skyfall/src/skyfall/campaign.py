@@ -116,6 +116,7 @@ def _trial_evidence(run, kind, triggered_at, error, profile, scenario, sitl_hash
     summary = {
         "state": saved["state"], "error": error, "integration_passed": all(c["passed"] for c in checks),
         "checks": checks, "recording": saved["recording"],
+        "sitl_startup": meta.get("sitl_startup"),
         "viewer_shutdown": viewer_shutdown,
         "pose_delivery": {k: bridge[k] for k in ("max_pose_send_gap_s", "gap_after_pose_t",
                                                  "max_servo_gap_s", "max_servo_wait_s") if k in bridge},

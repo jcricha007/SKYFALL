@@ -26,7 +26,7 @@ running the native acceptance sequence.
 This read-only check uses explicit command options first, then the SKYFALL
 environment settings and the following default paths.
 
-- `$env:SKYFALL_SITL` or `.runtime/native-windows/sitl/ArduPlane.exe` with its adjacent Cygwin runtime.
+- `$env:SKYFALL_SITL` or `.runtime/native-windows/sitl/ArduPlane.exe` with its required DLLs.
 - `$env:SKYFALL_STL` or `.runtime/native-windows/assets/edf_demo_assembly.stl` in binary STL format.
 - `$env:SKYFALL_UPROJECT`, the already prepared JSBSim `UEReferenceApp.uproject`.
   An explicit option or SKYFALL setting takes precedence. Next comes
@@ -54,6 +54,12 @@ the flight dynamics. All Cygwin DLLs required by the native executable must be
 present. Discovery checks for known adjacent Cygwin libraries referenced by
 the executable and its adjacent libraries. Follow [Windows validation](WINDOWS_VALIDATION.md) to stage a
 complete Windows bundle and test the connection before starting a flight.
+
+The helicopter observer uses `SKYFALL_ARDUHELI` or
+`.runtime/native-windows/heli/ArduHeli.exe`. Keep that build's DLLs
+beside it. Select **Check SITL** in Flight setup to
+[test startup](WINDOWS_VALIDATION.md#check-sitl-startup) on either aircraft.
+Discovery and the ordinary doctor command leave both executables closed.
 
 The scripts use the current checkout's `src` via a temporary process environment,
 so setup cannot silently use an older installed SKYFALL adapter. The existing

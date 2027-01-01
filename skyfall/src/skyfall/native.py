@@ -64,14 +64,16 @@ def discover(root, *, sitl=None, uproject=None, unreal=None, mission_planner=Non
 
     exe = file("sitl", sitl or env.get("SKYFALL_SITL") or local_input("sitl/ArduPlane.exe"))
     if exe:
+        from .sitl_discovery import inspect_candidate
         with exe.open("rb") as stream:
-            if stream.read(2) != b"MZ": problems.append("sitl: expected the existing native Windows executable, not a Linux/WSL binary")
-        if not (exe.parent / "cygwin1.dll").is_file():
-            problems.append("sitl: cygwin1.dll is missing beside ArduPlane.exe; reuse the complete existing SITL installation")
+            windows = stream.read(2) == b"MZ"
+        if not windows:
+            problems.append("sitl: expected the existing native Windows executable, not a Linux/WSL binary")
         else:
-            from .sitl_discovery import missing_runtime_files
-            if missing := missing_runtime_files(exe):
-                problems.append("sitl: missing beside ArduPlane.exe: " + ", ".join(missing))
+            try:
+                inspect_candidate(exe, target="win32")
+            except (OSError, ValueError) as exc:
+                problems.append(f"sitl: {exc}")
 
     model = file("stl", stl or env.get("SKYFALL_STL") or local_input("assets/edf_demo_assembly.stl"))
     if model:

@@ -43,6 +43,8 @@ def main(argv=None):
     sub.add_parser("cayley-lab", help="Open the independent Cayley reference browser lab; offline by default")
     init = sub.add_parser("init", help="Create an editable JSON scenario")
     init.add_argument("path")
+    startup = sub.add_parser("check-sitl", help="Run --help on configured local simulators without starting a flight")
+    startup.add_argument("--vehicle", choices=("ArduPlane", "ArduHeli", "both"), default="both")
     for name in ("doctor", "prepare", "run", "smoke"):
         command = sub.add_parser(name)
         command.add_argument("--scenario")
@@ -135,6 +137,11 @@ def main(argv=None):
     forecast_attach.add_argument('--scenario')
     a = ap.parse_args(argv)
     try:
+        if a.command == "check-sitl":
+            from .sitl_runtime import check_runtimes
+            result = check_runtimes(a.vehicle)
+            print(json.dumps(result, indent=2))
+            return int(not result["passed"])
         if a.command == 'forecast-fetch':
             from .forecast_weather import fetch
             if a.output.exists(): raise ValueError('Output already exists')

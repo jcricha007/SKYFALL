@@ -17,6 +17,7 @@ import uuid
 from .model import prepare, write_json
 from .telemetry import Recorder, read_poses
 from .flight_events import FlightEvents
+from .sitl_runtime import probe_startup, sitl_startup_error
 
 
 def _sitl_workspace(run):
@@ -182,22 +183,6 @@ def doctor(scenario):
     return checks
 
 
-def sitl_startup_error(code, log, vehicle="ArduPlane"):
-    status = code & 0xffffffff
-    if status == 0xc0000135:
-        return f"Windows could not load an {vehicle} DLL (0xC0000135). Use a complete matching SITL bundle."
-    if status == 0xc000007b:
-        return f"Windows rejected the {vehicle} image (0xC000007B). Check the executable and DLL architecture."
-    try:
-        with log.open("rb") as stream:
-            header = stream.read(16384).lower()
-    except OSError:
-        header = b""
-    if b"ntcreatedirectoryobject" in header and b"0xc0000022" in header:
-        return f"Windows denied Cygwin initialization (0xC0000022). This session cannot start {vehicle}."
-    return f"{vehicle} exited (code {code}). See {log.name}."
-
-
 def stop_process(proc, stop_file=None, on_action=None):
     on_action = on_action or (lambda method: None)
     if proc.poll() is not None: return
@@ -346,13 +331,16 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
         raise ValueError('Connect SITL runs independently of smoke and mission control')
     stop_event = stop_event or threading.Event()
     emit = emit or print
+    cygwin = False
     if not smoke:
         exe = Path(scenario.get("sitl_executable") or "__not_configured__").expanduser().resolve()
         if not exe.is_file(): raise FileNotFoundError("Set sitl_executable to a local ArduPlane SITL binary")
         if os.name == "nt":
-            from .sitl_discovery import missing_runtime_files
-            if missing := missing_runtime_files(exe):
+            from .sitl_discovery import runtime_dependencies
+            required, missing = runtime_dependencies(exe)
+            if missing:
                 raise FileNotFoundError("Missing beside ArduPlane: " + ", ".join(missing))
+            cygwin = "cygwin1.dll" in required
     require_viewer = bool(scenario.get("require_viewer")) and not smoke
     if not smoke:
         for field in ("viewer_command", "mission_planner_command"):
@@ -445,6 +433,12 @@ def _run_session(scenario, run_dir, smoke=False, fly_mission=False, stop_event=N
         journal.record("session.started", {"mode": meta["mode"]})
         write_json(run / "run.json", meta)
         if initial_stop: return run
+        if cygwin:
+            meta["sitl_startup"] = startup = probe_startup(exe, "ArduPlane")
+            if stop_event.is_set():
+                return run
+            if startup["status"] != "started":
+                raise RuntimeError(startup["error"])
         # Let the native viewer finish startup before starting the physics clock
         # or mission. Its UDP listener is a readiness signal, not visual proof.
         if require_viewer:

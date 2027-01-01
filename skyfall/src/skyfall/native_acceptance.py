@@ -166,6 +166,18 @@ def run(scenario,source,output,*,profile=None,stop_event=None):
         result['runtime_after']=runtime_identity(scenario);after=capture_build(source)
         result['unchanged_source']=after['exact_clean_source'] and after['git_head']==result['build']['git_head'] and after['source_sha256']==result['build']['source_sha256']
         result['unchanged_runtime']=result['runtime_before']['files']==result['runtime_after']['files'] and not result['runtime_after']['issues']
+        # A failed loader probe has no viewer or replay receipts to evaluate.
+        trials = campaign['trials']
+        if len(trials) == 1 and not trials[0].get('processes'):
+            startup = trials[0].get('sitl_startup')
+            if startup and startup.get('error'):
+                result.update(sitl_startup=dict(scope='startup-only', passed=False,
+                                               checks=[dict(vehicle='ArduPlane', **startup)]),
+                              error=startup['error'], integration_status='incomplete',
+                              mission_status='inconclusive',
+                              viewer_lifecycle=dict(status='not-started', sessions={}),
+                              viewer_timing=dict(status='not-started', measurements={}))
+                return result
         result['viewer_lifecycle'] = viewer_lifecycle(output, campaign, result.get('replay', {}))
         integrated = (campaign['integration_status'] == 'passed' and result.get('replay', {}).get('state') == 'completed'
                       and result['viewer_lifecycle']['status'] == 'passed' and result.get('replay_ports_released')

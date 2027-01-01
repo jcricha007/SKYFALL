@@ -48,6 +48,7 @@ def main():
                         help="Run a 600 s fixed trim and replay with periodic tool and window changes.")
     parser.add_argument("--run", action="store_true", help="Start the desktop and the configured Unreal viewer.")
     parser.add_argument("--sitl", action="store_true", help="Also check disarmed ArduHeli and ArduPlane links.")
+    parser.add_argument("--startup-report", type=Path, help="Fresh JSON file for the --sitl startup results.")
     parser.add_argument("--replay", action="store_true",
                         help="Replay each offline recording and verify independent frame receipts.")
     parser.add_argument("--swaps", type=int, default=0, help="Alternating warm preset selections.")
@@ -82,6 +83,8 @@ def main():
         parser.error("Use --run with --replay.")
     if args.sitl and not args.run:
         parser.error("Use --run with --sitl.")
+    if args.startup_report and not args.sitl:
+        parser.error("Use --sitl with --startup-report.")
     if args.endurance and (not args.run or not args.replay or args.sitl or args.route_rate
                            or args.size != "embedded"):
         parser.error("Use --endurance with --run --replay and the embedded viewport.")
@@ -92,6 +95,16 @@ def main():
         os.environ["SKYFALL_RUNTIME_ROOT"] = str(root)
     else:
         sys.path.insert(0, str(root/"src"))
+    if args.sitl:
+        from skyfall.sitl_runtime import check_runtimes
+        startup = check_runtimes()
+        if args.startup_report:
+            with args.startup_report.open("x", encoding="utf-8") as stream:
+                json.dump(startup, stream, indent=2)
+        print("SITL startup", json.dumps(startup), flush=True)
+        if not startup["passed"]:
+            print("Stopped before creating the Unreal viewport. Omit --sitl for physics and replay.")
+            return 1
     from skyfall.desktop import Workbench
     from skyfall.flight_case import FIXED, ROTARY, TRIM, CHECK, vulcan_aircraft, load_cad
     from skyfall.flight_workspace import available_runtimes
