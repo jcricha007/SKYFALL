@@ -111,6 +111,53 @@ project must include its JSBSim plugin and startup level. UnrealBuildTool
 also requires its Windows build prerequisites, including the .NET Framework
 SDK for SwarmInterface.
 
+## Check SITL startup
+
+The Mission Planner Windows builds used here link against
+[Cygwin](https://www.cygwin.com/). Its DLL supplies POSIX functions
+to the simulated autopilot. JSBSim, rotary physics and Unreal run
+independently. Keep the matching DLLs beside each executable. A compatible
+Windows build without those imports can also pass the file check.
+
+Use **Start-Skyfall.cmd** in a regular Windows desktop session. Choose
+**Fixed wing** or **Rotary wing** in Flight setup and press **Check SITL**.
+The check runs the selected local executable with `--help` in a temporary
+directory. It leaves the selected case, recording and flight mode intact.
+Only run trusted local builds. To check both installed runtimes from
+PowerShell in `skyfall/`, use the following command.
+
+```powershell
+.\scripts\Start-Skyfall.ps1 -UseInstalled -CheckSitl
+```
+
+For one vehicle use `.\.venv\Scripts\python.exe -I -m skyfall check-sitl --vehicle ArduPlane`
+or select `ArduHeli`. Each probe has an eight-second timeout. A
+`started` result means the program returned SITL help. Confirm the actual
+aircraft type and telemetry with the disarmed connection tests below.
+
+| Observation | Next action |
+| --- | --- |
+| `cygwin-access-denied` | Windows refused `NtCreateDirectoryObject` with `0xC0000022`. Close the restricted launch and start SKYFALL from the regular desktop. Keep protection settings unchanged. If denial continues there, retain the startup result for the Windows administrator. |
+| Missing adjacent file or `0xC0000135` | Restore the complete matching bundle for that vehicle. |
+| `0xC000007B` | Check the architecture of the executable and its support files. |
+| `0xC0000142` alone | A DLL failed to initialize. Look for the specific cause before changing runtimes. |
+
+The managed session on 31 December 2026 rejected both ArduPlane 4.7.4-beta1
+and ArduHeli 4.8.0-dev during Cygwin initialization. The five support DLLs
+in both bundles matched the existing ArduPlane staging receipt. The same
+ArduPlane executable passed a previous desktop heartbeat test. Each launch
+still needs its own check. Both the flight path and the `links` runner now
+record startup failures before committing to the simulation. A blocked run
+cannot earn a flight or rendering pass.
+
+[ArduPilot recommends WSL for development](https://ardupilot.org/dev/docs/building-setup-windows.html).
+A Linux SITL build would need a separate launch and shutdown path plus
+verification of UDP 9002 and TCP 5760, 5762 and 5763 across the Windows
+boundary. The managed session also returned `Wsl/E_ACCESSDENIED`. Keep the
+Windows executables for this desktop setup. While troubleshooting, select
+JSBSim trim, Freeflight, or a rotary physics profile with the observer off.
+SKYFALL never substitutes those modes for a requested autopilot run.
+
 ## Check ArduPlane independently
 
 Use a complete local Windows x64 SITL installation if available. To prepare a

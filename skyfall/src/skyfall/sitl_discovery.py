@@ -12,7 +12,9 @@ import struct
 import sys
 import time
 
-VERSION = re.compile(rb"ArduPlane\s+V?(\d+)\.(\d+)\.(\d+)(?:[-.]?(dev|beta|rc)(\d*)?)?", re.I)
+_SUFFIX = rb"\s+V?(\d+)\.(\d+)\.(\d+)(?:[-.]?(dev|beta|rc)(\d*)?)?"
+VERSION = re.compile(rb"ArduPlane" + _SUFFIX, re.I)
+HELI_VERSION = re.compile(rb"Ardu(?:Copter|Heli)" + _SUFFIX, re.I)
 SKIP = {".git", ".venv", "venv", "node_modules", "__pycache__", "site-packages",
         "content", "intermediate", "saved", "deriveddatacache", "logs", ".runs", "runs"}
 MAX_BINARY_BYTES = 128 * 1024 * 1024
@@ -39,19 +41,21 @@ def _cygwin_references(path):
         return references
 
 
-def missing_runtime_files(path):
-    """Follow adjacent Cygwin imports, including libstdc++'s iconv and intl dependencies."""
+def runtime_dependencies(path):
+    """Return referenced and missing Cygwin DLLs, including indirect imports."""
     path = Path(path)
     present = {name for name in CYGWIN_LIBRARIES if (path.parent / name).is_file()}
-    if len(present) == len(CYGWIN_LIBRARIES):
-        return []
     needed = set()
     pending = [path]
     while pending:
         new = _cygwin_references(pending.pop()) - needed
         needed.update(new)
         pending.extend(path.parent / name for name in new & present)
-    return sorted(needed - present)
+    return needed, sorted(needed - present)
+
+
+def missing_runtime_files(path):
+    return runtime_dependencies(path)[1]
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,7 @@ class Candidate:
     version: str
     version_key: tuple
     modified_ns: int
+    cygwin: bool = False
 
 
 @dataclass(frozen=True)
@@ -124,7 +129,12 @@ def search_roots(current="", *, environ=None, home=None, cwd=None):
     return list(dict.fromkeys(roots))
 
 
-def inspect_candidate(path, *, target=None, machine=None, stop=None):
+def inspect_candidate(path, *, target=None, machine=None, stop=None, vehicle="ArduPlane"):
+    if vehicle not in ("ArduPlane", "ArduHeli"):
+        raise ValueError("Expected ArduPlane or ArduHeli")
+    # The helicopter build reports an ArduCopter firmware version. Only the
+    # live MAVLink type can establish that the selected model is a helicopter.
+    version_pattern = VERSION if vehicle == "ArduPlane" else HELI_VERSION
     target = sys.platform if target is None else target
     machine = platform.machine().casefold() if machine is None else machine.casefold()
     path = Path(path)
@@ -154,7 +164,8 @@ def inspect_candidate(path, *, target=None, machine=None, stop=None):
         else:
             raise ValueError("Automatic discovery currently supports Windows and Linux")
         stream.seek(0)
-        tail, found, cygwin, identified, count = b"", set(), False, False, 0
+        tail, found, identified, count = b"", set(), False, 0
+        wrong_firmware = False
         while chunk := stream.read(65536):
             count += len(chunk)
             if count > MAX_BINARY_BYTES:
@@ -162,18 +173,24 @@ def inspect_candidate(path, *, target=None, machine=None, stop=None):
             if stop is not None and stop.is_set():
                 raise InterruptedError("Search cancelled")
             block = tail + chunk
-            identified |= b"ArduPlane" in block
-            cygwin |= b"cygwin1.dll" in block.lower()
-            found.update(match.groups() for match in VERSION.finditer(block))
+            identified |= (b"ArduPlane" in block if vehicle == "ArduPlane"
+                           else b"ArduCopter" in block or b"ArduHeli" in block)
+            # Shared simulator strings include other airframe names.
+            if not wrong_firmware:
+                other = HELI_VERSION if vehicle == "ArduPlane" else VERSION
+                wrong_firmware = other.search(block) is not None
+            found.update(match.groups() for match in version_pattern.finditer(block))
             if len(found) > 64:
                 raise ValueError("Ambiguous executable version metadata")
             tail = block[-128:]
-    if not identified:
-        raise ValueError("No ArduPlane identity in binary")
-    if target == "win32" and cygwin and not (path.parent / "cygwin1.dll").is_file():
-        raise ValueError("Missing adjacent cygwin1.dll")
-    if target == "win32" and cygwin and (missing := missing_runtime_files(path)):
-        raise ValueError("Missing adjacent " + ", ".join(missing))
+    if not identified or (not found and wrong_firmware):
+        raise ValueError(f"No {vehicle} identity in binary")
+    cygwin = False
+    if target == "win32":
+        required, missing = runtime_dependencies(path)
+        if missing:
+            raise ValueError("Missing adjacent " + ", ".join(missing))
+        cygwin = "cygwin1.dll" in required
     after = path.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError("Executable changed during search")
@@ -184,7 +201,7 @@ def inspect_candidate(path, *, target=None, machine=None, stop=None):
     best = max(found, key=key) if found else None
     version = (".".join(p.decode() for p in best[:3]) +
                ("-" + best[3].decode() + (best[4] or b"").decode() if best[3] else "")) if best else "unknown"
-    return Candidate(str(path.resolve()), version, key(best) if best else (), after.st_mtime_ns)
+    return Candidate(str(path.resolve()), version, key(best) if best else (), after.st_mtime_ns, cygwin)
 
 
 def discover(current="", *, roots=None, stop=None, target=None, machine=None,

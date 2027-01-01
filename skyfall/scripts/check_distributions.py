@@ -21,6 +21,7 @@ RESOURCES = (
     "skyfall/flight_assets.py",
     "skyfall/heli_dynamics.py",
     "skyfall/flight_workspace.py",
+    "skyfall/sitl_runtime.py",
     "skyfall/freeflight.py",
     "skyfall/freeflight_display.py",
     "skyfall/freeflight_input.py",

@@ -24,6 +24,12 @@ def project_root():
     return Path.cwd()
 
 
+def find_heli():
+    path = os.getenv("SKYFALL_ARDUHELI")
+    candidate = Path(path) if path else project_root()/".runtime/native-windows/heli/ArduHeli.exe"
+    return candidate if candidate.is_absolute() and not candidate.as_posix().startswith("//") and candidate.is_file() else None
+
+
 def local_sitl_scenario(scenario, root=None, *, allow_missing=False):
     """Resolve the run's native executables without modifying the flight scenario."""
     local_profile = root is None and bool(os.environ.get("SKYFALL_RUNTIME_ROOT"))

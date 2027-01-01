@@ -104,6 +104,21 @@ def test_dirty_source_retains_incomplete_receipt_without_launch(tmp_path,monkeyp
     assert saved['status']=='incomplete' and 'error' in saved
 
 
+def test_loader_denial_keeps_campaign_incomplete_without_blame_on_viewer(tmp_path, monkeypatch):
+    monkeypatch.setattr(n, "capture_build", lambda p: dict(exact_clean_source=True, git_head="g", source_sha256="s"))
+    monkeypatch.setattr(n, "runtime_identity", lambda s: dict(files={}, issues=[]))
+    monkeypatch.setattr(n, "supports_shutdown", lambda command: True)
+    startup = dict(status="cygwin-access-denied", error="Cygwin denied")
+    campaign = dict(integration_status="incomplete", trials=[dict(processes={}, sitl_startup=startup)])
+    monkeypatch.setattr(n, "run_campaign", lambda *a, **kw: campaign)
+    scenario = dict(default_scenario(), require_viewer=True, viewer_command=["viewer"])
+    result = n.run(scenario, tmp_path, tmp_path/"audit")
+    assert result["status"] == "incomplete" and not result["sitl_startup"]["passed"]
+    assert result["viewer_lifecycle"]["status"] == result["viewer_timing"]["status"] == "not-started"
+    assert result["unchanged_source"] and result["unchanged_runtime"]
+    assert json.loads((tmp_path/"audit/acceptance.json").read_bytes()) == result
+
+
 def test_runtime_identity_tracks_dll_changes(tmp_path,monkeypatch):
     monkeypatch.setattr(n.shutil,'which',lambda _:None)
     exe=tmp_path/'sitl.exe';exe.write_bytes(b'exe');dll=tmp_path/'runtime.dll';dll.write_bytes(b'old')

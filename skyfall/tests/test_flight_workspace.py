@@ -307,6 +307,29 @@ def test_heli_observer_does_not_acknowledge_plane_heartbeat(tmp_path):
     assert seen == ["HEARTBEAT"] and observer.heartbeats == 1
 
 
+def test_explicit_startup_check_uses_selected_aircraft_and_keeps_recording(workbench, tmp_path, monkeypatch):
+    calls = []
+    def probe(vehicle):
+        calls.append(vehicle)
+        if vehicle == "ArduHeli":
+            return dict(status="cygwin-access-denied", error="Open SKYFALL from the Windows desktop.")
+        return dict(status="started", version="4.7.4")
+    monkeypatch.setattr("skyfall.sitl_runtime.check_local", probe)
+    desk = workbench.flight_workspace(start_viewer=False)
+    workbench.root.update()
+    assert not calls
+    for kind in (fc.FIXED, fc.ROTARY):
+        desk.switch(kind, load_default=False)
+        desk.run = tmp_path/"previous"
+        desk.check_sitl.invoke()
+        assert desk.check_sitl.instate(["disabled"])
+        pump_until(workbench, lambda: not desk.working)
+        assert desk.run == tmp_path/"previous" and not workbench.task_active
+        assert ("heartbeat" if kind == fc.FIXED else "desktop") in desk.notice.get()
+    assert calls == ["ArduPlane", "ArduHeli"]
+    desk.close()
+
+
 def test_desktop_mode_switch_invalidation_and_persistent_panes(workbench, tmp_path, monkeypatch):
     app = workbench
     desk = app.flight_workspace(start_viewer=False)

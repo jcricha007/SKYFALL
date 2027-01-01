@@ -13,6 +13,7 @@ from tkinter import filedialog, messagebox, ttk
 from .branding import window_logo
 from .cli import run_path
 from .deployment import deploy
+from .sitl_link import find_heli
 from . import workspace_scene
 from .flight_case import (Draft, Parameter, MassChoiceRequired, FIXED, ROTARY, TRIM, FREEFLIGHT, FIXED_PROFILES, ROTOR_PROFILES,
                           build, load_cad, no_commands)
@@ -22,13 +23,6 @@ from .heli_dynamics import FEEDBACK, GOVERNED
 from .theme import FONT, BG, LINE
 from .viewer_dock import ViewerDock
 from .workspace_viewer import WorkspaceViewer
-
-
-def find_heli():
-    from .sitl_link import project_root
-    path = os.getenv("SKYFALL_ARDUHELI")
-    candidate = Path(path) if path else project_root()/".runtime/native-windows/heli/ArduHeli.exe"
-    return candidate if candidate.is_absolute() and not candidate.as_posix().startswith("//") and candidate.is_file() else None
 
 
 def available_runtimes():
@@ -259,6 +253,8 @@ class FlightWorkspace:
         row = line(pady=(6, 4))
         self.mp = ttk.Checkbutton(row, text="Mission Planner", variable=self.planner)
         self.mp.pack(side="left")
+        self.check_sitl = ttk.Button(row, text="Check SITL", style="Compact.TButton", command=self.check_controller)
+        self.check_sitl.pack(side="left", expand=True, padx=4)
         self.heli = ttk.Checkbutton(row, text="ArduHeli observer", variable=self.use_heli)
         self.heli.pack(side="right")
         row = line(pady=(5, 2))
@@ -277,6 +273,20 @@ class FlightWorkspace:
                                         else self.built.directory if self.built else None))
         if folder and os.name == "nt":
             os.startfile(str(folder))
+
+    def check_controller(self):
+        from .sitl_runtime import check_local
+        vehicle = "ArduPlane" if self.kind.get() == FIXED else "ArduHeli"
+
+        def display(result):
+            if result["status"] == "started":
+                self.notice.set(f"{vehicle} {result['version']} started and returned help. "
+                                "A live connection still requires a heartbeat.")
+            else:
+                self.notice.set(result["error"])
+
+        self.submit(f"Checking {vehicle} startup without a flight.", lambda: check_local(vehicle),
+                    display, keep_run=True)
 
     def detail(self, *_):
         selected = self.table.selection()
@@ -365,7 +375,7 @@ class FlightWorkspace:
         self.fallbacks = sum(r.state=="Fallback" for r in rows)
         for runtime in ("ArduPlane" if fixed else "ArduHeli", "Mission Planner"):
             exists = self.runtimes[runtime]
-            rows.append(Parameter(runtime, "Installed" if exists else "Missing", "Local runtime",
+            rows.append(Parameter(runtime, "File found" if exists else "Missing", "Local runtime",
                                   "Available" if exists else "Advisory"))
         self.rows = rows
         self.table.delete(*self.table.get_children())
@@ -738,6 +748,7 @@ class FlightWorkspace:
         self.fallback.configure(state="disabled" if busy or not self.fallbacks else "normal")
         self.heli.configure(state="disabled" if busy or fixed or self.flight.get() == FEEDBACK or not self.runtimes["ArduHeli"] else "normal")
         self.mp.configure(state="normal" if not busy and self.autopilot() and self.runtimes["Mission Planner"] else "disabled")
+        self.check_sitl.configure(state="disabled" if busy else "normal")
         self.make.configure(state="disabled" if busy or self.gaps or (self.fallbacks and not self.accept.get()) else "normal",
                             style="TButton" if self.built else "Accent.TButton")
         ready = self.viewer.ready or workspace_scene.geographic(self.draft.scenario)

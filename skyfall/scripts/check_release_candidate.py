@@ -191,6 +191,8 @@ def main():
             cmd += ["scripts/check_simulated_missions.py", "--run", "--evidence", str(target/"edf")]
         else:
             cmd += ["scripts/check_flight_workspace.py", "--installed", "--run", *flags]
+            if "--sitl" in flags:
+                cmd += ["--startup-report", str(target/"startup.json")]
             if game:
                 cmd += ["--cooked", str(game)]
         start = time.monotonic()
@@ -202,9 +204,16 @@ def main():
                 result = json.loads((target/"edf"/"acceptance.json").read_bytes())
                 row.update(mission=result.get("mission_status"), lifecycle=result.get("viewer_lifecycle", {}).get("status"),
                            timing=result.get("viewer_timing", {}).get("status"), integration=result.get("integration_status"))
+                if result.get("sitl_startup", {}).get("passed") is False:
+                    row["sitl_startup"] = result["sitl_startup"]
+                    raise ValueError(result["error"])
                 row["clean"] = row["lifecycle"] == "passed" and result.get("replay_ports_released") is True
                 row["status"] = "passed" if not row["exit"] and result["status"] == "passed" and row["clean"] else "failed"
             else:
+                if "--sitl" in flags:
+                    row["sitl_startup"] = json.loads((target/"startup.json").read_bytes())
+                    if row["sitl_startup"]["passed"] is not True:
+                        raise ValueError("SITL startup failed before the Unreal workspace opened.")
                 viewport, = target.glob("viewport-*")
                 count = 2 + 2*int("--replay" in flags) + 2*int("--sitl" in flags) + int("--route-rate" in flags)
                 row.update(read_result(viewport, row["exit"], count))
@@ -217,6 +226,12 @@ def main():
                    elapsed_s=round(time.monotonic()-start, 3))
         checkpoint()
         print(name, row["status"], flush=True)
+        if row.get("sitl_startup", {}).get("passed") is False:
+            print("Stopped before Unreal startup.", flush=True)
+            for item in row["sitl_startup"]["checks"]:
+                if item.get("error"):
+                    print(item["vehicle"], item["error"], flush=True)
+            break
         if not row.get("clean"):
             print("Stopped after unverified cleanup. Earlier evidence was retained.")
             break

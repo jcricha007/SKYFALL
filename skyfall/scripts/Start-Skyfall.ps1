@@ -1,5 +1,6 @@
-param([switch]$Check, [switch]$UseInstalled, [string]$CookedViewer)
+param([switch]$Check, [switch]$UseInstalled, [string]$CookedViewer, [switch]$CheckSitl)
 $ErrorActionPreference = 'Stop'
+if ($CheckSitl -and ($Check -or $CookedViewer)) { throw 'Use -CheckSitl separately from -Check and -CookedViewer.' }
 $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.venv\Scripts\python.exe'
 if (!(Test-Path $python)) {
@@ -21,7 +22,9 @@ try {
         if ($LASTEXITCODE) { throw 'Staged viewer verification failed.' }
         $env:SKYFALL_BENCH_COOKED = $CookedViewer
     }
-    if ($Check) { & $python -I -m skyfall doctor } else { & $python -I -m skyfall desktop }
+    if ($CheckSitl) { & $python -I -B -m skyfall check-sitl }
+    elseif ($Check) { & $python -I -m skyfall doctor }
+    else { & $python -I -m skyfall desktop }
 } finally {
     if ($CookedViewer) { $env:SKYFALL_BENCH_COOKED = $previousViewer }
     Pop-Location

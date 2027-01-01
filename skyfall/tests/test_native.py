@@ -12,6 +12,7 @@ import pytest
 from skyfall import native, session
 from skyfall.native_viewer import install_overlay
 from skyfall.scenario import default_scenario, validate_scenario, VENDOR
+from test_sitl_discovery import binary
 
 
 def put(path, content=b"runtime fixture"):
@@ -25,8 +26,7 @@ def installation(tmp_path):
     root = tmp_path / "SKYFALL with spaces/skyfall"
     root.mkdir(parents=True)
     sim = root.parent / "software/Simulation"
-    put(sim / "sitl/ArduPlane.exe", b"MZ fixture")
-    put(sim / "sitl/cygwin1.dll")
+    binary(sim / "sitl")
     put(sim / "assets/edf_demo_assembly.stl", b" " * 80 + struct.pack("<I", 1) + b"\0" * 50)
     project = put(tmp_path / "external viewer/UnrealEngine/UEReferenceApp.uproject",
                   json.dumps({"EngineAssociation": "5.7"}).encode())
@@ -58,6 +58,20 @@ def test_standalone_runtime_and_explicit_skyfall_paths_take_priority(installatio
     env.update(SKYFALL_SITL=str(local / "custom.exe"), SKYFALL_STL=str(local / "custom.stl"))
     paths = native.discover(root, environ=env)["paths"]
     assert paths["sitl"] == env["SKYFALL_SITL"] and paths["stl"] == env["SKYFALL_STL"]
+
+
+def test_native_setup_requires_only_referenced_sitl_libraries(installation):
+    root, _, env = installation
+    bundle = root.parent / "software/Simulation/sitl"
+    (bundle/"cygwin1.dll").unlink()
+    binary(bundle, cygwin=False)
+    assert native.discover(root, environ=env)["ready"]
+    binary(bundle)
+    (bundle/"cygwin1.dll").unlink()
+    result = native.discover(root, environ=env)
+    assert not result["ready"] and "cygwin1.dll" in str(result["problems"])
+    (bundle/"ArduPlane.exe").write_bytes(b"MZ invalid")
+    assert not native.discover(root, environ=env)["ready"]
 
 
 def test_local_jsbsim_project_requires_built_plugin_and_precedes_legacy(installation):
